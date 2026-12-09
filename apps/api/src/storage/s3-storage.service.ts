@@ -6,6 +6,7 @@ import {
   HeadObjectCommand,
   DeleteObjectCommand,
   NotFound,
+  PutBucketCorsCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { generateUuidV7 } from "@platform/database";
@@ -46,6 +47,9 @@ export class S3StorageService implements StorageService, OnModuleInit {
         secretAccessKey,
       },
       forcePathStyle, // Required for MinIO
+      // Presigned PUT URLs must not bake in a checksum of an empty body.
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
     });
 
     // e.g. S3_ENDPOINT=http://minio:9000 (container network) but browsers need
@@ -59,13 +63,55 @@ export class S3StorageService implements StorageService, OnModuleInit {
             endpoint: publicEndpoint,
             credentials: { accessKeyId, secretAccessKey },
             forcePathStyle,
+            requestChecksumCalculation: "WHEN_REQUIRED",
+            responseChecksumValidation: "WHEN_REQUIRED",
           });
   }
 
-  onModuleInit() {
+  async onModuleInit() {
     this.logger.log(
       `Initialized S3 Storage Service targeting bucket: ${this.bucket}`,
     );
+    await this.applyBucketCors();
+  }
+
+  /**
+   * Browsers PUT uploads straight to the bucket, so it needs a CORS rule for
+   * the web origin(s). Applied at startup from S3_CORS_ORIGINS (comma list,
+   * falls back to CORS_ALLOWED_ORIGINS). Failure is logged, never fatal.
+   */
+  private async applyBucketCors() {
+    if (process.env.NODE_ENV === "test") return;
+    const origins = (
+      process.env.S3_CORS_ORIGINS || process.env.CORS_ALLOWED_ORIGINS || ""
+    )
+      .split(",")
+      .map((o) => o.trim())
+      .filter(Boolean);
+    if (origins.length === 0) return;
+    try {
+      await this.s3Client.send(
+        new PutBucketCorsCommand({
+          Bucket: this.bucket,
+          CORSConfiguration: {
+            CORSRules: [
+              {
+                AllowedOrigins: origins,
+                AllowedMethods: ["PUT", "GET", "HEAD"],
+                AllowedHeaders: ["*"],
+                ExposeHeaders: ["ETag"],
+                MaxAgeSeconds: 3600,
+              },
+            ],
+          },
+        }),
+      );
+      this.logger.log(`Applied bucket CORS for: ${origins.join(", ")}`);
+    } catch (error: any) {
+      this.logger.warn(
+        `Could not apply bucket CORS (${error?.name ?? "error"}): ${error?.message}`,
+      );
+    }
   }
 
   private generateSafeObjectKey(
