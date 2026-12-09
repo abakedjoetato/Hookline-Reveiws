@@ -70,7 +70,12 @@ import { PublicModule } from "./public/public.module";
         return {
           connection: {
             host: url.hostname,
-            port: parseInt(url.port, 10),
+            port: parseInt(url.port, 10) || 6379,
+            // Managed Redis (Railway) requires auth; the URL carries it.
+            username: url.username ? decodeURIComponent(url.username) : undefined,
+            password: url.password ? decodeURIComponent(url.password) : undefined,
+            tls: url.protocol === "rediss:" ? {} : undefined,
+            family: 0, // resolve IPv6-only private network hostnames too
           },
         };
       },
