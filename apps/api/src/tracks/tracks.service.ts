@@ -438,7 +438,8 @@ export class TracksService {
       media.originalObjectKey,
       3600,
     );
-    return { url };
+    // `downloadUrl` is what the web client reads; keep `url` for compatibility
+    return { url, downloadUrl: url };
   }
 
   async completeArtworkUpload(

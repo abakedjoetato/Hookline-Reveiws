@@ -9,6 +9,9 @@
 # Example: docker build --target api -t thequeue-api .
 
 ARG NODE_VERSION=22-bookworm-slim
+# Which image the final (default) stage builds. Platforms that cannot pass
+# --target (Railway) set RAILWAY_APP=api|worker|web|migrate as a build arg.
+ARG RAILWAY_APP=web
 
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION} AS base
@@ -90,3 +93,7 @@ USER node
 EXPOSE 3000
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "apps/web/server.js"]
+
+# ---------------------------------------------------------------------------
+# Default target: selected by the RAILWAY_APP build arg (web when unset).
+FROM ${RAILWAY_APP} AS final
