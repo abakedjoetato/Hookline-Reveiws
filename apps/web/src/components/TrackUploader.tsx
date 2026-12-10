@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { Button, Input, Checkbox, Card, Badge } from "@platform/ui";
-import { UploadCloud, Music, CheckCircle2, AlertCircle, Loader2, X, Sparkles } from "lucide-react";
+import { UploadCloud, Music, CheckCircle2, AlertCircle, Loader2, X, Sparkles, Link2, FileAudio } from "lucide-react";
+import { detectTrackLink, SUPPORTED_TRACK_LINK_LABELS } from "@platform/validation";
+import { PlatformIcon } from "./MusicLink";
 import { api } from "../lib/api";
 import { ArtistIdentitySummary } from "@platform/types";
 
@@ -15,6 +17,43 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
   onSuccess,
   onCancel,
 }) => {
+  const [mode, setMode] = React.useState<"file" | "link">("file");
+  const [artworkFile, setArtworkFile] = React.useState<File | null>(null);
+  const [artworkPreview, setArtworkPreview] = React.useState<string | null>(null);
+  const artworkInputRef = React.useRef<HTMLInputElement>(null);
+
+  const pickArtwork = (f: File) => {
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(f.type)) {
+      setError("Artwork must be a PNG, JPG, WebP or GIF image");
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      setError("Artwork must be 5 MB or smaller");
+      return;
+    }
+    setError(null);
+    setArtworkFile(f);
+    setArtworkPreview(URL.createObjectURL(f));
+  };
+
+  /** Uploads the chosen artwork once the track exists. Never fails the track. */
+  const uploadArtwork = async (trackId: string) => {
+    if (!artworkFile) return;
+    try {
+      setUploadProgress("Uploading artwork…");
+      const t = await api.tracks.createArtworkUploadUrl(trackId, {
+        originalFilename: artworkFile.name,
+        mimeType: artworkFile.type,
+        fileSize: artworkFile.size,
+      });
+      const put = await fetch(t.uploadUrl, { method: "PUT", body: artworkFile, headers: { "Content-Type": artworkFile.type } });
+      if (put.ok) await api.tracks.completeArtworkUpload(trackId, t.artworkUploadIntentId);
+    } catch {
+      /* the track is saved; artwork can be added later from the library */
+    }
+  };
+  const [linkUrl, setLinkUrl] = React.useState("");
+  const [linkLength, setLinkLength] = React.useState("");
   const [file, setFile] = React.useState<File | null>(null);
   const [songName, setSongName] = React.useState("");
   const [artistName, setArtistName] = React.useState("");
@@ -85,8 +124,61 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
     }
   };
 
+  const linkInfo = linkUrl.trim() ? detectTrackLink(linkUrl) : null;
+
+  /** "3:24" or "204" → seconds; blank → undefined. */
+  const parseLength = (value: string): number | undefined | null => {
+    const v = value.trim();
+    if (!v) return undefined;
+    const m = v.match(/^(\d{1,3}):([0-5]\d)$/);
+    if (m) return Number(m[1]) * 60 + Number(m[2]);
+    if (/^\d{1,4}$/.test(v)) return Number(v);
+    return null;
+  };
+
+  const handleLinkSubmit = async () => {
+    if (!linkInfo) {
+      setError(`That link isn't supported. Use ${SUPPORTED_TRACK_LINK_LABELS.join(", ")}.`);
+      return;
+    }
+    const seconds = parseLength(linkLength);
+    if (seconds === null) {
+      setError("Length should look like 3:24");
+      return;
+    }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      setUploadProgress("Adding your track…");
+      const created = await api.tracks.createFromLink({
+        url: linkInfo.url,
+        songName: songName.trim(),
+        artistName: artistName.trim(),
+        albumName: albumName.trim() || undefined,
+        explicitContent,
+        durationSeconds: seconds,
+      });
+      await uploadArtwork(created.id);
+      setUploadProgress("Track added!");
+      onSuccess();
+    } catch (err: any) {
+      setError(err?.message || "Couldn't add that link. Please try again.");
+      setUploadProgress(null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === "link") {
+      if (!songName.trim() || !artistName.trim()) {
+        setError("Song title and artist are required");
+        return;
+      }
+      await handleLinkSubmit();
+      return;
+    }
     if (!file) {
       setError("Please select an audio file to upload");
       return;
@@ -135,6 +227,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
       // Step 3: Complete upload in API
       setUploadProgress("Finalizing track and metadata...");
       await api.tracks.completeUpload(uploadIntent.trackId, uploadIntent.uploadIntentId);
+      await uploadArtwork(uploadIntent.trackId);
 
       setUploadProgress("Upload complete!");
       onSuccess();
@@ -154,8 +247,76 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         </div>
       )}
 
-      {/* File Dropzone */}
-      {!file ? (
+      {/* Upload a file, or paste a link */}
+      <div role="tablist" aria-label="How to add your track" className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-zinc-900 border border-zinc-800">
+        {(
+          [
+            ["file", "Upload a file", <FileAudio key="f" className="h-4 w-4" />],
+            ["link", "Paste a link", <Link2 key="l" className="h-4 w-4" />],
+          ] as const
+        ).map(([value, label, icon]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={mode === value}
+            onClick={() => {
+              setMode(value);
+              setError(null);
+            }}
+            disabled={isSubmitting}
+            className={`inline-flex items-center justify-center gap-2 h-10 rounded-md text-sm font-semibold transition-colors ${
+              mode === value ? "bg-violet-600 text-white" : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            {icon}
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === "link" ? (
+        <div className="space-y-2">
+          <label htmlFor="track-link" className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">
+            Link to your track *
+          </label>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400">
+              {linkInfo ? (
+                <PlatformIcon platform={linkInfo.platform} className="h-4 w-4" />
+              ) : (
+                <Link2 className="h-4 w-4" />
+              )}
+            </span>
+            <Input
+              id="track-link"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              placeholder="https://suno.com/song/… or a YouTube, Spotify, Apple Music link"
+              className="pl-9"
+              inputMode="url"
+              autoComplete="off"
+              disabled={isSubmitting}
+            />
+          </div>
+          {linkUrl.trim() ? (
+            linkInfo ? (
+              <p className="text-xs text-emerald-400 flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5" /> {linkInfo.label} link
+                {linkInfo.embedUrl || linkInfo.isDirectAudio
+                  ? " · hosts can play it right in their console"
+                  : " · hosts will open it on " + linkInfo.label}
+              </p>
+            ) : (
+              <p className="text-xs text-amber-400">That site isn't supported yet.</p>
+            )
+          ) : (
+            <p className="text-xs text-zinc-500">
+              Works with {SUPPORTED_TRACK_LINK_LABELS.slice(0, -1).join(", ")} and {SUPPORTED_TRACK_LINK_LABELS.slice(-1)[0]}.
+            </p>
+          )}
+        </div>
+      ) : !file ? (
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -275,6 +436,20 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
           />
         </div>
 
+        {mode === "link" ? (
+          <div>
+            <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">
+              Length (Optional)
+            </label>
+            <Input
+              value={linkLength}
+              onChange={(e) => setLinkLength(e.target.value)}
+              placeholder="3:24"
+              inputMode="numeric"
+              disabled={isSubmitting}
+            />
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">
@@ -300,6 +475,62 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
             />
           </div>
         </div>
+        )}
+      </div>
+
+      {/* Optional cover art */}
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => artworkInputRef.current?.click()}
+          disabled={isSubmitting}
+          aria-label={artworkFile ? "Change artwork" : "Add artwork"}
+          className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 hover:border-violet-500 flex items-center justify-center text-zinc-500"
+        >
+          {artworkPreview ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={artworkPreview} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <Sparkles className="h-5 w-5" />
+          )}
+        </button>
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">Artwork (Optional)</p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => artworkInputRef.current?.click()}
+              disabled={isSubmitting}
+              className="h-8 px-3 rounded-lg border border-zinc-700 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
+            >
+              {artworkFile ? "Change image" : "Choose image"}
+            </button>
+            {artworkFile && !isSubmitting && (
+              <button
+                type="button"
+                onClick={() => {
+                  setArtworkFile(null);
+                  setArtworkPreview(null);
+                }}
+                className="h-8 px-2 text-xs text-zinc-400 hover:text-rose-300"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] text-zinc-500">PNG, JPG, WebP or GIF, up to 5 MB. Hosts see it while your track plays.</p>
+        </div>
+        <input
+          ref={artworkInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) pickArtwork(f);
+          }}
+        />
       </div>
 
       <div className="flex items-center gap-2">
@@ -337,9 +568,9 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
           type="submit"
           variant="primary"
           isLoading={isSubmitting}
-          disabled={!file || !songName || !artistName}
+          disabled={(mode === "file" ? !file : !linkInfo) || !songName || !artistName}
         >
-          Upload Track
+          {mode === "file" ? "Upload Track" : "Add Track"}
         </Button>
       </div>
     </form>

@@ -175,7 +175,7 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
             }`}
           >
             <Radio className="h-4 w-4" />
-            {isLive ? "Tune In Live" : "Visit Station"}
+            {isLive ? "Submit & see the queue" : "Visit station"}
           </Button>
         </Link>
 

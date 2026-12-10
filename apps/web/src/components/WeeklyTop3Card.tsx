@@ -136,7 +136,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
             <span>How Songs Qualify for Weekly Top 3</span>
           </div>
           <p>
-            Rankings are derived strictly from immutable server playback events. To count as a qualifying play, a track must complete at least <strong>120 seconds of continuous playback</strong> in the player.
+            Rankings are derived strictly from immutable server playback events. To count as a qualifying play, a track must complete at least <strong>120 seconds of continuous playback</strong> on the host's stream.
           </p>
           <ul className="list-disc pl-5 space-y-1 text-zinc-400">
             <li>A host can play a track <strong>as many times as they like</strong>.</li>

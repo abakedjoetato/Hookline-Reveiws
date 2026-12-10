@@ -5,6 +5,17 @@ import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { api } from "@/lib/api";
+import { ImageUpload, type UploadTarget } from "@/components/ImageUpload";
+
+const LOGO_TYPES = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml";
+
+/** Upload target for a site logo or favicon (admin asset endpoint). */
+function siteAssetTarget(assetType: "logo" | "favicon") {
+  return async (file: File): Promise<UploadTarget> => {
+    const t = await api.admin.createAssetUploadUrl({ assetType, mimeType: file.type });
+    return { uploadUrl: t.uploadUrl, result: t.assetUrl };
+  };
+}
 import { ThemeTokens, AdminCustomizationConfig, Role } from "@platform/types";
 import {
   Palette,
@@ -333,33 +344,29 @@ export default function AdminCustomizationPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300 block">
-                  Primary Brand Logo URL
-                </label>
-                <input
-                  type="url"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-zinc-300 block">Logo</span>
+                <ImageUpload
                   value={primaryLogoUrl}
-                  onChange={(e) => setPrimaryLogoUrl(e.target.value)}
-                  placeholder="https://example.com/logo.svg"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500"
+                  label="logo"
+                  accept={LOGO_TYPES}
+                  getTarget={siteAssetTarget("logo")}
+                  onChange={(url) => setPrimaryLogoUrl(url ?? "")}
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300 block">
-                  Favicon Icon URL
-                </label>
-                <input
-                  type="url"
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-zinc-300 block">Favicon</span>
+                <ImageUpload
                   value={faviconUrl}
-                  onChange={(e) => setFaviconUrl(e.target.value)}
-                  placeholder="https://example.com/favicon.ico"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500"
+                  label="favicon"
+                  accept={`${LOGO_TYPES},image/x-icon,image/vnd.microsoft.icon`}
+                  getTarget={siteAssetTarget("favicon")}
+                  onChange={(url) => setFaviconUrl(url ?? "")}
                 />
               </div>
             </div>
+            <p className="text-[11px] text-zinc-500">Save changes below to publish a new logo or favicon.</p>
           </div>
 
           {/* Color Tokens Matrix */}

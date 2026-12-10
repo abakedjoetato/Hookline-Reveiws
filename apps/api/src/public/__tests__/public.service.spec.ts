@@ -249,14 +249,14 @@ describe("SiteCustomizationService", () => {
 
   it("applies token colours, clears URLs and writes an audit entry", async () => {
     const result = await service.update("admin-1", {
-      siteName: "  Hookline  ",
+      siteName: "  TheQueue Live  ",
       primaryLogoUrl: null,
       tokens: { primaryColor: "#123456", notAToken: "#000000" },
     });
 
     const data = prisma.siteCustomization.update.mock.calls[0][0].data;
     expect(data).toMatchObject({
-      siteName: "Hookline",
+      siteName: "TheQueue Live",
       primaryLogoUrl: null,
       primaryColor: "#123456",
       updatedByUserId: "admin-1",

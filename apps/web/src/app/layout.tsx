@@ -7,11 +7,13 @@ import { AuthProvider } from "@/providers/AuthProvider";
 import { Navbar } from "@/components/layout/Navbar";
 
 export const metadata: Metadata = {
-  title: "Hookline Reviews - Live Stream Music Submissions & Feedback",
-  description: "Music submission and review platform for live stream hosts, artists, and administrators.",
+  title: "TheQueue — Get your music played on live streams",
+  description:
+    "Submit your tracks to live streamers' queues, follow your place in line, and hear them reviewed on stream.",
   openGraph: {
-    title: "Hookline Reviews - Live Stream Music Submissions & Feedback",
-    description: "Music submission and review platform for live stream hosts, artists, and administrators.",
+    title: "TheQueue — Get your music played on live streams",
+    description:
+      "Submit your tracks to live streamers' queues, follow your place in line, and hear them reviewed on stream.",
   },
 };
 

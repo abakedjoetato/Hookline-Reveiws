@@ -57,6 +57,14 @@ export default function AdminDashboardPage() {
       color: "from-amber-600 to-orange-600",
     },
     {
+      title: "Users & Artists",
+      description: "Find anyone by name, email or artist name. Suspend, ban or delete accounts, and remove artist identities.",
+      href: "/admin/users",
+      icon: Users,
+      badge: "Moderation",
+      color: "from-rose-600 to-pink-600",
+    },
+    {
       title: "Global Theme & Customization",
       description: "Manage platform branding, logos, site name, 12-token color palettes, and live visual preview.",
       href: "/admin/customization",

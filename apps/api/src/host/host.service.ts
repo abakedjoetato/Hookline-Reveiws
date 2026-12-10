@@ -23,6 +23,7 @@ import type {
 import {
   HostApplicationStatus,
   LiveSessionStatus,
+  QueueStatus,
   Role,
   StationStatus,
   StreamingPlatform,
@@ -31,6 +32,8 @@ import type {
   HostApplicationSummary,
   HostOnboardingStatus,
   HostStationDetail,
+  HostStationSettings,
+  StationBlockedUserSummary,
   StationPriorityTier,
   StationSummary,
   StripeConnectLinkResponse,
@@ -41,6 +44,7 @@ import { LegalService } from "../legal/legal.service";
 import { PlatformSettingsService } from "../platform/platform-settings.service";
 import { LiveSessionsService } from "../live-sessions/live-sessions.service";
 import { LiveSessionsEventService } from "../live-sessions/live-sessions-event.service";
+import { ImagesService } from "../storage/images.service";
 
 type Tx = Omit<PrismaClient, "$connect" | "$disconnect" | "$on" | "$transaction" | "$extends">;
 
@@ -118,6 +122,7 @@ export class HostService {
     private readonly settings: PlatformSettingsService,
     private readonly liveSessions: LiveSessionsService,
     private readonly events: LiveSessionsEventService,
+    private readonly images: ImagesService,
   ) {}
 
   /** Local development only: lets onboarding complete without real Stripe keys. */
@@ -784,14 +789,90 @@ export class HostService {
     return {
       ...this.toStationSummary(station, hostProfile, live),
       currentSessionId: live?.id ?? null,
+      hostSettings: await this.hostSettingsFor(station),
     };
   }
 
-  async updateStation(userId: string, input: UpdateStationInput): Promise<StationSummary> {
+  /** Go-live defaults live in station_settings (key/value) so no schema change is needed. */
+  private static readonly GO_LIVE_DEFAULT_KEYS = {
+    defaultSubmissionsOpen: "go_live.submissions_open",
+    defaultFreeLineOpen: "go_live.free_line_open",
+    defaultPaidSubmissionsOpen: "go_live.paid_submissions_open",
+  } as const;
+
+  private async goLiveDefaults(stationId: string) {
+    const keys = HostService.GO_LIVE_DEFAULT_KEYS;
+    const rows = await this.prisma.stationSetting.findMany({
+      where: { stationId, key: { in: Object.values(keys) } },
+    });
+    const read = (key: string) => {
+      const row = rows.find((r) => r.key === key);
+      return row ? row.value === "true" : true;
+    };
+    return {
+      defaultSubmissionsOpen: read(keys.defaultSubmissionsOpen),
+      defaultFreeLineOpen: read(keys.defaultFreeLineOpen),
+      defaultPaidSubmissionsOpen: read(keys.defaultPaidSubmissionsOpen),
+    };
+  }
+
+  private async hostSettingsFor(station: any): Promise<HostStationSettings> {
+    return {
+      repeatsAllowed: station.repeatsAllowed,
+      duplicateTracksAllowed: station.duplicateTracksAllowed,
+      publicQueueVisibilityMode: station.publicQueueVisibilityMode,
+      showSongNamePublicly: station.showSongNamePublicly,
+      showArtistNamePublicly: station.showArtistNamePublicly,
+      showTierPublicly: station.showTierPublicly,
+      showCurrentTrackPublicly: station.showCurrentTrackPublicly,
+      ...(await this.goLiveDefaults(station.id)),
+    };
+  }
+
+  /** Editable whether or not the host is live. */
+  async updateStation(userId: string, input: UpdateStationInput): Promise<HostStationDetail> {
     const { hostProfile, station } = await this.requireApprovedHost(userId);
+
+    const keys = HostService.GO_LIVE_DEFAULT_KEYS;
+    const defaults = (Object.keys(keys) as (keyof typeof keys)[])
+      .filter((k) => input[k] !== undefined)
+      .map((k) =>
+        this.prisma.stationSetting.upsert({
+          where: { stationId_key: { stationId: station.id, key: keys[k] } },
+          create: { id: generateUuidV7(), stationId: station.id, key: keys[k], value: String(input[k]) },
+          update: { value: String(input[k]) },
+        }),
+      );
+    if (defaults.length) await this.prisma.$transaction(defaults);
+
+    const visibility = (
+      [
+        "repeatsAllowed",
+        "duplicateTracksAllowed",
+        "publicQueueVisibilityMode",
+        "showSongNamePublicly",
+        "showArtistNamePublicly",
+        "showTierPublicly",
+        "showCurrentTrackPublicly",
+      ] as const
+    ).reduce<Record<string, unknown>>((acc, key) => {
+      if (input[key] !== undefined) acc[key] = input[key];
+      return acc;
+    }, {});
+
+    const images: Record<string, string | null> = {};
+    if (input.profileImageKey !== undefined) {
+      images.profileImageKey = await this.images.assertOwnedImage(userId, "station-profile", input.profileImageKey);
+    }
+    if (input.bannerImageKey !== undefined) {
+      images.bannerImageKey = await this.images.assertOwnedImage(userId, "station-banner", input.bannerImageKey);
+    }
+
     const updated = await this.prisma.station.update({
       where: { id: station.id },
       data: {
+        ...visibility,
+        ...images,
         ...(input.description !== undefined ? { description: input.description || null } : {}),
         ...(input.primaryStreamingPlatform ? { primaryStreamingPlatform: input.primaryStreamingPlatform } : {}),
         ...(input.streamUrl !== undefined ? { streamUrl: input.streamUrl || null } : {}),
@@ -801,7 +882,96 @@ export class HostService {
         ...(input.maxQueueSize !== undefined ? { maxQueueSize: input.maxQueueSize } : {}),
       },
     });
-    return this.toStationSummary(updated, hostProfile, await this.activeSessionFor(station.id));
+    const live = await this.activeSessionFor(station.id);
+    return {
+      ...this.toStationSummary(updated, hostProfile, live),
+      currentSessionId: live?.id ?? null,
+      hostSettings: await this.hostSettingsFor(updated),
+    };
+  }
+
+  // ==========================================================================
+  // Blocking people from submitting
+  // ==========================================================================
+
+  async listBlocked(userId: string): Promise<StationBlockedUserSummary[]> {
+    const { station } = await this.requireApprovedHost(userId);
+    const rows = await this.prisma.stationBlockedUser.findMany({
+      where: { stationId: station.id },
+      orderBy: { blockedAt: "desc" },
+    });
+    if (!rows.length) return [];
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: rows.map((r) => r.blockedUserId) } },
+      select: { id: true, displayName: true, username: true },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return rows.map((r) => ({
+      userId: r.blockedUserId,
+      displayName: byId.get(r.blockedUserId)?.displayName ?? "Deleted user",
+      username: byId.get(r.blockedUserId)?.username ?? "",
+      reason: r.reason,
+      blockedAt: r.blockedAt.toISOString(),
+    }));
+  }
+
+  /**
+   * Blocks whoever submitted a queue entry from submitting to this station
+   * again. Optionally removes their tracks still waiting in the live queue
+   * (paid entries go through the normal removal, which handles refunds).
+   */
+  async blockSubmitter(
+    userId: string,
+    input: { queueEntryId: string; reason?: string; removeQueued?: boolean },
+  ): Promise<{ blocked: StationBlockedUserSummary; removed: number }> {
+    const { station } = await this.requireApprovedHost(userId);
+    const entry = await this.prisma.queueEntry.findUnique({
+      where: { id: input.queueEntryId },
+      include: { submission: true, liveSession: { select: { stationId: true } } },
+    });
+    if (!entry || entry.liveSession.stationId !== station.id) {
+      throw new NotFoundException("Queue entry not found");
+    }
+    const targetId = entry.submission.submittingUserId;
+    if (targetId === userId) throw new BadRequestException("You can't block yourself");
+
+    const reason = input.reason?.trim().slice(0, 500) || null;
+    await this.prisma.stationBlockedUser.upsert({
+      where: { stationId_blockedUserId: { stationId: station.id, blockedUserId: targetId } },
+      create: { id: generateUuidV7(), stationId: station.id, blockedUserId: targetId, reason },
+      update: { reason },
+    });
+
+    let removed = 0;
+    if (input.removeQueued) {
+      const waiting = await this.prisma.queueEntry.findMany({
+        where: {
+          liveSessionId: entry.liveSessionId,
+          status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT] },
+          submission: { submittingUserId: targetId },
+        },
+        select: { id: true },
+      });
+      for (const w of waiting) {
+        try {
+          await this.liveSessions.removeQueueEntry(userId, entry.liveSessionId, w.id);
+          removed++;
+        } catch {
+          /* already gone or changed; keep going */
+        }
+      }
+    }
+
+    const [blocked] = (await this.listBlocked(userId)).filter((b) => b.userId === targetId);
+    return { blocked, removed };
+  }
+
+  async unblock(userId: string, blockedUserId: string) {
+    const { station } = await this.requireApprovedHost(userId);
+    await this.prisma.stationBlockedUser.deleteMany({
+      where: { stationId: station.id, blockedUserId },
+    });
+    return { success: true };
   }
 
   // ==========================================================================
@@ -820,6 +990,10 @@ export class HostService {
     }
     const paidAllowed = this.stripeFlags(payout).isComplete;
     const now = new Date();
+    const saved = await this.goLiveDefaults(station.id);
+    const submissionsOpen = input.submissionsOpen ?? saved.defaultSubmissionsOpen;
+    const freeLineOpen = input.freeLineOpen ?? saved.defaultFreeLineOpen;
+    const paidSubmissionsOpen = input.paidSubmissionsOpen ?? saved.defaultPaidSubmissionsOpen;
 
     const { sessionId, endedIds } = await this.prisma.$transaction(async (tx) => {
       // Serialize go-live per host
@@ -852,9 +1026,9 @@ export class HostService {
           liveTitle: input.liveTitle.trim(),
           startedAt: now,
           lastPlaybackActivityAt: now,
-          submissionsOpen: input.submissionsOpen,
-          freeLineOpen: input.freeLineOpen,
-          paidSubmissionsOpen: input.paidSubmissionsOpen && paidAllowed,
+          submissionsOpen,
+          freeLineOpen,
+          paidSubmissionsOpen: paidSubmissionsOpen && paidAllowed,
           primaryStreamingPlatform: input.primaryStreamingPlatform,
           savedProfileUrlSnapshot: station.streamUrl ?? streamUrl ?? "",
           sessionLiveUrl: streamUrl,
@@ -883,7 +1057,7 @@ export class HostService {
             },
           },
           freeLineConfigurations: {
-            create: { id: generateUuidV7(), isEnabled: input.freeLineOpen },
+            create: { id: generateUuidV7(), isEnabled: freeLineOpen },
           },
         },
       });

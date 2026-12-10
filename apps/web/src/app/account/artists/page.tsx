@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
 import { ArtistIdentitySummary, CreateArtistIdentityDto, UpdateArtistIdentityDto } from "@platform/types";
-import { validateSpotifyUrl } from "@platform/validation";
+import { detectArtistLinkPlatform } from "@platform/validation";
+import { ArtistLinkField } from "@/components/ArtistLinkField";
+import { ImageUpload, pictureTarget } from "@/components/ImageUpload";
+import { ArtistLinkChip } from "@/components/MusicLink";
 import {
   ArrowLeft,
   Plus,
@@ -14,7 +17,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
-  ExternalLink,
   ShieldCheck,
   Star,
   Music2,
@@ -23,18 +25,6 @@ import {
   Info,
 } from "lucide-react";
 
-function SpotifyIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.503 17.308c-.215.353-.676.467-1.029.252-2.824-1.725-6.379-2.115-10.567-1.158-.403.092-.808-.16-.9-.562-.093-.404.159-.808.562-.901 4.585-1.048 8.52-.607 11.682 1.34.353.216.467.676.252 1.029zm1.47-3.262c-.27.44-.848.58-1.288.31-3.232-1.986-8.159-2.56-11.982-1.398-.497.151-1.03-.131-1.181-.628-.152-.497.131-1.03.628-1.181 4.372-1.327 9.803-.687 13.513 1.609.44.27.58.848.31 1.288zm.126-3.41c-3.876-2.302-10.27-2.514-13.985-1.386-.594.18-1.226-.154-1.407-.748-.18-.593.154-1.226.748-1.407 4.273-1.298 11.332-1.05 15.794 1.598.534.317.708 1.01.391 1.544-.318.533-1.011.708-1.541.399z" />
-    </svg>
-  );
-}
 
 export default function AccountArtistsPage() {
   const { user } = useAuth();
@@ -48,6 +38,9 @@ export default function AccountArtistsPage() {
   const [editingIdentity, setEditingIdentity] = useState<ArtistIdentitySummary | null>(null);
   const [formArtistName, setFormArtistName] = useState("");
   const [formSpotifyUrl, setFormSpotifyUrl] = useState("");
+  // Uploaded picture: storage key to save, plus a URL to preview
+  const [formImageKey, setFormImageKey] = useState<string | null>(null);
+  const [formImagePreview, setFormImagePreview] = useState<string | null>(null);
   const [formBio, setFormBio] = useState("");
   const [formIsDefault, setFormIsDefault] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -78,6 +71,8 @@ export default function AccountArtistsPage() {
     setEditingIdentity(null);
     setFormArtistName("");
     setFormSpotifyUrl("");
+    setFormImageKey(null);
+    setFormImagePreview(null);
     setFormBio("");
     setFormIsDefault(identities.length === 0);
     setFormError(null);
@@ -88,24 +83,12 @@ export default function AccountArtistsPage() {
     setEditingIdentity(identity);
     setFormArtistName(identity.artistName);
     setFormSpotifyUrl(identity.spotifyUrl || "");
+    setFormImageKey(identity.profileImageKey || null);
+    setFormImagePreview(identity.profileImageUrl || null);
     setFormBio(identity.biography || "");
     setFormIsDefault(Boolean(identity.isDefault));
     setFormError(null);
     setIsModalOpen(true);
-  };
-
-  const handleSpotifyUrlChange = (val: string) => {
-    setFormSpotifyUrl(val);
-    if (val.trim()) {
-      const check = validateSpotifyUrl(val);
-      if (!check.valid) {
-        setFormError(check.error || "Invalid Spotify URL");
-      } else {
-        setFormError(null);
-      }
-    } else {
-      setFormError(null);
-    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -115,12 +98,9 @@ export default function AccountArtistsPage() {
       return;
     }
 
-    if (formSpotifyUrl.trim()) {
-      const check = validateSpotifyUrl(formSpotifyUrl);
-      if (!check.valid) {
-        setFormError(check.error || "Please provide a valid open.spotify.com artist profile link.");
-        return;
-      }
+    if (formSpotifyUrl.trim() && !detectArtistLinkPlatform(formSpotifyUrl)) {
+      setFormError("Artist link must be a Spotify, Apple Music or YouTube page.");
+      return;
     }
 
     setIsSaving(true);
@@ -130,7 +110,9 @@ export default function AccountArtistsPage() {
       if (editingIdentity) {
         const updatePayload: UpdateArtistIdentityDto = {
           artistName: formArtistName.trim(),
-          spotifyUrl: formSpotifyUrl.trim() || undefined,
+          // null clears a removed link or picture
+          spotifyUrl: (formSpotifyUrl.trim() || null) as any,
+          profileImageKey: formImageKey as any,
           biography: formBio.trim() || undefined,
           isDefault: formIsDefault,
         };
@@ -140,6 +122,7 @@ export default function AccountArtistsPage() {
         const createPayload: CreateArtistIdentityDto = {
           artistName: formArtistName.trim(),
           spotifyUrl: formSpotifyUrl.trim() || undefined,
+          profileImageKey: formImageKey || undefined,
           biography: formBio.trim() || undefined,
           isDefault: formIsDefault,
         };
@@ -200,10 +183,10 @@ export default function AccountArtistsPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
             <Music2 className="h-6 w-6 text-violet-400" />
-            Artist Identities & Spotify Profiles
+            Artist Identities & Links
           </h1>
           <p className="text-xs text-zinc-400 max-w-2xl">
-            Manage unlimited artist personas, side projects, and labels. Attach verified Spotify artist URLs to show direct links during live stream reviews.
+            Manage unlimited artist personas, side projects, and labels. Link each one to its Spotify, Apple Music or YouTube page so hosts can show it during reviews.
           </p>
         </div>
 
@@ -257,7 +240,7 @@ export default function AccountArtistsPage() {
           <div className="space-y-1">
             <h3 className="text-base font-bold text-zinc-100">No Artist Identities Yet</h3>
             <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-              Create your first artist identity to automatically link your stage name and Spotify profile to your track uploads and live queue submissions.
+              Create your first artist identity to automatically link your stage name and artist page to your track uploads and live queue submissions.
             </p>
           </div>
           <button
@@ -285,7 +268,7 @@ export default function AccountArtistsPage() {
                   {identity.profileImageKey ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={identity.profileImageKey}
+                      src={identity.profileImageUrl || ""}
                       alt={identity.artistName}
                       className="h-full w-full object-cover rounded-xl"
                     />
@@ -312,24 +295,12 @@ export default function AccountArtistsPage() {
                     </p>
                   )}
 
-                  {/* Spotify Profile Integration */}
+                  {/* Artist page link */}
                   <div className="pt-1 flex items-center gap-3 flex-wrap">
                     {identity.spotifyUrl ? (
-                      <a
-                        href={identity.spotifyUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1DB954]/10 hover:bg-[#1DB954]/20 border border-[#1DB954]/30 text-[#1DB954] text-xs font-semibold transition-colors"
-                        title={identity.spotifyUrl}
-                      >
-                        <SpotifyIcon className="h-3.5 w-3.5 text-[#1DB954]" />
-                        <span>Spotify Profile</span>
-                        <ExternalLink className="h-3 w-3 opacity-70" />
-                      </a>
+                      <ArtistLinkChip url={identity.spotifyUrl} artistName={identity.artistName} />
                     ) : (
-                      <span className="text-[11px] text-zinc-500 italic">
-                        No Spotify link attached
-                      </span>
+                      <span className="text-[11px] text-zinc-500 italic">No artist page linked</span>
                     )}
                   </div>
                 </div>
@@ -380,7 +351,7 @@ export default function AccountArtistsPage() {
         <p className="leading-relaxed">
           • You have unlimited artist identities for solo work, duo projects, and separate genres.
           <br />
-          • Each identity can optionally link to its own verified Spotify artist page.
+          • Each identity can link to its own Spotify, Apple Music or YouTube page.
           <br />
           • During track submission, you can choose any identity or submit as &ldquo;No Artist&rdquo;.
           <br />
@@ -428,27 +399,25 @@ export default function AccountArtistsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                    <SpotifyIcon className="h-3.5 w-3.5 text-[#1DB954]" />
-                    <span>Spotify Profile URL (Optional)</span>
-                  </label>
-                  {formSpotifyUrl && validateSpotifyUrl(formSpotifyUrl).valid && (
-                    <span className="text-[11px] text-[#1DB954] flex items-center gap-1 font-medium">
-                      <CheckCircle2 className="h-3 w-3" /> Validated
-                    </span>
-                  )}
-                </div>
-                <input
-                  type="url"
-                  value={formSpotifyUrl}
-                  onChange={(e) => handleSpotifyUrlChange(e.target.value)}
-                  placeholder="https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#1DB954]/50 focus:border-[#1DB954]"
+                <span className="text-xs font-semibold text-zinc-300 block">Artist picture (optional)</span>
+                <ImageUpload
+                  value={formImagePreview}
+                  shape="circle"
+                  label="picture"
+                  disabled={isSaving}
+                  getTarget={pictureTarget(api, "artist", "key")}
+                  onChange={(key, preview) => {
+                    setFormImageKey(key);
+                    setFormImagePreview(preview);
+                  }}
                 />
-                <p className="text-[11px] text-zinc-500">
-                  Must be an official Spotify URL (e.g. <code className="text-zinc-400">https://open.spotify.com/artist/...</code> or <code className="text-zinc-400">spotify:artist:...</code>).
-                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-zinc-300 block">
+                  Artist page (optional): Spotify, Apple Music or YouTube
+                </span>
+                <ArtistLinkField value={formSpotifyUrl} onChange={setFormSpotifyUrl} disabled={isSaving} />
               </div>
 
               <div className="space-y-1.5">

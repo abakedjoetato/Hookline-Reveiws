@@ -66,9 +66,11 @@ describe("SubmissionsService", () => {
       findMany: vi.fn().mockResolvedValue([]),
     },
     payment: { create: vi.fn() },
+    stationBlockedUser: { findUnique: vi.fn().mockResolvedValue(null) },
     liveSession: {
       findUnique: vi.fn().mockResolvedValue({
         id: "ls_1",
+        stationId: "st_1",
         station: {
           host: {
             payoutAccounts: [{ providerAccountId: "acct_123" }],
@@ -287,5 +289,13 @@ describe("SubmissionsService", () => {
     await expect(
       service.upgradeSubmission("user_1", "sub_1", { tierSnapshotId: "ts_1" }, "upg_1"),
     ).rejects.toThrow("Only queued submissions can be upgraded to Priority");
+  });
+
+  it("should reject submission if the host blocked this user", async () => {
+    mockPrisma.stationBlockedUser.findUnique.mockResolvedValueOnce({ stationId: "st_1", blockedUserId: "user_1" });
+    await expect(
+      service.createSubmission("user_1", "ls_1", { sourceTrackId: "track_1" } as any, "idem_blocked"),
+    ).rejects.toThrow("isn't accepting submissions");
+    expect(mockPrisma.submission.create).not.toHaveBeenCalled();
   });
 });

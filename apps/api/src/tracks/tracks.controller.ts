@@ -9,7 +9,9 @@ import {
   UseGuards,
   Req,
   Query,
+  Res,
 } from "@nestjs/common";
+import type { Response } from "express";
 import { TracksService } from "./tracks.service";
 import {
   CreateTrackUploadUrlDto,
@@ -17,6 +19,7 @@ import {
   ReplaceTrackAudioUrlDto,
   CreateArtworkUploadUrlDto,
   SearchTrackDto,
+  CreateLinkTrackDto,
 } from "./dto/track.dto";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
@@ -32,6 +35,11 @@ export class TracksController {
     @Body() dto: CreateTrackUploadUrlDto,
   ) {
     return this.tracksService.createUploadUrl(req.user.id, dto);
+  }
+
+  @Post("link")
+  async createLinkTrack(@Req() req: RequestWithUser, @Body() dto: CreateLinkTrackDto) {
+    return this.tracksService.createLinkTrack(req.user.id, dto);
   }
 
   @Post(":id/upload-complete")
@@ -112,6 +120,13 @@ export class TracksController {
       trackId,
       body.uploadIntentId,
     );
+  }
+
+  @Get(":id/artwork")
+  async artwork(@Req() req: RequestWithUser, @Param("id") trackId: string, @Res() res: Response) {
+    const url = await this.tracksService.getArtworkUrl(req.user.id, trackId);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.redirect(302, url);
   }
 
   @Post(":id/artwork/upload-url")

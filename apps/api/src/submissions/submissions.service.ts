@@ -54,13 +54,28 @@ export class SubmissionsService {
     }
 
     try {
+      // 0. Hosts can block people from their station
+      const session = await this.prisma.liveSession.findUnique({
+        where: { id: liveSessionId },
+        select: { stationId: true },
+      });
+      if (session) {
+        const blocked = await this.prisma.stationBlockedUser.findUnique({
+          where: { stationId_blockedUserId: { stationId: session.stationId, blockedUserId: userId } },
+        });
+        if (blocked) {
+          throw new ForbiddenException("This host isn't accepting submissions from your account.");
+        }
+      }
+
       // 1. Validate Track Ownership, Readiness, and Storage Availability (Requirement 2)
       const track = await this.prisma.track.findUnique({
         where: { id: dto.sourceTrackId },
         include: {
           artistIdentity: true,
-          artworks: { take: 1 },
+          artworks: { orderBy: { createdAt: "desc" }, take: 1 },
           mediaVersions: { where: { isCurrent: true }, take: 1 },
+          externalSources: { orderBy: { createdAt: "asc" }, take: 1 },
         },
       });
 
@@ -174,6 +189,7 @@ export class SubmissionsService {
               sourceType: track.sourceType,
               playbackCapability: track.playbackCapability,
               mediaVersionId: mediaVerId,
+              externalUrl: track.externalSources?.[0]?.externalUrl ?? null,
               durationSeconds: track.durationSeconds,
             },
           });
@@ -351,6 +367,7 @@ export class SubmissionsService {
               sourceType: track.sourceType,
               playbackCapability: track.playbackCapability,
               mediaVersionId: mediaVerId,
+              externalUrl: track.externalSources?.[0]?.externalUrl ?? null,
               durationSeconds: track.durationSeconds,
             },
           });

@@ -127,6 +127,10 @@ export class ApiClient {
         `/live-sessions/${id}/public`,
       ),
 
+    /** Host only: waiting queue plus recent history, with links and submitters. */
+    getHostQueue: (id: string) =>
+      this.get<import("@platform/types").HostQueueResponse>(`/live-sessions/${id}/host-queue`),
+
     getPublicQueue: (id: string) =>
       this.get<import("@platform/types").PublicQueueEntry[]>(
         `/live-sessions/${id}/queue/public`,
@@ -254,6 +258,19 @@ export class ApiClient {
       this.patch<{ success: boolean }>(`/live-sessions/${id}/configuration`, data),
   };
 
+  // Uploaded pictures (profile, artist, station)
+  public media = {
+    createImageUploadUrl: (data: {
+      purpose: "avatar" | "artist" | "station-profile" | "station-banner";
+      mimeType: string;
+      fileSize: number;
+    }) =>
+      this.post<{ uploadUrl: string; objectKey: string; imageUrl: string; maxBytes: number }>(
+        "/media/images/upload-url",
+        data,
+      ),
+  };
+
   // Submissions API
   public submissions = {
     getMine: () =>
@@ -290,6 +307,28 @@ export class ApiClient {
         "/tracks/upload-url",
         dto,
       ),
+
+    /** Adds a track by link: YouTube, Spotify, Apple Music, SoundCloud, Suno, ... */
+    createFromLink: (dto: {
+      url: string;
+      songName: string;
+      artistName: string;
+      albumName?: string;
+      explicitContent?: boolean;
+      durationSeconds?: number;
+    }) => this.post<import("@platform/types").TrackSummary>("/tracks/link", dto),
+
+    createArtworkUploadUrl: (
+      trackId: string,
+      dto: { originalFilename: string; mimeType: string; fileSize: number },
+    ) =>
+      this.post<{ artworkUploadIntentId: string; uploadUrl: string; expiresAt: string }>(
+        `/tracks/${trackId}/artwork/upload-url`,
+        dto,
+      ),
+
+    completeArtworkUpload: (trackId: string, artworkUploadIntentId: string) =>
+      this.post<{ success: boolean }>(`/tracks/${trackId}/artwork/complete`, { artworkUploadIntentId }),
 
     completeUpload: (trackId: string, uploadIntentId: string) =>
       this.post<{ success: boolean }>(`/tracks/${trackId}/upload-complete`, {
@@ -475,13 +514,26 @@ export class ApiClient {
       this.post<import("@platform/types").StripeConnectStatusResponse>("/host/stripe/status"),
 
     getStation: () =>
-      this.get<import("@platform/types").StationSummary>("/host/station"),
+      this.get<import("@platform/types").HostStationDetail>("/host/station"),
 
     updateStation: (data: import("@platform/types").UpdateStationDto) =>
-      this.patch<import("@platform/types").StationSummary>("/host/station", data),
+      this.patch<import("@platform/types").HostStationDetail>("/host/station", data),
 
     goLive: (data: import("@platform/types").GoLiveDto) =>
       this.post<import("@platform/types").PublicLiveSessionDetail>("/host/go-live", data),
+
+    listBlocked: () =>
+      this.get<import("@platform/types").StationBlockedUserSummary[]>("/host/station/blocked"),
+
+    /** Blocks whoever submitted this queue entry from submitting to your station. */
+    blockSubmitter: (data: { queueEntryId: string; reason?: string; removeQueued?: boolean }) =>
+      this.post<{ blocked: import("@platform/types").StationBlockedUserSummary; removed: number }>(
+        "/host/station/blocked",
+        data,
+      ),
+
+    unblock: (userId: string) =>
+      this.delete<{ success: boolean }>(`/host/station/blocked/${userId}`),
 
     goOffline: () =>
       this.post<{ success: boolean; message: string }>("/host/go-offline"),
@@ -612,6 +664,12 @@ export class ApiClient {
         `/admin/users/${id}/action`,
         data,
       ),
+    /** Permanent platform ban: signs them out, blocks sign-in and removes their uploaded media. */
+    banUser: (id: string, data: { internalReason: string; userVisibleReason?: string; reasonCode?: string }) =>
+      this.post<{ success: boolean }>(`/admin/users/${id}/ban`, data),
+    deleteUser: (id: string) => this.post<{ success: boolean }>(`/admin/users/${id}/delete`, {}),
+    removeArtist: (userId: string, artistId: string, reason: string) =>
+      this.post<{ success: boolean; message: string }>(`/admin/users/${userId}/artists/${artistId}/remove`, { reason }),
 
     // Hosts & Stations
     getHosts: (query?: import("@platform/types").AdminHostFilterDto) => {

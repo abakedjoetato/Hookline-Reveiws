@@ -1,7 +1,10 @@
-import { Controller, Get, NotFoundException, Param, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { PublicService } from "./public.service";
 import { SiteCustomizationService } from "./site-customization.service";
+import { ImagesService } from "../storage/images.service";
+import { SessionGuard } from "../auth/guards/session.guard";
+import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
 
 /**
  * Unauthenticated endpoints (no SessionGuard): /api/v1/theme/public,
@@ -13,6 +16,7 @@ export class PublicController {
   constructor(
     private readonly publicService: PublicService,
     private readonly customization: SiteCustomizationService,
+    private readonly images: ImagesService,
   ) {}
 
   @Get("theme/public")
@@ -43,6 +47,26 @@ export class PublicController {
   @Get("profile/:username")
   getProfile(@Param("username") username: string) {
     return this.publicService.getProfile(username);
+  }
+
+  /** Signed upload URL for a profile picture, artist picture or station image. */
+  @Post("media/images/upload-url")
+  @UseGuards(SessionGuard)
+  createImageUploadUrl(
+    @Req() req: RequestWithUser,
+    @Body() body: { purpose?: string; mimeType?: string; fileSize?: number },
+  ) {
+    return this.images.createUploadUrl(req.user.id, body ?? {});
+  }
+
+  /** Redirects to a short-lived link for an uploaded profile/artist/station picture. */
+  @Get("media/image/*")
+  async getPublicImage(@Req() req: Request, @Res() res: Response) {
+    const objectKey = String((req.params as Record<string, string>)[0] ?? "");
+    const url = await this.images.resolvePublic(objectKey);
+    if (!url) throw new NotFoundException("Image not found");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.redirect(302, url);
   }
 
   /** Redirects to a short-lived storage link for an uploaded logo, favicon or artwork. */

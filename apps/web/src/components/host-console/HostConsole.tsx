@@ -1,0 +1,606 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import type { HostQueueEntry, HostStationDetail, WeeklyTop3Response } from "@platform/types";
+import {
+  Check,
+  Copy,
+  DollarSign,
+  ExternalLink,
+  Gift,
+  Loader2,
+  Play,
+  Radio,
+  Settings,
+  SlidersHorizontal,
+  Square,
+  X,
+} from "lucide-react";
+import { api } from "@/lib/api";
+import { useLiveSocket } from "@/hooks/useLiveSocket";
+import { imageUrlForKey } from "@/components/ImageUpload";
+import { QueuePanel, type QueueAction } from "./QueuePanel";
+import { PlayerDeck } from "./PlayerDeck";
+import { SidePanel } from "./SidePanel";
+import { StationSettingsDrawer, type SettingsTab, Toggle } from "./StationSettingsDrawer";
+import { useHostQueue, useNowPlaying } from "./useConsoleData";
+
+interface HostConsoleProps {
+  station: HostStationDetail;
+  onStationChange: (station: HostStationDetail) => void;
+  reloadStation: () => Promise<void>;
+}
+
+/**
+ * Three-column host console: queue (left), player (centre), session details
+ * (right), with live controls along the bottom.
+ *
+ * Nothing here ever swaps the whole page for a spinner. The queue and the
+ * player load and refresh independently, so a queue update can't interrupt
+ * a track that's playing.
+ */
+export function HostConsole({ station, onStationChange, reloadStation }: HostConsoleProps) {
+  const sessionId = station.isLive ? station.currentLiveSessionId ?? null : null;
+  const isLive = Boolean(sessionId);
+
+  const [refreshKey, setRefreshKey] = React.useState(0);
+  const bump = React.useCallback(() => setRefreshKey((k) => k + 1), []);
+
+  const queue = useHostQueue(sessionId, refreshKey);
+  const nowPlaying = useNowPlaying(sessionId, refreshKey);
+
+  const { isConnected } = useLiveSocket(sessionId, { onReconcile: bump });
+
+  const [busyKey, setBusyKey] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const [settingsTab, setSettingsTab] = React.useState<SettingsTab | null>(null);
+  const [showGoLive, setShowGoLive] = React.useState(false);
+  const [ending, setEnding] = React.useState(false);
+  const [top3, setTop3] = React.useState<WeeklyTop3Response | null>(null);
+  const [blockTarget, setBlockTarget] = React.useState<HostQueueEntry | null>(null);
+
+  // Top 3 changes only when tracks finish, so refresh it with the history
+  const historyCount = queue.data?.history.length ?? 0;
+  React.useEffect(() => {
+    api.host.getWeeklyTop3().then(setTop3).catch(() => {});
+  }, [isLive, historyCount]);
+
+  React.useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const revision = queue.data?.queueRevision ?? nowPlaying.data?.queueRevision;
+
+  const run = async (key: string, fn: () => Promise<unknown>, failMessage: string) => {
+    setBusyKey(key);
+    try {
+      await fn();
+    } catch (err: any) {
+      if (err?.status === 409 || err?.code === "CONFLICT") {
+        setNotice({ tone: "info", text: "The queue changed in another window, so it's been refreshed." });
+      } else {
+        setNotice({ tone: "error", text: err?.message || failMessage });
+      }
+    } finally {
+      setBusyKey(null);
+      bump();
+    }
+  };
+
+  const onQueueAction = (action: QueueAction, entry: HostQueueEntry) => {
+    if (!sessionId) return;
+    if (action === "block") {
+      setBlockTarget(entry);
+      return;
+    }
+    const key = `${action}:${entry.id}`;
+    const calls: Record<Exclude<QueueAction, "block">, () => Promise<unknown>> = {
+      load: () => api.liveSessions.loadQueueEntry(sessionId, entry.id, revision),
+      next: () => api.liveSessions.moveToNext(sessionId, entry.id, revision),
+      complete: () => api.liveSessions.completeQueueEntry(sessionId, entry.id, revision),
+      skip: () => api.liveSessions.skipQueueEntry(sessionId, entry.id, revision),
+      remove: () => api.liveSessions.removeQueueEntry(sessionId, entry.id, revision),
+    };
+    run(key, calls[action], "That didn't work. Try again.");
+  };
+
+  const currentEntryId = nowPlaying.data?.currentQueueEntryId ?? null;
+  const waitingCount = (queue.data?.active ?? []).filter((e) => e.status !== "PLAYING").length;
+
+  // Live toggles: the session's own while live, the saved defaults while offline
+  const toggles = isLive
+    ? {
+        submissionsOpen: nowPlaying.data?.submissionsOpen ?? true,
+        freeLineOpen: nowPlaying.data?.freeLineOpen ?? true,
+        paidSubmissionsOpen: nowPlaying.data?.paidSubmissionsOpen ?? true,
+      }
+    : {
+        submissionsOpen: station.hostSettings?.defaultSubmissionsOpen ?? true,
+        freeLineOpen: station.hostSettings?.defaultFreeLineOpen ?? true,
+        paidSubmissionsOpen: station.hostSettings?.defaultPaidSubmissionsOpen ?? true,
+      };
+
+  const flip = (key: keyof typeof toggles) => {
+    const next = !toggles[key];
+    if (isLive && sessionId) {
+      run(`toggle:${key}`, () => api.liveSessions.updateConfiguration(sessionId, { [key]: next }), "Couldn't update");
+    } else {
+      const defaultsKey = {
+        submissionsOpen: "defaultSubmissionsOpen",
+        freeLineOpen: "defaultFreeLineOpen",
+        paidSubmissionsOpen: "defaultPaidSubmissionsOpen",
+      }[key];
+      run(
+        `toggle:${key}`,
+        async () => onStationChange(await api.host.updateStation({ [defaultsKey]: next })),
+        "Couldn't update",
+      );
+    }
+  };
+
+  const endBroadcast = async () => {
+    if (!window.confirm("End your broadcast? Submissions close and the queue is archived.")) return;
+    setEnding(true);
+    try {
+      await api.host.goOffline();
+      await reloadStation();
+      setNotice({ tone: "info", text: "Broadcast ended. Your settings are saved for next time." });
+    } catch (err: any) {
+      setNotice({ tone: "error", text: err?.message || "Couldn't end the broadcast" });
+    } finally {
+      setEnding(false);
+    }
+  };
+
+  const track = nowPlaying.data?.currentTrack ?? null;
+
+  return (
+    <div className="flex flex-col bg-zinc-950 lg:fixed lg:inset-x-0 lg:top-16 lg:bottom-0 lg:z-30 -mx-4 sm:-mx-6 lg:mx-0 -my-8 lg:my-0">
+      {/* ── Top strip: what's loaded + status ───────────────────────── */}
+      <header className="flex items-center gap-3 px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/60">
+        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-violet-500 to-emerald-500 flex items-center justify-center text-sm font-black text-white">
+          {station.profileImageKey ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={imageUrlForKey(station.profileImageKey)!} alt="" className="h-full w-full object-cover" />
+          ) : (
+            station.stationName.slice(0, 1).toUpperCase()
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate">
+            {station.stationName}
+          </p>
+          <p className="text-sm font-bold text-zinc-100 truncate">
+            {!isLive ? "Offline" : track ? `${track.songName} — ${track.artistName}` : "No track loaded"}
+          </p>
+        </div>
+
+        <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-zinc-500">
+          {isLive && (
+            <>
+              <span className={`h-2 w-2 rounded-full ${isConnected ? "bg-emerald-400" : "bg-zinc-600"}`} />
+              {isConnected ? "Synced" : "Reconnecting"}
+            </>
+          )}
+        </div>
+
+        <span
+          className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-black uppercase tracking-wider ${
+            isLive ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-zinc-800 text-zinc-400 border border-zinc-700"
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full ${isLive ? "bg-red-500 animate-pulse" : "bg-zinc-500"}`} />
+          {isLive ? "Live" : "Offline"}
+        </span>
+        <button
+          type="button"
+          onClick={() => setSettingsTab("general")}
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
+        >
+          <Settings className="h-4 w-4" /> <span className="hidden md:inline">Settings</span>
+        </button>
+      </header>
+
+      {notice && (
+        <div
+          role="status"
+          className={`flex items-center gap-2 px-4 py-2 text-xs border-b ${
+            notice.tone === "error" ? "bg-rose-950/60 text-rose-200 border-rose-900" : "bg-violet-950/60 text-violet-200 border-violet-900"
+          }`}
+        >
+          <span className="flex-1">{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* ── Three columns ───────────────────────────────────────────── */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_minmax(420px,1.5fr)_minmax(280px,0.95fr)]">
+        <div className="order-2 lg:order-1 min-h-[24rem] lg:min-h-0 border-t lg:border-t-0 lg:border-r border-zinc-800">
+          <QueuePanel
+            isLive={isLive}
+            data={queue.data}
+            loading={queue.loading}
+            error={queue.error}
+            busyKey={busyKey}
+            onAction={onQueueAction}
+          />
+        </div>
+        <div className="order-1 lg:order-2 min-h-0">
+          <PlayerDeck
+            isLive={isLive}
+            session={nowPlaying.data}
+            loading={nowPlaying.loading}
+            waitingCount={waitingCount}
+            busyKey={busyKey}
+            onLoadNext={() => sessionId && run("play-next", () => api.liveSessions.playNext(sessionId, revision), "Couldn't load the next track")}
+            onComplete={() =>
+              sessionId && currentEntryId &&
+              run("complete-current", () => api.liveSessions.completeQueueEntry(sessionId, currentEntryId, revision), "Couldn't mark as played")
+            }
+            onSkip={() =>
+              sessionId && currentEntryId &&
+              run("skip-current", () => api.liveSessions.skipQueueEntry(sessionId, currentEntryId, revision), "Couldn't skip")
+            }
+            onClear={() => sessionId && run("clear-player", () => api.liveSessions.clearPlayer(sessionId, revision), "Couldn't clear the player")}
+            onGoLive={() => setShowGoLive(true)}
+          />
+        </div>
+        <div className="order-3 min-h-0 border-t lg:border-t-0 lg:border-l border-zinc-800">
+          <SidePanel
+            isLive={isLive}
+            sessionId={sessionId}
+            stationSlug={station.slug}
+            history={queue.data?.history ?? []}
+            top3={top3}
+          />
+        </div>
+      </div>
+
+      {/* ── Bottom action bar ───────────────────────────────────────── */}
+      <footer className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-t border-zinc-800 bg-zinc-900/80">
+        <BarButton onClick={() => setSettingsTab("tiers")} icon={<Gift className="h-4 w-4" />} tone="emerald">
+          Priority tiers
+        </BarButton>
+        <BarButton onClick={() => setSettingsTab("general")} icon={<SlidersHorizontal className="h-4 w-4" />}>
+          Station settings
+        </BarButton>
+        <ShareButton slug={station.slug} />
+        <Link
+          href={`/${station.slug}`}
+          target="_blank"
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
+        >
+          <ExternalLink className="h-4 w-4" /> Public page
+        </Link>
+        <Link
+          href="/host/income"
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
+        >
+          <DollarSign className="h-4 w-4" /> Income
+        </Link>
+
+        <div className="flex-1" />
+
+        <span className="hidden xl:inline text-[11px] text-zinc-500 mr-1">
+          {isLive ? "This broadcast:" : "When you go live:"}
+        </span>
+        <StatusToggle label="Submissions" on={toggles.submissionsOpen} busy={busyKey === "toggle:submissionsOpen"} onClick={() => flip("submissionsOpen")} />
+        <StatusToggle label="Free line" on={toggles.freeLineOpen} busy={busyKey === "toggle:freeLineOpen"} onClick={() => flip("freeLineOpen")} />
+        <StatusToggle label="Paid priority" on={toggles.paidSubmissionsOpen} busy={busyKey === "toggle:paidSubmissionsOpen"} onClick={() => flip("paidSubmissionsOpen")} />
+
+        {isLive ? (
+          <button
+            type="button"
+            onClick={endBroadcast}
+            disabled={ending}
+            className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
+          >
+            {ending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Square className="h-3.5 w-3.5 fill-current" />}
+            End broadcast
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowGoLive(true)}
+            className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black uppercase tracking-wider"
+          >
+            <Radio className="h-4 w-4" /> Go live
+          </button>
+        )}
+      </footer>
+
+      <StationSettingsDrawer
+        open={settingsTab !== null}
+        initialTab={settingsTab ?? "general"}
+        station={station}
+        onClose={() => setSettingsTab(null)}
+        onSaved={onStationChange}
+      />
+
+      {blockTarget && (
+        <BlockDialog
+          entry={blockTarget}
+          onClose={() => setBlockTarget(null)}
+          onBlocked={(name, removed) => {
+            setBlockTarget(null);
+            setNotice({
+              tone: "info",
+              text: `${name} is blocked from submitting${removed ? ` and ${removed} waiting track${removed === 1 ? " was" : "s were"} removed` : ""}. Unblock them in Settings → Blocked.`,
+            });
+            bump();
+          }}
+        />
+      )}
+
+      {showGoLive && (
+        <GoLiveDialog
+          station={station}
+          onClose={() => setShowGoLive(false)}
+          onLive={async () => {
+            setShowGoLive(false);
+            await reloadStation();
+            bump();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function BarButton({
+  onClick,
+  icon,
+  tone = "default",
+  children,
+}: {
+  onClick: () => void;
+  icon: React.ReactNode;
+  tone?: "default" | "emerald";
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors ${
+        tone === "emerald"
+          ? "border-emerald-600/60 text-emerald-300 hover:bg-emerald-950/50"
+          : "border-zinc-800 text-zinc-300 hover:bg-zinc-800"
+      }`}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function StatusToggle({ label, on, busy, onClick }: { label: string; on: boolean; busy: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onClick}
+      disabled={busy}
+      className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
+        on
+          ? "border-emerald-600/50 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+          : "border-rose-700/50 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+      }`}
+    >
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-emerald-400" : "bg-rose-400"}`} />}
+      {label} <span className="opacity-70">{on ? "on" : "off"}</span>
+    </button>
+  );
+}
+
+function ShareButton({ slug }: { slug: string }) {
+  const [copied, setCopied] = React.useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(`${window.location.origin}/${slug}`);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch {
+          /* clipboard blocked */
+        }
+      }}
+      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
+    >
+      {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+      {copied ? "Link copied" : "Share station"}
+    </button>
+  );
+}
+
+function GoLiveDialog({
+  station,
+  onClose,
+  onLive,
+}: {
+  station: HostStationDetail;
+  onClose: () => void;
+  onLive: () => Promise<void>;
+}) {
+  const s = station.hostSettings;
+  const [title, setTitle] = React.useState(`${station.stationName} — music reviews`);
+  const [streamUrl, setStreamUrl] = React.useState(station.streamUrl || "");
+  const [submissionsOpen, setSubmissionsOpen] = React.useState(s?.defaultSubmissionsOpen ?? true);
+  const [freeLineOpen, setFreeLineOpen] = React.useState(s?.defaultFreeLineOpen ?? true);
+  const [paidOpen, setPaidOpen] = React.useState(s?.defaultPaidSubmissionsOpen ?? true);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.host.goLive({
+        liveTitle: title.trim(),
+        primaryStreamingPlatform: station.primaryStreamingPlatform,
+        streamUrl: streamUrl.trim() || undefined,
+        submissionsOpen,
+        freeLineOpen,
+        paidSubmissionsOpen: paidOpen,
+      });
+      await onLive();
+    } catch (err: any) {
+      setError(err?.message || "Couldn't go live");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Go live">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
+      <form onSubmit={submit} className="relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-5 shadow-2xl">
+        <div>
+          <h2 className="text-lg font-bold text-zinc-50">Go live</h2>
+          <p className="text-xs text-zinc-400 mt-1">
+            Start your stream on {labelFor(station.primaryStreamingPlatform)} first. Viewers listen there,
+            and submit tracks on your station page.
+          </p>
+        </div>
+        <label className="block space-y-1.5">
+          <span className="text-xs font-semibold text-zinc-300">Broadcast title</span>
+          <input
+            required
+            minLength={3}
+            maxLength={120}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 focus:outline-none focus:border-violet-500"
+          />
+        </label>
+        <label className="block space-y-1.5">
+          <span className="text-xs font-semibold text-zinc-300">Where viewers can watch and listen</span>
+          <input
+            type="url"
+            value={streamUrl}
+            onChange={(e) => setStreamUrl(e.target.value)}
+            placeholder="https://www.tiktok.com/@you/live"
+            className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+          />
+        </label>
+        <div className="space-y-3 pt-1 border-t border-zinc-800">
+          <div className="pt-3 space-y-3">
+            <Toggle checked={submissionsOpen} onChange={setSubmissionsOpen} label="Open submissions" />
+            <Toggle checked={freeLineOpen} onChange={setFreeLineOpen} label="Free line" />
+            <Toggle checked={paidOpen} onChange={setPaidOpen} label="Paid priority (skip the line)" />
+          </div>
+        </div>
+        {error && <p className="text-sm text-rose-400">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" onClick={onClose} className="h-10 px-4 rounded-lg text-sm font-semibold text-zinc-300 hover:bg-zinc-800">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={busy}
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-black uppercase tracking-wide disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4 fill-current" />}
+            Go live
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function labelFor(platform?: string) {
+  switch (platform) {
+    case "TWITCH":
+      return "Twitch";
+    case "YOUTUBE":
+      return "YouTube";
+    case "KICK":
+      return "Kick";
+    case "TIKTOK":
+      return "TikTok";
+    default:
+      return "your platform";
+  }
+}
+
+function BlockDialog({
+  entry,
+  onClose,
+  onBlocked,
+}: {
+  entry: HostQueueEntry;
+  onClose: () => void;
+  onBlocked: (name: string, removed: number) => void;
+}) {
+  const [reason, setReason] = React.useState("");
+  const [removeQueued, setRemoveQueued] = React.useState(true);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.host.blockSubmitter({ queueEntryId: entry.id, reason: reason.trim() || undefined, removeQueued });
+      onBlocked(entry.submitterName, res.removed);
+    } catch (err: any) {
+      setError(err?.message || "Couldn't block this person");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Block submitter">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
+      <form onSubmit={submit} className="relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
+        <div>
+          <h2 className="text-lg font-bold text-zinc-50">Block {entry.submitterName}?</h2>
+          <p className="text-xs text-zinc-400 mt-1">
+            They won't be able to submit to your station, live or in future broadcasts. They aren't told why,
+            and you can unblock them any time in Settings → Blocked.
+          </p>
+        </div>
+        <label className="block space-y-1.5">
+          <span className="text-xs font-semibold text-zinc-300">Note for yourself (optional)</span>
+          <input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={500}
+            placeholder="e.g. Spamming the queue"
+            className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+          />
+        </label>
+        <Toggle
+          checked={removeQueued}
+          onChange={setRemoveQueued}
+          label="Also remove their waiting tracks"
+          hint="Paid tracks are removed the normal way, including any refund."
+        />
+        {error && <p className="text-sm text-rose-400">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" onClick={onClose} className="h-10 px-4 rounded-lg text-sm font-semibold text-zinc-300 hover:bg-zinc-800">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={busy}
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold disabled:opacity-50"
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            Block
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -37,6 +37,50 @@ export class TrackRepository {
     });
   }
 
+  async createLinkTrack(data: {
+    userId: string;
+    artistIdentityId: string;
+    songName: string;
+    albumName?: string;
+    explicitContent?: boolean;
+    durationSeconds?: number;
+    sourceType: TrackSourceType;
+    playbackCapability: PlaybackCapability;
+    platform: string;
+    externalId: string;
+    externalUrl: string;
+  }) {
+    const trackId = generateUuidV7();
+    const [track] = await this.prisma.$transaction([
+      this.prisma.track.create({
+        data: {
+          id: trackId,
+          userId: data.userId,
+          artistIdentityId: data.artistIdentityId,
+          songName: data.songName,
+          normalizedSongName: data.songName.toLowerCase().trim(),
+          albumName: data.albumName,
+          explicitContent: data.explicitContent || false,
+          sourceType: data.sourceType,
+          playbackCapability: data.playbackCapability,
+          // Nothing to process: the audio lives on the linked site
+          processingState: ProcessingState.READY,
+          durationSeconds: Math.round(data.durationSeconds || 0),
+        },
+      }),
+      this.prisma.trackExternalSource.create({
+        data: {
+          id: generateUuidV7(),
+          trackId,
+          platform: data.platform,
+          externalId: data.externalId.slice(0, 255),
+          externalUrl: data.externalUrl,
+        },
+      }),
+    ]);
+    return this.findById(track.id);
+  }
+
   async findById(id: string) {
     return this.prisma.track.findUnique({
       where: { id },
@@ -45,7 +89,8 @@ export class TrackRepository {
         mediaVersions: {
           where: { isCurrent: true },
         },
-        artworks: true,
+        artworks: { orderBy: { createdAt: "desc" } },
+        externalSources: { orderBy: { createdAt: "asc" }, take: 1 },
       },
     });
   }
@@ -58,7 +103,8 @@ export class TrackRepository {
         mediaVersions: {
           where: { isCurrent: true },
         },
-        artworks: true,
+        artworks: { orderBy: { createdAt: "desc" } },
+        externalSources: { orderBy: { createdAt: "asc" }, take: 1 },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -84,7 +130,8 @@ export class TrackRepository {
         mediaVersions: {
           where: { isCurrent: true },
         },
-        artworks: true,
+        artworks: { orderBy: { createdAt: "desc" } },
+        externalSources: { orderBy: { createdAt: "asc" }, take: 1 },
       },
       orderBy: { createdAt: "desc" },
     });

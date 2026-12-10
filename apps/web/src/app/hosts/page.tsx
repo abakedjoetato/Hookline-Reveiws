@@ -165,7 +165,7 @@ export default function LiveStationsPage() {
             )}
           </div>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Discover streamer stations, explore persistent vanity links, and tune in to live audio broadcast decks.
+            Find streamers who review music. Submit tracks here, then watch their stream to hear them played.
           </p>
         </div>
 

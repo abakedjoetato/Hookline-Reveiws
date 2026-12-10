@@ -55,7 +55,7 @@ export default function HomePage() {
         </h1>
 
         <p className="text-sm sm:text-base md:text-lg text-zinc-300 max-w-2xl mx-auto leading-relaxed">
-          Upload your tracks once to your private library, submit to live stream hosts across Twitch, YouTube, Kick, and TikTok, and follow your song review live on stream.
+          Add your tracks once, by upload or by link, then submit them to streamers on Twitch, YouTube, Kick and TikTok. Join their stream to hear your song played and reviewed live.
         </p>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-4 max-w-md mx-auto sm:max-w-none">
@@ -88,7 +88,7 @@ export default function HomePage() {
             How TheQueue Works
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-            Synchronized live queues connecting independent artists directly with stream broadcasters
+            Your music is played on the host's live stream. This site is where you submit and track your place in line.
           </p>
         </div>
 
@@ -99,7 +99,7 @@ export default function HomePage() {
             </div>
             <h3 className="text-base font-bold text-zinc-100">Upload Your Music</h3>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              Add audio files (.mp3, .wav, .flac) with complete metadata to your reusable personal library once.
+              Upload audio files or paste a link (YouTube, Spotify, Apple Music, SoundCloud, Suno and more) into your library once.
             </p>
           </Card>
 
@@ -117,9 +117,9 @@ export default function HomePage() {
             <div className="h-9 w-9 rounded-lg bg-emerald-600/15 text-emerald-400 font-mono text-sm font-bold flex items-center justify-center border border-emerald-500/20">
               03
             </div>
-            <h3 className="text-base font-bold text-zinc-100">Hear It Live on Air</h3>
+            <h3 className="text-base font-bold text-zinc-100">Hear It on Their Stream</h3>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              Watch the host deck play your song, get feedback in real time, and track your queue progression live.
+              Join the host's stream on Twitch, YouTube, Kick or TikTok to hear your song played and reviewed. Your place in the queue updates here.
             </p>
           </Card>
         </div>
@@ -158,10 +158,10 @@ export default function HomePage() {
           <Card className="text-center py-10 border-zinc-800 bg-zinc-900/20 p-6 space-y-3">
             <Radio className="h-8 w-8 text-zinc-500 mx-auto" />
             <p className="text-sm font-semibold text-zinc-300">
-              No broadcaster stations are currently on air
+              No one is live right now
             </p>
             <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-              Broadcasters will appear here when they start a live session. Prepare your tracks in advance!
+              Hosts show up here when they go live on their stream. Add your tracks now so you're ready.
             </p>
             <div className="pt-1">
               <Link href="/library">

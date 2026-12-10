@@ -180,6 +180,7 @@ export class PublicService {
       hostBio: station.host.biography,
       isLive: Boolean(currentSession),
       currentSession,
+      publicQueueVisibilityMode: station.publicQueueVisibilityMode,
     };
   }
 
