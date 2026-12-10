@@ -1,0 +1,118 @@
+import { PrismaClient } from "@platform/database";
+import { PaymentStatus } from "@platform/database";
+import { ArtistLimitStatus, QueueStatus } from "@platform/types";
+
+/**
+ * Per-person submission limits a host sets for their station. They're stored
+ * in station_settings (key/value) and read live, so a change applies
+ * immediately, even in the middle of a broadcast.
+ *
+ * Limits count per account, so a second artist name doesn't get around them.
+ * By default they only cover free-line songs; the host can switch on
+ * "paid priority songs count too".
+ */
+export const ARTIST_LIMIT_KEYS = {
+  maxActivePerArtist: "limits.max_active_per_artist",
+  maxTotalPerArtist: "limits.max_total_per_artist",
+  freeTracksPerArtist: "limits.free_tracks_per_artist",
+} as const;
+
+export type ArtistLimitKey = keyof typeof ARTIST_LIMIT_KEYS;
+
+/** "true" when paid priority songs count toward the limits. Off by default. */
+export const PAID_COUNTS_KEY = "limits.paid_counts";
+
+/** Free line default when the host hasn't chosen: one free song per broadcast. */
+export const DEFAULT_FREE_TRACKS_PER_ARTIST = 1;
+
+/** Checkout window: an unpaid priority song holds its place this long. */
+export const CHECKOUT_HOLD_MS = 15 * 60 * 1000;
+
+type SettingRow = { key: string; value: string };
+
+/** "0" is stored for unlimited; a missing row means the default. */
+export function readArtistLimits(rows: SettingRow[]) {
+  const read = (key: string): number | null | undefined => {
+    const row = rows.find((r) => r.key === key);
+    if (!row) return undefined;
+    const n = parseInt(row.value, 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const free = read(ARTIST_LIMIT_KEYS.freeTracksPerArtist);
+  return {
+    maxActivePerArtist: read(ARTIST_LIMIT_KEYS.maxActivePerArtist) ?? null,
+    maxTotalPerArtist: read(ARTIST_LIMIT_KEYS.maxTotalPerArtist) ?? null,
+    freeTracksPerArtist: free === undefined ? DEFAULT_FREE_TRACKS_PER_ARTIST : free,
+    paidCountsTowardLimits: rows.find((r) => r.key === PAID_COUNTS_KEY)?.value === "true",
+  };
+}
+
+/** Stored value for a limit: "0" means unlimited. */
+export function encodeArtistLimit(value: number | null): string {
+  return value === null ? "0" : String(value);
+}
+
+const ACTIVE_STATUSES: string[] = [QueueStatus.QUEUED, QueueStatus.NEXT, QueueStatus.PLAYING];
+const PAID_STATUSES: string[] = [
+  PaymentStatus.SETTLED,
+  PaymentStatus.PARTIALLY_REFUNDED,
+  PaymentStatus.DISPUTED,
+];
+
+/**
+ * Where one person stands against the station's limits in this broadcast.
+ *
+ * - In the queue: songs waiting or playing, plus paid songs still in checkout.
+ * - This broadcast: every free song submitted, and every paid song that was
+ *   paid for or is still in checkout. Failed or abandoned payments don't count.
+ * Paid songs are left out entirely unless the host counts them.
+ */
+export async function artistLimitStatus(
+  prisma: PrismaClient,
+  userId: string,
+  liveSessionId: string,
+  limits: {
+    maxActivePerArtist: number | null;
+    maxTotalPerArtist: number | null;
+    paidCountsTowardLimits?: boolean;
+  },
+): Promise<ArtistLimitStatus> {
+  const appliesToPaid = Boolean(limits.paidCountsTowardLimits);
+  const submissions = await prisma.submission.findMany({
+    where: { submittingUserId: userId, liveSessionId },
+    select: {
+      isPriority: true,
+      submittedAt: true,
+      queueEntry: { select: { status: true } },
+      payments: { select: { status: true } },
+    },
+  });
+
+  const holdCutoff = Date.now() - CHECKOUT_HOLD_MS;
+  let activeCount = 0;
+  let totalCount = 0;
+  for (const s of submissions) {
+    if (s.isPriority && !appliesToPaid) continue;
+    const status = s.queueEntry?.status as string | undefined;
+    const inCheckout =
+      status === QueueStatus.AWAITING_PAYMENT && new Date(s.submittedAt).getTime() > holdCutoff;
+    const paid = s.payments.some((p) => PAID_STATUSES.includes(p.status as string));
+
+    if ((status && ACTIVE_STATUSES.includes(status)) || inCheckout) activeCount++;
+    if (!s.isPriority || paid || inCheckout) totalCount++;
+  }
+
+  const left = [
+    limits.maxActivePerArtist === null ? null : limits.maxActivePerArtist - activeCount,
+    limits.maxTotalPerArtist === null ? null : limits.maxTotalPerArtist - totalCount,
+  ].filter((n): n is number => n !== null);
+
+  return {
+    maxActive: limits.maxActivePerArtist,
+    maxTotal: limits.maxTotalPerArtist,
+    activeCount,
+    totalCount,
+    remaining: left.length ? Math.max(0, Math.min(...left)) : null,
+    appliesToPaid,
+  };
+}

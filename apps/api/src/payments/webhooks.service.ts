@@ -305,67 +305,81 @@ export class WebhooksService {
               newState: QueueStatus.QUEUED,
             });
         } else {
-          // New Submission
-          const submission = payment.submission;
-          const liveSessionId = submission.liveSessionId;
-          const priorityRank = submission.queueEntry.priorityRank;
+          // New Submission: one payment can cover several songs (a multi-song
+          // tier). They share a bundle id; place them in the order picked.
+          const lead = payment.submission;
+          const liveSessionId = lead.liveSessionId;
+          const songs = lead.bundleId
+            ? await tx.submission.findMany({
+                where: { bundleId: lead.bundleId },
+                include: { queueEntry: true },
+                orderBy: { submittedAt: "asc" },
+              })
+            : [lead];
+          songs.sort((a, b) => (a.id === lead.id ? -1 : b.id === lead.id ? 1 : a.id.localeCompare(b.id)));
 
-          const destinationEntries = await tx.queueEntry.findMany({
-            where: {
-              liveSessionId,
-              priorityRank,
-              status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT] },
-            },
-            orderBy: { sortOrder: "asc" },
-          });
+          for (const submission of songs) {
+            if (!submission.queueEntry) continue;
+            if (submission.queueEntry.status !== QueueStatus.AWAITING_PAYMENT) continue;
+            const priorityRank = submission.queueEntry.priorityRank;
 
-          const { midpoint: newSortOrder, needsRebalance } =
-            this.queueOrderingService.calculateNewSortOrder(
-              ReorderIntent.BOTTOM,
-              destinationEntries as any,
-              undefined,
-            );
+            const destinationEntries = await tx.queueEntry.findMany({
+              where: {
+                liveSessionId,
+                priorityRank,
+                status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT] },
+              },
+              orderBy: { sortOrder: "asc" },
+            });
 
-          await tx.submission.update({
-            where: { id: submission.id },
-            data: { currentQueueStatus: QueueStatus.QUEUED },
-          });
+            const { midpoint: newSortOrder, needsRebalance } =
+              this.queueOrderingService.calculateNewSortOrder(
+                ReorderIntent.BOTTOM,
+                destinationEntries as any,
+                undefined,
+              );
 
-          if (needsRebalance) {
-            const rebalanced =
-              this.queueOrderingService.generateRebalanceUpdates([
-                ...destinationEntries,
-                submission.queueEntry,
-              ]);
-            for (const update of rebalanced) {
+            await tx.submission.update({
+              where: { id: submission.id },
+              data: { currentQueueStatus: QueueStatus.QUEUED },
+            });
+
+            if (needsRebalance) {
+              const rebalanced =
+                this.queueOrderingService.generateRebalanceUpdates([
+                  ...destinationEntries,
+                  submission.queueEntry,
+                ]);
+              for (const update of rebalanced) {
+                await tx.queueEntry.update({
+                  where: { id: update.id },
+                  data: {
+                    sortOrder: update.sortOrder,
+                    ...(update.id === submission.queueEntry.id
+                      ? { status: QueueStatus.QUEUED }
+                      : {}),
+                  },
+                });
+              }
+            } else {
               await tx.queueEntry.update({
-                where: { id: update.id },
+                where: { id: submission.queueEntry.id },
                 data: {
-                  sortOrder: update.sortOrder,
-                  ...(update.id === submission.queueEntry.id
-                    ? { status: QueueStatus.QUEUED }
-                    : {}),
+                  status: QueueStatus.QUEUED,
+                  sortOrder: newSortOrder!,
                 },
               });
             }
-          } else {
-            await tx.queueEntry.update({
-              where: { id: submission.queueEntry.id },
-              data: {
-                status: QueueStatus.QUEUED,
-                sortOrder: newSortOrder!,
-              },
-            });
-          }
 
-          // Queue Audit Event for Submission
-          await appendQueueEvent(tx, {
-              queueEntryId: submission.queueEntry.id,
-              liveSessionId,
-              actingUserId: payment.payingUserId,
-              eventType: "SUBMIT",
-              newState: QueueStatus.QUEUED,
-            });
+            // Queue Audit Event for Submission
+            await appendQueueEvent(tx, {
+                queueEntryId: submission.queueEntry.id,
+                liveSessionId,
+                actingUserId: payment.payingUserId,
+                eventType: "SUBMIT",
+                newState: QueueStatus.QUEUED,
+              });
+          }
         }
 
         // Consume active reservation
@@ -428,25 +442,27 @@ export class WebhooksService {
         });
 
         const isUpgrade = paymentIntent.metadata?.upgradeSubmissionId;
-        if (
-          !isUpgrade &&
-          payment.submission.currentQueueStatus === QueueStatus.AWAITING_PAYMENT
-        ) {
-          // Never convert to free line; reject failed paid submission
-          await tx.submission.update({
-            where: { id: payment.submission.id },
-            data: {
-              currentQueueStatus: QueueStatus.REJECTED,
-            },
-          });
-
-          if (payment.submission.queueEntry) {
-            await tx.queueEntry.update({
-              where: { id: payment.submission.queueEntry.id },
-              data: {
-                status: QueueStatus.REMOVED,
-              },
+        if (!isUpgrade) {
+          // Never convert to free line; reject every song the payment covered
+          const lead = payment.submission;
+          const songs = lead.bundleId
+            ? await tx.submission.findMany({
+                where: { bundleId: lead.bundleId },
+                include: { queueEntry: true },
+              })
+            : [lead];
+          for (const song of songs) {
+            if (song.currentQueueStatus !== QueueStatus.AWAITING_PAYMENT) continue;
+            await tx.submission.update({
+              where: { id: song.id },
+              data: { currentQueueStatus: QueueStatus.REJECTED },
             });
+            if (song.queueEntry) {
+              await tx.queueEntry.update({
+                where: { id: song.queueEntry.id },
+                data: { status: QueueStatus.REMOVED },
+              });
+            }
           }
         }
       }

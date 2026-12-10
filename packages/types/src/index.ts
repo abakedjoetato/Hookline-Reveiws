@@ -414,6 +414,8 @@ export enum SubmissionEligibilityReason {
   SESSION_NOT_FOUND = "SESSION_NOT_FOUND",
   INVALID_TIER = "INVALID_TIER",
   BLOCKED_BY_HOST = "BLOCKED_BY_HOST",
+  ARTIST_ACTIVE_LIMIT_REACHED = "ARTIST_ACTIVE_LIMIT_REACHED",
+  ARTIST_TOTAL_LIMIT_REACHED = "ARTIST_TOTAL_LIMIT_REACHED",
 }
 
 /** Someone a host has blocked from submitting to their station. */
@@ -434,12 +436,27 @@ export interface TierEligibilityInfo {
   priceCents: number;
   priorityRank: number;
   colorSlot?: string;
+  /** Songs included for one payment (1 for the free line). */
+  trackCount: number;
+}
+
+/** The host's per-person limits and where this person stands against them. */
+export interface ArtistLimitStatus {
+  maxActive: number | null;
+  maxTotal: number | null;
+  activeCount: number;
+  totalCount: number;
+  /** How many more songs this person can add right now; null = no limit. */
+  remaining: number | null;
+  /** False: the limits only cover free-line songs; paid songs skip them. */
+  appliesToPaid: boolean;
 }
 
 export interface SubmissionEligibilityResponse {
   liveSessionId: string;
   free: TierEligibilityInfo;
   priorityTiers: TierEligibilityInfo[];
+  artistLimits: ArtistLimitStatus;
 }
 
 // ============================================================================
@@ -546,6 +563,8 @@ export interface CreateUploadUrlResponse {
 
 export interface CreateSubmissionDto {
   sourceTrackId: string;
+  /** Extra songs for a priority tier that includes several (one payment covers all). */
+  additionalTrackIds?: string[];
   artistIdentityId?: string | null;
   tierSnapshotId?: string;
 }
@@ -838,6 +857,13 @@ export interface HostStationSettings {
   defaultSubmissionsOpen: boolean;
   defaultFreeLineOpen: boolean;
   defaultPaidSubmissionsOpen: boolean;
+  /** Per person, across free and paid. null = unlimited. Applies immediately, even mid-broadcast. */
+  maxActivePerArtist: number | null;
+  maxTotalPerArtist: number | null;
+  /** Free-line songs per person per broadcast. null = unlimited. */
+  freeTracksPerArtist: number | null;
+  /** Whether paid priority songs count toward (and are held back by) the two limits above. */
+  paidCountsTowardLimits: boolean;
 }
 
 export type HostStationDetail = StationSummary & {
@@ -980,6 +1006,8 @@ export interface StationPriorityTier {
   colorSlot: string;
   isActive: boolean;
   isUpgradeEnabled: boolean;
+  /** Songs included per purchase. */
+  trackCount: number;
   sortOrder: number;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -993,6 +1021,7 @@ export interface CreateStationPriorityTierDto {
   colorSlot: string;
   isActive?: boolean;
   isUpgradeEnabled?: boolean;
+  trackCount?: number;
 }
 
 export interface UpdateStationPriorityTierDto {
@@ -1003,6 +1032,7 @@ export interface UpdateStationPriorityTierDto {
   colorSlot?: string;
   isActive?: boolean;
   isUpgradeEnabled?: boolean;
+  trackCount?: number;
   sortOrder?: number;
 }
 

@@ -298,4 +298,120 @@ describe("SubmissionsService", () => {
     ).rejects.toThrow("isn't accepting submissions");
     expect(mockPrisma.submission.create).not.toHaveBeenCalled();
   });
+
+  describe("multi-song tiers and per-artist limits", () => {
+    const tierEligibility = (overrides: any = {}) => ({
+      free: { available: true, reason: "AVAILABLE", trackCount: 1 },
+      priorityTiers: [
+        { tierSnapshotId: "ts_1", available: true, reason: "AVAILABLE", name: "2 for $15", priceCents: 1500, priorityRank: 5, trackCount: 2 },
+      ],
+      artistLimits: { maxActive: null, maxTotal: null, activeCount: 0, totalCount: 0, remaining: null },
+      ...overrides,
+    });
+    const trackById = () =>
+      mockPrisma.track.findUnique.mockImplementation(async ({ where }: any) => ({
+        id: where.id,
+        userId: "user_1",
+        songName: `Song ${where.id}`,
+        albumName: null,
+        explicitContent: false,
+        releaseDate: null,
+        sourceType: "DIRECT_UPLOAD",
+        playbackCapability: "NATIVE_AUDIO",
+        durationSeconds: 180,
+        processingState: "READY",
+        deletedAt: null,
+      }));
+
+    it("creates every song under one payment for a multi-song tier", async () => {
+      trackById();
+      mockEligibilityService.getEligibility.mockResolvedValue(tierEligibility());
+
+      const res = await service.createSubmission(
+        "user_1",
+        "ls_1",
+        { sourceTrackId: "track_a", additionalTrackIds: ["track_b"], tierSnapshotId: "ts_1" },
+        "idem_bundle",
+      );
+
+      expect(mockStripeService.createPaymentIntent).toHaveBeenCalledTimes(1);
+      expect(mockStripeService.createPaymentIntent.mock.calls[0][0]).toBe(1500);
+      expect(mockPrisma.payment.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.submission.create).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.queueEntry.create).toHaveBeenCalledTimes(2);
+      const [first, second] = mockPrisma.submission.create.mock.calls.map((c: any) => c[0].data);
+      expect(first.sourceTrackId).toBe("track_a");
+      expect(second.sourceTrackId).toBe("track_b");
+      // Both share the bundle id, which is the first song's id (the one the payment points at)
+      expect(first.bundleId).toBe(first.id);
+      expect(second.bundleId).toBe(first.id);
+      expect(mockPrisma.payment.create.mock.calls[0][0].data.submissionId).toBe(first.id);
+      expect(res.clientSecret).toBe("secret_123");
+    });
+
+    it("rejects more songs than the tier includes", async () => {
+      trackById();
+      mockEligibilityService.getEligibility.mockResolvedValue(tierEligibility());
+      await expect(
+        service.createSubmission(
+          "user_1",
+          "ls_1",
+          { sourceTrackId: "track_a", additionalTrackIds: ["track_b", "track_c"], tierSnapshotId: "ts_1" },
+          "idem_too_many",
+        ),
+      ).rejects.toThrow("includes 2 songs");
+      expect(mockStripeService.createPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it("rejects the same song twice in one purchase", async () => {
+      await expect(
+        service.createSubmission(
+          "user_1",
+          "ls_1",
+          { sourceTrackId: "track_a", additionalTrackIds: ["track_a"], tierSnapshotId: "ts_1" },
+          "idem_dupe",
+        ),
+      ).rejects.toThrow("only once");
+    });
+
+    it("rejects several songs on the free line", async () => {
+      await expect(
+        service.createSubmission("user_1", "ls_1", { sourceTrackId: "track_a", additionalTrackIds: ["track_b"] }, "idem_free_many"),
+      ).rejects.toThrow("one song at a time");
+    });
+
+    it("won't take more songs than the host's per-artist limit leaves", async () => {
+      trackById();
+      mockEligibilityService.getEligibility.mockResolvedValue(
+        tierEligibility({
+          artistLimits: { maxActive: 3, maxTotal: null, activeCount: 2, totalCount: 2, remaining: 1, appliesToPaid: true },
+        }),
+      );
+      await expect(
+        service.createSubmission(
+          "user_1",
+          "ls_1",
+          { sourceTrackId: "track_a", additionalTrackIds: ["track_b"], tierSnapshotId: "ts_1" },
+          "idem_limit",
+        ),
+      ).rejects.toThrow("1 more song right now");
+      expect(mockStripeService.createPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it("lets paid songs past the limit when the host doesn't count them", async () => {
+      trackById();
+      mockEligibilityService.getEligibility.mockResolvedValue(
+        tierEligibility({
+          artistLimits: { maxActive: 3, maxTotal: null, activeCount: 3, totalCount: 3, remaining: 0, appliesToPaid: false },
+        }),
+      );
+      await service.createSubmission(
+        "user_1",
+        "ls_1",
+        { sourceTrackId: "track_a", additionalTrackIds: ["track_b"], tierSnapshotId: "ts_1" },
+        "idem_paid_skips",
+      );
+      expect(mockPrisma.submission.create).toHaveBeenCalledTimes(2);
+    });
+  });
 });

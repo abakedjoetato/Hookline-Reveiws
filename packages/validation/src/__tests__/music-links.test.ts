@@ -66,7 +66,7 @@ describe("detectTrackLink", () => {
     expect(trackLinkUrlSchema.parse(" youtu.be/dQw4w9WgXcQ ")).toBe("https://youtu.be/dQw4w9WgXcQ");
     const bad = trackLinkUrlSchema.safeParse("https://example.com");
     expect(bad.success).toBe(false);
-    expect(bad.error!.issues[0].message).toContain("Suno");
+    expect(bad.error?.issues[0]?.message).toContain("Suno");
   });
 });
 

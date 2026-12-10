@@ -13,11 +13,12 @@ import { api } from "@/lib/api";
 import { HostPriorityTierManager } from "@/components/HostPriorityTierManager";
 import { ImageUpload, imageUrlForKey, pictureTarget } from "@/components/ImageUpload";
 
-export type SettingsTab = "general" | "tiers" | "visibility" | "golive" | "blocked";
+export type SettingsTab = "general" | "tiers" | "limits" | "visibility" | "golive" | "blocked";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
   { id: "tiers", label: "Priority tiers" },
+  { id: "limits", label: "Limits" },
   { id: "visibility", label: "Public queue" },
   { id: "golive", label: "Go-live defaults" },
   { id: "blocked", label: "Blocked" },
@@ -34,6 +35,10 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   defaultSubmissionsOpen: true,
   defaultFreeLineOpen: true,
   defaultPaidSubmissionsOpen: true,
+  maxActivePerArtist: null,
+  maxTotalPerArtist: null,
+  freeTracksPerArtist: 1,
+  paidCountsTowardLimits: false,
 };
 
 interface Props {
@@ -73,7 +78,7 @@ export function StationSettingsDrawer({ open, initialTab = "general", station, o
             <h2 className="text-lg font-bold text-zinc-50">Station settings</h2>
             <p className="text-xs text-zinc-400">
               {station.isLive
-                ? "Changes save now. Tier changes apply from your next broadcast."
+                ? "Changes save now. Limits apply straight away; tier changes apply from your next broadcast."
                 : "You're offline. Everything here is saved for your next broadcast."}
             </p>
           </div>
@@ -165,6 +170,13 @@ function SettingsForm({
         showArtistNamePublicly: form.showArtistNamePublicly,
         showTierPublicly: form.showTierPublicly,
         showCurrentTrackPublicly: form.showCurrentTrackPublicly,
+      };
+    } else if (tab === "limits") {
+      payload = {
+        maxActivePerArtist: form.maxActivePerArtist,
+        maxTotalPerArtist: form.maxTotalPerArtist,
+        freeTracksPerArtist: form.freeTracksPerArtist,
+        paidCountsTowardLimits: form.paidCountsTowardLimits,
       };
     } else {
       payload = {
@@ -343,6 +355,51 @@ function SettingsForm({
         </>
       )}
 
+      {tab === "limits" && (
+        <>
+          <p className="text-sm text-zinc-400">
+            How many songs each person can send you. These count per account (not per artist name)
+            and apply straight away, even mid-broadcast.
+          </p>
+          <div className="space-y-5">
+            <LimitField
+              label="Songs in your queue at once"
+              hint="Once someone hits this, they wait for one of theirs to play before adding another."
+              value={form.maxActivePerArtist}
+              onChange={(v) => set("maxActivePerArtist", v)}
+            />
+            <LimitField
+              label="Songs per broadcast"
+              hint="Everything they send in one broadcast, played or not."
+              value={form.maxTotalPerArtist}
+              onChange={(v) => set("maxTotalPerArtist", v)}
+            />
+            <LimitField
+              label="Free-line songs per broadcast"
+              hint="How many free submissions each person gets. Paid songs don't use these up."
+              value={form.freeTracksPerArtist}
+              onChange={(v) => set("freeTracksPerArtist", v)}
+            />
+          </div>
+          <div className="pt-4 border-t border-zinc-800">
+            <Toggle
+              checked={form.paidCountsTowardLimits}
+              onChange={(v) => set("paidCountsTowardLimits", v)}
+              label="Paid priority songs count toward these limits"
+              hint={
+                form.paidCountsTowardLimits
+                  ? "On: paid songs use up the same places, and someone at the limit can't buy more until one plays."
+                  : "Off: the limits only cover free-line songs. People can always pay for priority, within each tier's own limits."
+              }
+            />
+          </div>
+          <p className="text-xs text-zinc-500">
+            Example: 3 at once, unlimited per broadcast. Someone can keep sending songs all stream,
+            but never have more than 3 waiting.
+          </p>
+        </>
+      )}
+
       {tab === "golive" && (
         <>
           <p className="text-sm text-zinc-400">
@@ -391,6 +448,64 @@ function SettingsForm({
 
 const inputClass =
   "w-full h-10 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500";
+
+/** A per-person limit: a number, or unlimited (null). */
+function LimitField({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: number | null;
+  onChange: (value: number | null) => void;
+}) {
+  const id = React.useId();
+  const unlimited = value === null;
+  const [draft, setDraft] = React.useState(String(value ?? 3));
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-zinc-100">
+        {label}
+      </label>
+      <div className="flex items-center gap-4">
+        <input
+          id={id}
+          type="number"
+          min={1}
+          max={500}
+          disabled={unlimited}
+          value={unlimited ? "" : draft}
+          placeholder="∞"
+          onChange={(e) => {
+            setDraft(e.target.value);
+            const n = parseInt(e.target.value, 10);
+            if (Number.isFinite(n) && n >= 1) onChange(Math.min(n, 500));
+          }}
+          className={`${inputClass} w-24 font-mono disabled:opacity-40`}
+        />
+        <label className="inline-flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={unlimited}
+            onChange={(e) => {
+              if (e.target.checked) onChange(null);
+              else {
+                const n = Math.max(1, parseInt(draft, 10) || 3);
+                setDraft(String(n));
+                onChange(n);
+              }
+            }}
+            className="h-4 w-4 rounded border-zinc-700 bg-zinc-950 text-violet-600 focus:ring-violet-500"
+          />
+          Unlimited
+        </label>
+      </div>
+      <p className="text-[11px] text-zinc-500">{hint}</p>
+    </div>
+  );
+}
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
