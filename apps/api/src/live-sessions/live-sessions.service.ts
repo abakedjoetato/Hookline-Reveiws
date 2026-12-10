@@ -446,6 +446,86 @@ export class LiveSessionsService {
     }));
   }
 
+  /**
+   * Everything the host console's queue column needs in one call: the waiting
+   * queue (with links and submitters) and the most recent history.
+   */
+  async getHostQueue(
+    userId: string,
+    id: string,
+  ): Promise<import("@platform/types").HostQueueResponse> {
+    const session = await this.prisma.liveSession.findUnique({ where: { id } });
+    if (!session) throw new NotFoundException("Live session not found");
+    if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+
+    const include = {
+      submission: {
+        include: {
+          sourceTrack: { include: { artistIdentity: true } },
+          trackSnapshot: true,
+          priorityTierSnapshot: true,
+          artistIdentity: true,
+          submittingUser: { select: { displayName: true, username: true } },
+        },
+      },
+    } as const;
+
+    const [active, history] = await Promise.all([
+      this.prisma.queueEntry.findMany({
+        where: {
+          liveSessionId: id,
+          status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT, QueueStatus.PLAYING] },
+        },
+        orderBy: [{ priorityRank: "desc" }, { sortOrder: "asc" }],
+        include,
+      }),
+      this.prisma.queueEntry.findMany({
+        where: {
+          liveSessionId: id,
+          status: { in: [QueueStatus.COMPLETED, QueueStatus.SKIPPED, QueueStatus.REMOVED, QueueStatus.REJECTED] },
+        },
+        orderBy: [{ updatedAt: "desc" }],
+        take: 50,
+        include,
+      }),
+    ]);
+
+    const toEntry = (entry: (typeof active)[number]): import("@platform/types").HostQueueEntry => {
+      const sub = entry.submission;
+      const snap = sub.trackSnapshot;
+      const track = sub.sourceTrack;
+      const tier = sub.priorityTierSnapshot;
+      return {
+        id: entry.id,
+        liveSessionId: entry.liveSessionId,
+        status: entry.status as QueueStatus,
+        sortOrder: Number(entry.sortOrder),
+        priorityRank: entry.priorityRank,
+        isPriority: sub.isPriority,
+        tierName: tier?.name || (sub.isPriority ? "Priority" : "Free Line"),
+        colorSlot: tier?.colorSlot || "FREE_LINE",
+        songName: snap?.songName || track?.songName || "Untitled Track",
+        artistName: snap?.artistName || track?.artistIdentity?.artistName || "Unknown Artist",
+        durationSeconds: snap?.durationSeconds ?? track?.durationSeconds ?? 0,
+        submittedAt: sub.submittedAt,
+        spotifyUrl: sub.artistIdentity?.spotifyUrl ?? null,
+        artistIdentityId: sub.artistIdentityId,
+        submitterName: sub.submittingUser?.displayName || sub.submittingUser?.username || "Listener",
+        externalUrl: snap?.externalUrl ?? null,
+        playbackCapability: snap?.playbackCapability ?? track?.playbackCapability ?? "NATIVE_AUDIO",
+        explicitContent: snap?.explicitContent ?? track?.explicitContent ?? false,
+        endedAt: (entry.completedAt || entry.skippedAt || entry.removedAt || entry.rejectedAt || entry.updatedAt)?.toISOString() ?? null,
+      };
+    };
+
+    return {
+      queueRevision: session.queueRevision,
+      currentQueueEntryId: session.currentQueueEntryId,
+      active: active.map(toEntry),
+      history: history.map(toEntry),
+    };
+  }
+
   async getPublicLiveSessions(): Promise<import("./dto/live-session.dto").PublicLiveSessionSummary[]> {
     const sessions = await this.prisma.liveSession.findMany({
       where: {
@@ -551,8 +631,16 @@ export class LiveSessionsService {
           spotifyUrl: sub.artistIdentity?.spotifyUrl ?? null,
           artistIdentityId: sub.artistIdentityId,
         };
-        if (viewerUserId && viewerUserId === session.hostId && this.storage) {
-          Object.assign(currentTrack, await this.hostMediaLinks(snap, sub.sourceTrackId));
+        if (viewerUserId && viewerUserId === session.hostId) {
+          Object.assign(currentTrack, {
+            externalUrl: snap?.externalUrl ?? null,
+            playbackCapability: snap?.playbackCapability ?? track?.playbackCapability,
+            isPriority: sub.isPriority,
+          });
+          // Uploaded audio gets a signed link; a link track plays from its own site
+          if (this.storage && !snap?.externalUrl) {
+            Object.assign(currentTrack, await this.hostMediaLinks(snap, sub.sourceTrackId));
+          }
         }
       }
     }
@@ -599,17 +687,29 @@ export class LiveSessionsService {
   ): Promise<import("./dto/live-session.dto").PublicQueueEntry[]> {
     const session = await this.prisma.liveSession.findUnique({
       where: { id },
+      include: { station: true },
     });
 
     if (!session) {
       throw new NotFoundException("Live session not found");
     }
 
+    // The host chooses what listeners see (Station settings → Public queue)
+    const st = session.station;
+    const mode = st?.publicQueueVisibilityMode ?? "SHOW_FULL_TRACK_INFORMATION";
+    if (mode === "HIDE_PUBLIC_QUEUE") return [];
+    const showSong = mode === "SHOW_FULL_TRACK_INFORMATION" && (st?.showSongNamePublicly ?? true);
+    const showArtist = mode !== "SHOW_POSITION_ONLY" && (st?.showArtistNamePublicly ?? true);
+    const showTier = st?.showTierPublicly ?? true;
+    const showCurrent = st?.showCurrentTrackPublicly ?? true;
+
     const entries = await this.prisma.queueEntry.findMany({
       where: {
         liveSessionId: id,
         status: {
-          in: [QueueStatus.QUEUED, QueueStatus.NEXT, QueueStatus.PLAYING],
+          in: showCurrent
+            ? [QueueStatus.QUEUED, QueueStatus.NEXT, QueueStatus.PLAYING]
+            : [QueueStatus.QUEUED, QueueStatus.NEXT],
         },
       },
       orderBy: [{ priorityRank: "desc" }, { sortOrder: "asc" }],
@@ -637,15 +737,14 @@ export class LiveSessionsService {
         sortOrder: Number(entry.sortOrder),
         priorityRank: entry.priorityRank,
         isPriority: entry.submission.isPriority,
-        tierName:
-          tier?.name ||
-          (entry.submission.isPriority ? "Priority" : "Free Line"),
+        tierName: showTier
+          ? tier?.name || (entry.submission.isPriority ? "Priority" : "Free Line")
+          : null,
         colorSlot: tier?.colorSlot || "FREE_LINE",
-        songName: snap?.songName || track?.songName || "Untitled Track",
-        artistName:
-          snap?.artistName ||
-          track?.artistIdentity?.artistName ||
-          "Unknown Artist",
+        songName: showSong ? snap?.songName || track?.songName || "Untitled Track" : "Hidden track",
+        artistName: showArtist
+          ? snap?.artistName || track?.artistIdentity?.artistName || "Unknown Artist"
+          : "Hidden",
         durationSeconds: snap?.durationSeconds ?? track?.durationSeconds ?? 0,
         submittedAt: entry.submission.submittedAt,
       };

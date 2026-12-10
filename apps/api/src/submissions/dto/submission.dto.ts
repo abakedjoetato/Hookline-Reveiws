@@ -10,6 +10,7 @@ export enum SubmissionEligibilityReason {
   TOTAL_TIER_CAPACITY_REACHED = "TOTAL_TIER_CAPACITY_REACHED",
   SESSION_NOT_FOUND = "SESSION_NOT_FOUND",
   INVALID_TIER = "INVALID_TIER",
+  BLOCKED_BY_HOST = "BLOCKED_BY_HOST",
 }
 
 export interface TierEligibilityInfo {

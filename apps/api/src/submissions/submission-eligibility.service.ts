@@ -250,6 +250,19 @@ export class SubmissionEligibilityService {
       });
     }
 
+    // Blocked by this host: nothing is available, whatever the line rules say
+    const blocked = await this.prisma.stationBlockedUser.findUnique({
+      where: { stationId_blockedUserId: { stationId: liveSession.stationId, blockedUserId: userId } },
+    });
+    if (blocked) {
+      const block = (t: TierEligibilityInfo): TierEligibilityInfo => ({
+        ...t,
+        available: false,
+        reason: SubmissionEligibilityReason.BLOCKED_BY_HOST,
+      });
+      return { liveSessionId, free: block(freeInfo), priorityTiers: priorityTiers.map(block) };
+    }
+
     return {
       liveSessionId,
       free: freeInfo,

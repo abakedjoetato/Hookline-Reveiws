@@ -147,7 +147,7 @@ export default function PublicSessionPage() {
     );
   }
 
-  const isLive = session.status === "LIVE";
+  const isLive = session.status === "LIVE" || session.status === "PAUSED";
   const isPaused = session.status === "PAUSED";
   const isEnded = session.status === "ENDED" || session.status === "CANCELLED";
 
@@ -284,17 +284,22 @@ export default function PublicSessionPage() {
         </div>
       </Card>
 
-      {/* Authoritative Weekly Top 3 Ranking */}
+      {/* Live queue first: it's what listeners come here for */}
+      <PublicQueueView
+        entries={queueEntries}
+        currentTrack={session.currentTrack}
+        streamUrl={session.streamUrl}
+        platformLabel={
+          ({ TWITCH: "Twitch", YOUTUBE: "YouTube", TIKTOK: "TikTok", KICK: "Kick", FACEBOOK: "Facebook" } as Record<string, string>)[
+            session.primaryStreamingPlatform
+          ] ?? "the stream"
+        }
+      />
+
       <WeeklyTop3Card
         data={weeklyTop3}
         isLoading={isRefreshing}
         onRefresh={() => fetchSessionData(true)}
-      />
-
-      {/* Live Queue & Now Playing Section */}
-      <PublicQueueView
-        entries={queueEntries}
-        currentTrack={session.currentTrack}
       />
 
       {/* Sticky Bottom Bar on Mobile for Quick Submission */}

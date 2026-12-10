@@ -59,7 +59,7 @@ export default function PrivacyPolicyPage() {
         <div className="space-y-3 text-zinc-300 text-sm leading-relaxed">
           <p>We process your data for the following legitimate purposes:</p>
           <ul className="list-disc pl-5 space-y-1 text-xs text-zinc-400">
-            <li>Operating the music submission, real-time queue ordering, and live audio playback systems.</li>
+            <li>Operating music submission, real-time queue ordering, and the tools hosts use to play submitted tracks on their streams.</li>
             <li>Facilitating host broadcaster review workflows and voluntary priority queue processing.</li>
             <li>Authenticating user sessions and safeguarding account security.</li>
             <li>Routing payments and automated host revenue splits via Stripe Connect.</li>

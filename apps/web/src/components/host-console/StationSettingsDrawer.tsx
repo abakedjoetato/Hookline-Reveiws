@@ -1,0 +1,497 @@
+"use client";
+
+import * as React from "react";
+import {
+  HostStationDetail,
+  HostStationSettings,
+  StationBlockedUserSummary,
+  StreamingPlatform,
+  UpdateStationDto,
+} from "@platform/types";
+import { Check, Loader2, X } from "lucide-react";
+import { api } from "@/lib/api";
+import { HostPriorityTierManager } from "@/components/HostPriorityTierManager";
+import { ImageUpload, imageUrlForKey, pictureTarget } from "@/components/ImageUpload";
+
+export type SettingsTab = "general" | "tiers" | "visibility" | "golive" | "blocked";
+
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: "general", label: "General" },
+  { id: "tiers", label: "Priority tiers" },
+  { id: "visibility", label: "Public queue" },
+  { id: "golive", label: "Go-live defaults" },
+  { id: "blocked", label: "Blocked" },
+];
+
+const DEFAULT_SETTINGS: HostStationSettings = {
+  repeatsAllowed: false,
+  duplicateTracksAllowed: false,
+  publicQueueVisibilityMode: "SHOW_FULL_TRACK_INFORMATION",
+  showSongNamePublicly: true,
+  showArtistNamePublicly: true,
+  showTierPublicly: true,
+  showCurrentTrackPublicly: true,
+  defaultSubmissionsOpen: true,
+  defaultFreeLineOpen: true,
+  defaultPaidSubmissionsOpen: true,
+};
+
+interface Props {
+  open: boolean;
+  initialTab?: SettingsTab;
+  station: HostStationDetail;
+  onClose: () => void;
+  onSaved: (station: HostStationDetail) => void;
+}
+
+/**
+ * Every station setting in one place. Works the same live or offline; while
+ * live, tier changes apply from the next broadcast (what people already paid
+ * for this broadcast never changes).
+ */
+export function StationSettingsDrawer({ open, initialTab = "general", station, onClose, onSaved }: Props) {
+  const [tab, setTab] = React.useState<SettingsTab>(initialTab);
+  React.useEffect(() => {
+    if (open) setTab(initialTab);
+  }, [open, initialTab]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Station settings">
+      <button type="button" aria-label="Close settings" onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <div className="relative h-full w-full max-w-2xl bg-zinc-950 border-l border-zinc-800 shadow-2xl flex flex-col">
+        <header className="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+          <div>
+            <h2 className="text-lg font-bold text-zinc-50">Station settings</h2>
+            <p className="text-xs text-zinc-400">
+              {station.isLive
+                ? "Changes save now. Tier changes apply from your next broadcast."
+                : "You're offline. Everything here is saved for your next broadcast."}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" aria-label="Close">
+            <X className="h-5 w-5" />
+          </button>
+        </header>
+
+        <nav className="flex gap-1 px-4 border-b border-zinc-800 overflow-x-auto" aria-label="Settings sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              aria-current={tab === t.id ? "page" : undefined}
+              className={`px-3 py-3 text-xs font-bold uppercase tracking-wider whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                tab === t.id ? "border-violet-500 text-violet-300" : "border-transparent text-zinc-500 hover:text-zinc-300"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex-1 overflow-y-auto p-5">
+          {tab === "tiers" ? (
+            <HostPriorityTierManager />
+          ) : tab === "blocked" ? (
+            <BlockedList />
+          ) : (
+            <SettingsForm key={tab} tab={tab} station={station} onSaved={onSaved} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SettingsForm({
+  tab,
+  station,
+  onSaved,
+}: {
+  tab: Exclude<SettingsTab, "tiers" | "blocked">;
+  station: HostStationDetail;
+  onSaved: (station: HostStationDetail) => void;
+}) {
+  const initial = station.hostSettings ?? DEFAULT_SETTINGS;
+  const [form, setForm] = React.useState({
+    description: station.description || "",
+    primaryStreamingPlatform: station.primaryStreamingPlatform || StreamingPlatform.TWITCH,
+    streamUrl: station.streamUrl || "",
+    acceptedContentRules: station.acceptedContentRules || "",
+    explicitContentAllowed: station.explicitContentAllowed ?? true,
+    maxTrackDurationSeconds: station.maxTrackDurationSeconds || 600,
+    maxQueueSize: Math.min(station.maxQueueSize || 100, 200),
+    ...initial,
+  });
+  const [saving, setSaving] = React.useState(false);
+  const [saved, setSaved] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setSaved(false);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    let payload: UpdateStationDto;
+    if (tab === "general") {
+      payload = {
+        description: form.description.trim() || null,
+        primaryStreamingPlatform: form.primaryStreamingPlatform,
+        streamUrl: form.streamUrl.trim() || null,
+        acceptedContentRules: form.acceptedContentRules.trim() || null,
+        explicitContentAllowed: form.explicitContentAllowed,
+        maxTrackDurationSeconds: Number(form.maxTrackDurationSeconds),
+        maxQueueSize: Number(form.maxQueueSize),
+        repeatsAllowed: form.repeatsAllowed,
+        duplicateTracksAllowed: form.duplicateTracksAllowed,
+      };
+    } else if (tab === "visibility") {
+      payload = {
+        publicQueueVisibilityMode: form.publicQueueVisibilityMode,
+        showSongNamePublicly: form.showSongNamePublicly,
+        showArtistNamePublicly: form.showArtistNamePublicly,
+        showTierPublicly: form.showTierPublicly,
+        showCurrentTrackPublicly: form.showCurrentTrackPublicly,
+      };
+    } else {
+      payload = {
+        defaultSubmissionsOpen: form.defaultSubmissionsOpen,
+        defaultFreeLineOpen: form.defaultFreeLineOpen,
+        defaultPaidSubmissionsOpen: form.defaultPaidSubmissionsOpen,
+      };
+    }
+    try {
+      const updated = await api.host.updateStation(payload);
+      onSaved(updated);
+      setSaved(true);
+    } catch (err: any) {
+      setError(err?.message || "Couldn't save settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="space-y-6">
+      {tab === "general" && (
+        <>
+          <div className="space-y-4 pb-5 border-b border-zinc-800">
+            <Field label="Station picture" hint="Shown on your station page and in the station list. Saves as soon as it uploads.">
+              <ImageUpload
+                value={imageUrlForKey(station.profileImageKey)}
+                shape="circle"
+                label="picture"
+                getTarget={pictureTarget(api, "station-profile", "key")}
+                onChange={async (key) => onSaved(await api.host.updateStation({ profileImageKey: key }))}
+              />
+            </Field>
+            <Field label="Banner" hint="Wide image across the top of your station page. Saves as soon as it uploads.">
+              <ImageUpload
+                value={imageUrlForKey(station.bannerImageKey)}
+                shape="banner"
+                label="banner"
+                getTarget={pictureTarget(api, "station-banner", "key")}
+                onChange={async (key) => onSaved(await api.host.updateStation({ bannerImageKey: key }))}
+              />
+            </Field>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Streaming platform">
+              <select
+                value={form.primaryStreamingPlatform}
+                onChange={(e) => set("primaryStreamingPlatform", e.target.value as StreamingPlatform)}
+                className={inputClass}
+              >
+                <option value={StreamingPlatform.TWITCH}>Twitch</option>
+                <option value={StreamingPlatform.YOUTUBE}>YouTube</option>
+                <option value={StreamingPlatform.KICK}>Kick</option>
+                <option value={StreamingPlatform.TIKTOK}>TikTok</option>
+              </select>
+            </Field>
+            <Field label="Channel link" hint="Where viewers watch and listen to you.">
+              <input
+                type="url"
+                value={form.streamUrl}
+                onChange={(e) => set("streamUrl", e.target.value)}
+                placeholder="https://www.tiktok.com/@you"
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <Field label="Station description">
+            <textarea
+              rows={3}
+              value={form.description}
+              onChange={(e) => set("description", e.target.value)}
+              placeholder="Your schedule and the music you're looking for…"
+              className={`${inputClass} h-auto py-2.5 resize-none`}
+            />
+          </Field>
+          <Field label="Submission rules" hint="Shown on your station page.">
+            <input
+              value={form.acceptedContentRules}
+              onChange={(e) => set("acceptedContentRules", e.target.value)}
+              placeholder="e.g. Originals only, no unmixed vocals"
+              className={inputClass}
+            />
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field
+              label="Max track length (seconds)"
+              hint={`${Math.floor(form.maxTrackDurationSeconds / 60)}m ${form.maxTrackDurationSeconds % 60}s`}
+            >
+              <input
+                type="number"
+                min={30}
+                max={1800}
+                value={form.maxTrackDurationSeconds}
+                onChange={(e) => set("maxTrackDurationSeconds", Number(e.target.value))}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Max queue size" hint="Up to 200 tracks waiting.">
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={form.maxQueueSize}
+                onChange={(e) => set("maxQueueSize", Number(e.target.value))}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <div className="space-y-3">
+            <Toggle
+              checked={form.explicitContentAllowed}
+              onChange={(v) => set("explicitContentAllowed", v)}
+              label="Allow explicit tracks"
+            />
+            <Toggle
+              checked={form.repeatsAllowed}
+              onChange={(v) => set("repeatsAllowed", v)}
+              label="Allow repeat submissions"
+              hint="The same listener can submit again after their track plays."
+            />
+            <Toggle
+              checked={form.duplicateTracksAllowed}
+              onChange={(v) => set("duplicateTracksAllowed", v)}
+              label="Allow duplicate tracks"
+              hint="The same song can be in the queue more than once."
+            />
+          </div>
+        </>
+      )}
+
+      {tab === "visibility" && (
+        <>
+          <Field label="What listeners see on your station page">
+            <div className="space-y-2">
+              {(
+                [
+                  ["SHOW_FULL_TRACK_INFORMATION", "Full queue", "Song, artist and tier for every track."],
+                  ["SHOW_ARTIST_ONLY", "Artists only", "Artist names, song titles hidden."],
+                  ["SHOW_POSITION_ONLY", "Positions only", "Listeners see how many tracks are ahead, nothing else."],
+                  ["HIDE_PUBLIC_QUEUE", "Hidden", "The queue isn't shown publicly at all."],
+                ] as const
+              ).map(([value, title, hint]) => (
+                <label
+                  key={value}
+                  className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                    form.publicQueueVisibilityMode === value ? "border-violet-500/60 bg-violet-500/10" : "border-zinc-800 hover:border-zinc-700"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="visibility"
+                    value={value}
+                    checked={form.publicQueueVisibilityMode === value}
+                    onChange={() => set("publicQueueVisibilityMode", value)}
+                    className="mt-1 accent-violet-500"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-zinc-100">{title}</span>
+                    <span className="block text-xs text-zinc-400">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </Field>
+          <div className="space-y-3">
+            <Toggle checked={form.showSongNamePublicly} onChange={(v) => set("showSongNamePublicly", v)} label="Show song titles" />
+            <Toggle checked={form.showArtistNamePublicly} onChange={(v) => set("showArtistNamePublicly", v)} label="Show artist names" />
+            <Toggle checked={form.showTierPublicly} onChange={(v) => set("showTierPublicly", v)} label="Show priority tier badges" />
+            <Toggle
+              checked={form.showCurrentTrackPublicly}
+              onChange={(v) => set("showCurrentTrackPublicly", v)}
+              label="Show what's playing now"
+              hint="Also used by your stream overlay."
+            />
+          </div>
+        </>
+      )}
+
+      {tab === "golive" && (
+        <>
+          <p className="text-sm text-zinc-400">
+            These are switched on or off automatically each time you go live. You can still flip them
+            during a broadcast from the bar at the bottom of the console.
+          </p>
+          <div className="space-y-3">
+            <Toggle
+              checked={form.defaultSubmissionsOpen}
+              onChange={(v) => set("defaultSubmissionsOpen", v)}
+              label="Open submissions"
+              hint="Viewers can send tracks as soon as you go live."
+            />
+            <Toggle
+              checked={form.defaultFreeLineOpen}
+              onChange={(v) => set("defaultFreeLineOpen", v)}
+              label="Free line"
+              hint="Free, first-come first-served submissions."
+            />
+            <Toggle
+              checked={form.defaultPaidSubmissionsOpen}
+              onChange={(v) => set("defaultPaidSubmissionsOpen", v)}
+              label="Paid priority (skip the line)"
+              hint="Viewers can pay one of your priority tiers to move up the queue."
+            />
+          </div>
+        </>
+      )}
+
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+
+      <div className="flex items-center gap-3 pt-2 border-t border-zinc-800">
+        <button
+          type="submit"
+          disabled={saving}
+          className="inline-flex items-center gap-2 h-10 px-5 mt-4 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold disabled:opacity-50"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          Save
+        </button>
+        {saved && <span className="mt-4 text-sm text-emerald-400">Saved</span>}
+      </div>
+    </form>
+  );
+}
+
+const inputClass =
+  "w-full h-10 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500";
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <span className="block text-xs font-semibold text-zinc-300">{label}</span>
+      {children}
+      {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
+    </div>
+  );
+}
+
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <label className="flex items-start justify-between gap-4 cursor-pointer">
+      <span>
+        <span className="block text-sm font-medium text-zinc-100">{label}</span>
+        {hint && <span className="block text-xs text-zinc-500">{hint}</span>}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-violet-600" : "bg-zinc-700"}`}
+      >
+        <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${checked ? "left-6" : "left-1"}`} />
+      </button>
+    </label>
+  );
+}
+
+function BlockedList() {
+  const [rows, setRows] = React.useState<StationBlockedUserSummary[] | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    api.host.listBlocked().then(setRows).catch((e) => setError(e?.message || "Couldn't load"));
+  }, []);
+
+  const unblock = async (id: string) => {
+    setBusy(id);
+    try {
+      await api.host.unblock(id);
+      setRows((r) => (r ?? []).filter((x) => x.userId !== id));
+    } catch (e: any) {
+      setError(e?.message || "Couldn't unblock");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (error) return <p className="text-sm text-rose-400">{error}</p>;
+  if (!rows) return <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />;
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-zinc-400">
+        People you've blocked can't submit to your station. Block someone from the queue: hover their
+        track and press the block button.
+      </p>
+      {rows.length === 0 ? (
+        <p className="text-sm text-zinc-500 py-6 text-center border border-dashed border-zinc-800 rounded-lg">
+          You haven't blocked anyone.
+        </p>
+      ) : (
+        <ul className="divide-y divide-zinc-800 border border-zinc-800 rounded-lg">
+          {rows.map((r) => (
+            <li key={r.userId} className="flex items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-zinc-100 truncate">
+                  {r.displayName} {r.username && <span className="text-zinc-500 font-normal">@{r.username}</span>}
+                </p>
+                <p className="text-xs text-zinc-500 truncate">
+                  Blocked {new Date(r.blockedAt).toLocaleDateString()}
+                  {r.reason ? ` · ${r.reason}` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => unblock(r.userId)}
+                disabled={busy === r.userId}
+                className="h-8 px-3 rounded-lg border border-zinc-700 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+              >
+                {busy === r.userId ? "…" : "Unblock"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

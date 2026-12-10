@@ -86,15 +86,33 @@ export class AdminUsersController {
     return this.adminUsersService.banUser(
       targetUserId,
       req.user.id,
-      body.reasonCode,
+      body.reasonCode || "POLICY_VIOLATION",
       body.internalReason,
-      body.userVisibleReason,
+      body.userVisibleReason || "Your account has been banned for breaking the platform rules.",
+      req.user.roles || [],
+    );
+  }
+
+  @Post(":id/artists/:artistId/remove")
+  @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
+  async removeArtist(
+    @Req() req: RequestWithUser,
+    @Param("id") targetUserId: string,
+    @Param("artistId") artistId: string,
+    @Body() body: { reason: string },
+  ) {
+    return this.adminUsersService.removeArtistIdentity(
+      targetUserId,
+      artistId,
+      req.user.id,
+      req.user.roles || [],
+      body?.reason,
     );
   }
 
   @Post(":id/delete")
   @RequiredPermissions(AdminPermission.ADMIN_PLATFORM_FULL)
-  async deleteUser(@Param("id") targetUserId: string) {
-    return this.adminUsersService.deleteUser(targetUserId);
+  async deleteUser(@Req() req: RequestWithUser, @Param("id") targetUserId: string) {
+    return this.adminUsersService.deleteUser(targetUserId, req.user.id, req.user.roles || []);
   }
 }

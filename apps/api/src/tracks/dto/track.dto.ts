@@ -7,6 +7,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  Max,
 } from "class-validator";
 import { Type } from "class-transformer";
 
@@ -124,4 +125,39 @@ export class UpdateTrackDto {
   @IsOptional()
   @IsBoolean()
   isArchived?: boolean;
+}
+
+/** Adds a track by link (YouTube, Spotify, Apple Music, SoundCloud, Suno, ...). */
+export class CreateLinkTrackDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2048)
+  url: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  songName: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  artistName: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  albumName?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  explicitContent?: boolean;
+
+  /** Optional so hosts can see the length; links can't be measured server-side. */
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  @Min(0)
+  @Max(7200)
+  durationSeconds?: number;
 }

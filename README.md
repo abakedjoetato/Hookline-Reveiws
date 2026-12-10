@@ -1,4 +1,4 @@
-# Hookline Reviews (TheQueue)
+# TheQueue
 
 A paid music-submission platform for livestreamers. Artists upload tracks and submit them to a host's live queue, for free or by paying for a priority tier. Hosts review submissions live on stream (TikTok, Twitch, YouTube, Kick, Facebook), show an OBS "now playing" overlay, and get paid through Stripe Connect.
 

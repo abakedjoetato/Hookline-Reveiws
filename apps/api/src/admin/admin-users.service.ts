@@ -1,6 +1,7 @@
 import {
   Injectable,
   NotFoundException,
+  BadRequestException,
   ForbiddenException,
 } from "@nestjs/common";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
@@ -40,6 +41,12 @@ export class AdminUsersService {
         { email: { contains: filter.search, mode: "insensitive" } },
         { username: { contains: filter.search, mode: "insensitive" } },
         { displayName: { contains: filter.search, mode: "insensitive" } },
+        // Find people by any of their artist names too
+        {
+          artistIdentities: {
+            some: { deletedAt: null, artistName: { contains: filter.search, mode: "insensitive" } },
+          },
+        },
       ];
     }
     if (filter.role) {
@@ -317,17 +324,73 @@ export class AdminUsersService {
     };
   }
 
+
+  /** Stops self-actions and moderators acting on the platform owner. */
+  private async assertCanModerate(targetUserId: string, adminUserId: string, actingUserRoles: Role[] = []) {
+    if (targetUserId === adminUserId) {
+      throw new ForbiddenException("You can't do that to your own account");
+    }
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      include: { roleAssignments: true },
+    });
+    if (!target) throw new NotFoundException("User not found");
+    const targetRoles = target.roleAssignments.map((ra) => ra.role);
+    if (targetRoles.includes(Role.OWNER_ADMIN) && !actingUserRoles.includes(Role.OWNER_ADMIN)) {
+      throw new ForbiddenException("Only an owner can act on an owner account");
+    }
+    return target;
+  }
+
+  /**
+   * Removes one of a user's artist identities (soft delete). Their tracks stay
+   * in their library without that artist name; past queue entries keep the
+   * name they were submitted under.
+   */
+  async removeArtistIdentity(
+    targetUserId: string,
+    artistId: string,
+    adminUserId: string,
+    actingUserRoles: Role[],
+    reason: string,
+  ) {
+    if (!reason?.trim()) throw new BadRequestException("A reason is required");
+    await this.assertCanModerate(targetUserId, adminUserId, actingUserRoles);
+    const artist = await this.prisma.artistIdentity.findUnique({ where: { id: artistId } });
+    if (!artist || artist.userId !== targetUserId || artist.deletedAt) {
+      throw new NotFoundException("Artist identity not found");
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.artistIdentity.update({
+        where: { id: artistId },
+        data: { deletedAt: new Date(), isDefault: false, isPublic: false },
+      });
+      await tx.track.updateMany({
+        where: { artistIdentityId: artistId },
+        data: { artistIdentityId: null },
+      });
+      await this.auditLogsService.logAction({
+        actingAdminUserId: adminUserId,
+        actionType: "ARTIST_IDENTITY_REMOVED",
+        targetEntityType: "ArtistIdentity",
+        targetEntityId: artistId,
+        beforeState: { artistName: artist.artistName, userId: targetUserId },
+        afterState: { deleted: true },
+        reason: reason.trim(),
+      });
+    });
+    return { success: true, message: `Removed artist "${artist.artistName}"` };
+  }
+
   async banUser(
     targetUserId: string,
     adminUserId: string,
     reasonCode: string,
     internalReason: string,
     userVisibleReason: string,
+    actingUserRoles: Role[] = [],
   ) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: targetUserId },
-    });
-    if (!user) throw new NotFoundException("User not found");
+    await this.assertCanModerate(targetUserId, adminUserId, actingUserRoles);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
@@ -371,11 +434,8 @@ export class AdminUsersService {
     return { success: true };
   }
 
-  async deleteUser(targetUserId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: targetUserId },
-    });
-    if (!user) throw new NotFoundException("User not found");
+  async deleteUser(targetUserId: string, adminUserId?: string, actingUserRoles: Role[] = []) {
+    if (adminUserId) await this.assertCanModerate(targetUserId, adminUserId, actingUserRoles);
 
     // Soft delete user record and enqueue storage cleanup
     await this.prisma.$transaction(async (tx) => {

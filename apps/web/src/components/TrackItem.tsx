@@ -1,6 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { detectTrackLink, trackLinkLabel } from "@platform/validation";
+import { PlatformIcon, TrackLinkChip } from "@/components/MusicLink";
+import { ImageUpload, trackArtworkTarget } from "@/components/ImageUpload";
 import { Badge, Button } from "@platform/ui";
 import { Music, Play, Pause, Trash2, Clock, Activity, AlertTriangle, Globe, Lock, Loader2 } from "lucide-react";
 import { TrackSummary } from "@platform/types";
@@ -142,6 +145,20 @@ export const TrackItem: React.FC<TrackItemProps> = ({
       />
 
       <div className="flex items-center gap-3 min-w-0 flex-1 w-full sm:w-auto">
+        {track.externalUrl ? (
+          // Link tracks play on their own site
+          <a
+            href={track.externalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Open ${track.songName} on ${trackLinkLabel(track.externalUrl)}`}
+            title={`Open on ${trackLinkLabel(track.externalUrl)}`}
+            className="h-11 w-11 shrink-0 rounded-full bg-zinc-800 hover:bg-violet-600 text-zinc-200 hover:text-white flex items-center justify-center transition-colors min-h-[44px] min-w-[44px]"
+          >
+            <PlatformIcon platform={detectTrackLink(track.externalUrl)?.platform} className="h-4 w-4" />
+          </a>
+        ) : (
         <button
           type="button"
           onClick={handlePlayToggle}
@@ -157,6 +174,16 @@ export const TrackItem: React.FC<TrackItemProps> = ({
             <Play className="h-5 w-5 ml-0.5" />
           )}
         </button>
+        )}
+
+        <ImageUpload
+          compact
+          value={track.artworkUrl}
+          label="artwork"
+          allowRemove={false}
+          getTarget={trackArtworkTarget(api, track.id)}
+          onChange={() => {}}
+        />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -168,7 +195,7 @@ export const TrackItem: React.FC<TrackItemProps> = ({
                 E
               </span>
             )}
-            {getProcessingBadge()}
+            {track.externalUrl ? <TrackLinkChip url={track.externalUrl} size="xs" /> : getProcessingBadge()}
             {track.isPublic ? (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-emerald-950/60 text-emerald-400 rounded border border-emerald-800/60">
                 <Globe className="h-2.5 w-2.5" /> Public

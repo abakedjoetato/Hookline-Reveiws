@@ -123,6 +123,11 @@ export class LiveSessionsController {
     return this.liveSessionsService.addQueueEntry(req.user.id, id, dto);
   }
 
+  @Get(":id/host-queue")
+  async getHostQueue(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.liveSessionsService.getHostQueue(req.user.id, id);
+  }
+
   @Get(":id/queue")
   async getQueue(@Req() req: RequestWithUser, @Param("id") id: string) {
     return this.liveSessionsService.getQueue(req.user.id, id);

@@ -1,0 +1,484 @@
+"use client";
+
+import * as React from "react";
+import type { PublicLiveSessionDetail } from "@platform/types";
+import { detectTrackLink } from "@platform/validation";
+import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  Loader2,
+  Music2,
+  Pause,
+  Play,
+  Radio,
+  SkipForward,
+  Undo2,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { ArtistLinkChip, PlatformIcon } from "@/components/MusicLink";
+import { formatDuration, tierTint } from "./useConsoleData";
+
+const VOLUME_KEY = "thequeue.console.volume";
+const AUTOLOAD_KEY = "thequeue.console.autoload";
+
+function readPref(key: string, fallback: number): number {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const n = raw === null ? NaN : Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function writePref(key: string, value: number) {
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {
+    /* storage unavailable: keep the in-memory value */
+  }
+}
+
+interface PlayerDeckProps {
+  isLive: boolean;
+  session: PublicLiveSessionDetail | null;
+  loading: boolean;
+  waitingCount: number;
+  busyKey: string | null;
+  onLoadNext: () => void;
+  onComplete: () => void;
+  onSkip: () => void;
+  onClear: () => void;
+  onGoLive: () => void;
+}
+
+/**
+ * The centre "deck": what's loaded, and the controls to play it.
+ *
+ * Uploaded audio plays in an <audio> element that is never unmounted; its
+ * source only changes when a *different* queue entry is loaded, so background
+ * refreshes (which hand back a fresh signed URL each time) never restart it.
+ * Link tracks never play here: the host opens them on their own site in a new tab.
+ */
+export function PlayerDeck({
+  isLive,
+  session,
+  loading,
+  waitingCount,
+  busyKey,
+  onLoadNext,
+  onComplete,
+  onSkip,
+  onClear,
+  onGoLive,
+}: PlayerDeckProps) {
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const loadedKeyRef = React.useRef<string | null>(null);
+
+  const track = session?.currentTrack ?? null;
+  const entryId = session?.currentQueueEntryId ?? null;
+
+  // Freeze per-track media details the first time we see each entry
+  const [media, setMedia] = React.useState<{
+    key: string | null;
+    audioUrl: string | null;
+    artworkUrl: string | null;
+    externalUrl: string | null;
+  }>({ key: null, audioUrl: null, artworkUrl: null, externalUrl: null });
+
+  const [isPlaying, setIsPlaying] = React.useState(false);
+  const [position, setPosition] = React.useState(0);
+  const [duration, setDuration] = React.useState(0);
+  const [volume, setVolume] = React.useState(0.8);
+  const [muted, setMuted] = React.useState(false);
+  const [autoload, setAutoload] = React.useState(false);
+  const [playError, setPlayError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setVolume(readPref(VOLUME_KEY, 0.8));
+    setAutoload(readPref(AUTOLOAD_KEY, 0) === 1);
+  }, []);
+
+  // New track loaded → capture its media once
+  React.useEffect(() => {
+    if (entryId === media.key) {
+      // Same track: only fill in anything that arrived late (e.g. signed URL)
+      if (track && !track.externalUrl && !media.audioUrl && track.audioUrl) {
+        setMedia((m) => ({ ...m, audioUrl: track.audioUrl ?? null }));
+      }
+      return;
+    }
+    // Only uploaded files play in the console; every link opens externally
+    setMedia({
+      key: entryId,
+      audioUrl: track?.externalUrl ? null : track?.audioUrl ?? null,
+      artworkUrl: track?.artworkUrl ?? null,
+      externalUrl: track?.externalUrl ?? null,
+    });
+  }, [entryId, track, media.key, media.audioUrl]);
+
+  // Point the audio element at the new source only when the track changes
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (loadedKeyRef.current === media.key && audio.src) return;
+    loadedKeyRef.current = media.key;
+    setPosition(0);
+    setDuration(0);
+    setPlayError(null);
+    if (media.audioUrl) {
+      audio.src = media.audioUrl;
+      audio.load();
+    } else {
+      audio.removeAttribute("src");
+      audio.load();
+      setIsPlaying(false);
+    }
+  }, [media.key, media.audioUrl]);
+
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+    audio.muted = muted;
+  }, [volume, muted]);
+
+  const onEndedRef = React.useRef<() => void>(() => {});
+  onEndedRef.current = () => {
+    setIsPlaying(false);
+    if (autoload && waitingCount > 0) onLoadNext();
+  };
+
+  const togglePlay = async () => {
+    const audio = audioRef.current;
+    if (!audio || !media.audioUrl) return;
+    if (audio.paused) {
+      try {
+        await audio.play();
+        setPlayError(null);
+      } catch {
+        setPlayError("The browser blocked playback. Press play again.");
+      }
+    } else {
+      audio.pause();
+    }
+  };
+
+  const seek = (value: number) => {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(audio.duration)) return;
+    audio.currentTime = value;
+    setPosition(value);
+  };
+
+  const changeVolume = (v: number) => {
+    setVolume(v);
+    setMuted(v === 0);
+    writePref(VOLUME_KEY, v);
+  };
+
+  const toggleAutoload = () => {
+    setAutoload((a) => {
+      writePref(AUTOLOAD_KEY, a ? 0 : 1);
+      return !a;
+    });
+  };
+
+  const link = media.externalUrl ? detectTrackLink(media.externalUrl) : null;
+  const hasNativeAudio = Boolean(media.audioUrl);
+  const shownDuration = duration || track?.durationSeconds || 0;
+  const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
+
+  return (
+    <section className="flex flex-col min-h-0 h-full" aria-label="Player">
+      {/* Persistent audio element: never conditionally rendered */}
+      <audio
+        ref={audioRef}
+        preload="auto"
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onEnded={() => onEndedRef.current()}
+        onError={() => media.audioUrl && setPlayError("This audio file couldn't be loaded.")}
+        className="hidden"
+      />
+
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="mx-auto w-full max-w-xl px-4 sm:px-6 py-6 flex flex-col items-center gap-5">
+          {/* Artwork / offline art */}
+          <div className="w-full">
+            {!isLive ? (
+              <OfflineArt onGoLive={onGoLive} />
+            ) : loading ? (
+              <div className="aspect-square w-full max-w-[22rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-zinc-600" />
+              </div>
+            ) : (
+              <Artwork url={media.artworkUrl} hasTrack={Boolean(track)} platform={link?.platform} />
+            )}
+          </div>
+
+          {/* Title block */}
+          <div className="text-center space-y-1.5 w-full min-w-0">
+            <h2 className="text-xl sm:text-2xl font-black text-zinc-50 truncate">
+              {!isLive ? "You're offline" : track?.songName ?? "No track loaded"}
+            </h2>
+            {isLive && track ? (
+              <>
+                <p className="text-sm text-zinc-300 truncate">
+                  {track.artistName}
+                  {track.submitterName && (
+                    <span className="text-zinc-500"> · submitted by {track.submitterName}</span>
+                  )}
+                </p>
+                <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
+                  {track.isPriority !== undefined && (
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(
+                        null,
+                        track.isPriority,
+                      )}`}
+                    >
+                      {track.isPriority ? "Priority" : "Free Line"}
+                    </span>
+                  )}
+                  <ArtistLinkChip url={track.spotifyUrl} artistName={track.artistName} size="xs" />
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-zinc-500">
+                {!isLive
+                  ? "Go live to open your queue. Viewers submit on your station page and you play their tracks here."
+                  : waitingCount > 0
+                    ? `${waitingCount} track${waitingCount === 1 ? "" : "s"} waiting. Press Load next.`
+                    : "Waiting for submissions."}
+              </p>
+            )}
+          </div>
+
+          {/* Link tracks: open on their own site */}
+          {isLive && track && link && (
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-zinc-100 text-zinc-900 text-sm font-bold hover:bg-white transition-colors"
+            >
+              <PlatformIcon platform={link.platform} className="h-4 w-4" />
+              Open on {link.label}
+              <ExternalLink className="h-3.5 w-3.5 opacity-60" />
+            </a>
+          )}
+
+          {/* Seek bar (uploaded / direct audio only) */}
+          {isLive && hasNativeAudio && (
+            <div className="w-full space-y-1">
+              <input
+                type="range"
+                min={0}
+                max={Math.max(shownDuration, 1)}
+                step={0.1}
+                value={Math.min(position, shownDuration || 0)}
+                onChange={(e) => seek(Number(e.target.value))}
+                aria-label="Seek"
+                className="console-range w-full"
+                style={{ ["--fill" as any]: `${shownDuration ? (position / shownDuration) * 100 : 0}%` }}
+              />
+              <div className="flex justify-between text-[11px] font-mono text-zinc-500 tabular-nums">
+                <span>{formatDuration(position)}</span>
+                <span>-{formatDuration(Math.max(shownDuration - position, 0))}</span>
+              </div>
+            </div>
+          )}
+
+          {playError && <p className="text-xs text-amber-400">{playError}</p>}
+
+          {/* Transport */}
+          {isLive && (
+            <div className="w-full flex flex-col items-center gap-4">
+              <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onLoadNext}
+                    disabled={busyKey === "play-next" || waitingCount === 0}
+                    className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-black uppercase tracking-wide shadow-lg shadow-violet-950/50 disabled:opacity-40 disabled:shadow-none transition-colors"
+                  >
+                    {busyKey === "play-next" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    Load next
+                  </button>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoload}
+                    onClick={toggleAutoload}
+                    className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-200"
+                    title="When a track finishes, load the next one automatically"
+                  >
+                    <span
+                      className={`relative h-4 w-7 rounded-full transition-colors ${
+                        autoload ? "bg-violet-600" : "bg-zinc-700"
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${
+                          autoload ? "left-3.5" : "left-0.5"
+                        }`}
+                      />
+                    </span>
+                    Autoload {autoload ? "on" : "off"}
+                  </button>
+                </div>
+
+                <IconButton label="Skip" onClick={onSkip} disabled={!entryId} busy={busyKey === "skip-current"}>
+                  <SkipForward className="h-5 w-5" />
+                </IconButton>
+
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  disabled={!hasNativeAudio}
+                  aria-label={isPlaying ? "Pause" : "Play"}
+                  className="h-16 w-16 rounded-full bg-violet-500 hover:bg-violet-400 text-white flex items-center justify-center shadow-xl shadow-violet-900/40 disabled:bg-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-colors"
+                >
+                  {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-1" />}
+                </button>
+
+                <IconButton
+                  label="Mark played"
+                  onClick={onComplete}
+                  disabled={!entryId}
+                  busy={busyKey === "complete-current"}
+                  tone="success"
+                >
+                  <CheckCircle2 className="h-5 w-5" />
+                </IconButton>
+
+                <IconButton
+                  label="Back to queue"
+                  onClick={onClear}
+                  disabled={!entryId}
+                  busy={busyKey === "clear-player"}
+                >
+                  <Undo2 className="h-5 w-5" />
+                </IconButton>
+              </div>
+
+              {/* Volume (only meaningful for audio we play ourselves) */}
+              <div className={`w-full flex items-center gap-3 ${hasNativeAudio || !track ? "" : "hidden"}`}>
+                <button
+                  type="button"
+                  onClick={() => setMuted((m) => !m)}
+                  aria-label={muted ? "Unmute" : "Mute"}
+                  className="text-zinc-400 hover:text-zinc-100"
+                >
+                  <VolumeIcon className="h-4 w-4" />
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={muted ? 0 : volume}
+                  onChange={(e) => changeVolume(Number(e.target.value))}
+                  aria-label="Volume"
+                  className="console-range flex-1"
+                  style={{ ["--fill" as any]: `${(muted ? 0 : volume) * 100}%` }}
+                />
+                <span className="w-10 text-right text-xs font-mono text-zinc-400 tabular-nums">
+                  {Math.round((muted ? 0 : volume) * 100)}%
+                </span>
+              </div>
+              {!hasNativeAudio && track && (
+                <p className="text-[11px] text-zinc-500 -mt-2">
+                  This is a link. It opens on {link?.label ?? "its own site"} in a new tab. Press the ✓ (Mark played) button when it's finished.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  disabled,
+  busy,
+  tone = "default",
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  tone?: "default" | "success";
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled || busy}
+      title={label}
+      aria-label={label}
+      className={`h-11 w-11 rounded-full flex items-center justify-center transition-colors disabled:opacity-30 ${
+        tone === "success"
+          ? "text-emerald-400 hover:bg-emerald-500/15"
+          : "text-zinc-300 hover:bg-zinc-800 hover:text-zinc-50"
+      }`}
+    >
+      {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : children}
+    </button>
+  );
+}
+
+function Artwork({ url, hasTrack, platform }: { url: string | null; hasTrack: boolean; platform?: string }) {
+  return (
+    <div className="relative aspect-square w-full max-w-[22rem] mx-auto overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/60">
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" className="h-full w-full object-cover" />
+      ) : (
+        <div className="h-full w-full flex flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_30%_20%,rgba(139,92,246,0.35),transparent_55%),radial-gradient(circle_at_80%_90%,rgba(16,185,129,0.18),transparent_50%)]">
+          <div className="h-20 w-20 rounded-full border border-violet-400/30 bg-zinc-950/60 flex items-center justify-center">
+            {platform ? (
+              <PlatformIcon platform={platform} className="h-9 w-9 text-violet-200" />
+            ) : (
+              <Music2 className="h-9 w-9 text-violet-200" />
+            )}
+          </div>
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-violet-200/70">
+            {hasTrack ? "No artwork" : "TheQueue"}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OfflineArt({ onGoLive }: { onGoLive: () => void }) {
+  return (
+    <div className="aspect-square w-full max-w-[22rem] mx-auto rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 flex flex-col items-center justify-center gap-4 p-6 text-center">
+      <div className="h-16 w-16 rounded-full bg-zinc-800 flex items-center justify-center">
+        <Radio className="h-7 w-7 text-zinc-400" />
+      </div>
+      <button
+        type="button"
+        onClick={onGoLive}
+        className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-black uppercase tracking-wide transition-colors"
+      >
+        <Play className="h-4 w-4 fill-current" /> Go live
+      </button>
+    </div>
+  );
+}

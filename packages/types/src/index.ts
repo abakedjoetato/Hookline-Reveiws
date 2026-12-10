@@ -333,7 +333,30 @@ export interface PublicLiveSessionDetail {
     artworkUrl?: string | null;
     spotifyUrl?: string | null;
     artistIdentityId?: string | null;
+    /** Host only: link for tracks submitted as a link (YouTube, Suno, ...). */
+    externalUrl?: string | null;
+    /** Host only: how the track can be played (NATIVE_AUDIO, EMBEDDED_PLAYER, EXTERNAL_ONLY). */
+    playbackCapability?: string;
+    tierName?: string | null;
+    isPriority?: boolean;
   } | null;
+}
+
+/** A queue entry as the host sees it in the console. */
+export interface HostQueueEntry extends PublicQueueEntry {
+  submitterName: string;
+  externalUrl: string | null;
+  playbackCapability: string;
+  explicitContent: boolean;
+  /** When it left the queue (played / skipped / removed), for history. */
+  endedAt?: string | null;
+}
+
+export interface HostQueueResponse {
+  queueRevision: number;
+  currentQueueEntryId: string | null;
+  active: HostQueueEntry[];
+  history: HostQueueEntry[];
 }
 
 export interface PublicQueueEntry {
@@ -390,6 +413,16 @@ export enum SubmissionEligibilityReason {
   TOTAL_TIER_CAPACITY_REACHED = "TOTAL_TIER_CAPACITY_REACHED",
   SESSION_NOT_FOUND = "SESSION_NOT_FOUND",
   INVALID_TIER = "INVALID_TIER",
+  BLOCKED_BY_HOST = "BLOCKED_BY_HOST",
+}
+
+/** Someone a host has blocked from submitting to their station. */
+export interface StationBlockedUserSummary {
+  userId: string;
+  displayName: string;
+  username: string;
+  reason: string | null;
+  blockedAt: string;
 }
 
 export interface TierEligibilityInfo {
@@ -426,6 +459,8 @@ export interface ArtistIdentity {
   createdAt: Date | string;
   updatedAt: Date | string;
   deletedAt?: Date | string | null;
+  /** Uploaded artist picture, ready to use in <img src>. */
+  profileImageUrl?: string | null;
 }
 
 export interface ArtistIdentitySummary {
@@ -440,6 +475,8 @@ export interface ArtistIdentitySummary {
   submissionCount?: number;
   createdAt: Date | string;
   updatedAt: Date | string;
+  /** Uploaded artist picture, ready to use in <img src>. */
+  profileImageUrl?: string | null;
 }
 
 export interface CreateArtistIdentityDto {
@@ -470,6 +507,13 @@ export interface TrackSummary {
   durationSeconds: number;
   processingState: ProcessingState;
   isPublic?: boolean;
+  /** Owner-only link to the track's current artwork. */
+  artworkUrl?: string | null;
+  /** Set for tracks added by link (YouTube, Spotify, Suno, ...). */
+  externalUrl?: string | null;
+  linkPlatform?: string | null;
+  sourceType?: string;
+  playbackCapability?: string;
   artistIdentity?: {
     id: string;
     artistName: string;
@@ -777,7 +821,27 @@ export interface StationSummary {
   updatedAt: Date | string;
 }
 
+/** Station settings only the host sees and can edit at any time, live or offline. */
+export interface HostStationSettings {
+  repeatsAllowed: boolean;
+  duplicateTracksAllowed: boolean;
+  publicQueueVisibilityMode:
+    | "SHOW_FULL_TRACK_INFORMATION"
+    | "SHOW_ARTIST_ONLY"
+    | "SHOW_POSITION_ONLY"
+    | "HIDE_PUBLIC_QUEUE";
+  showSongNamePublicly: boolean;
+  showArtistNamePublicly: boolean;
+  showTierPublicly: boolean;
+  showCurrentTrackPublicly: boolean;
+  /** Pre-filled into Go Live; the live session's own toggles win while live. */
+  defaultSubmissionsOpen: boolean;
+  defaultFreeLineOpen: boolean;
+  defaultPaidSubmissionsOpen: boolean;
+}
+
 export type HostStationDetail = StationSummary & {
+  hostSettings?: HostStationSettings;
   isLive?: boolean;
   currentSessionId?: string | null;
   currentSession?: PublicLiveSessionDetail | null;
@@ -801,6 +865,8 @@ export interface PublicStationDetail {
   hostBio?: string | null;
   isLive: boolean;
   currentSession: PublicLiveSessionDetail | null;
+  /** HIDE_PUBLIC_QUEUE means the host keeps the queue private. */
+  publicQueueVisibilityMode?: string;
 }
 
 export interface HostApplicationSummary {
@@ -883,8 +949,10 @@ export interface StripeConnectStatusResponse {
   isComplete: boolean;
 }
 
-export interface UpdateStationDto {
+export interface UpdateStationDto extends Partial<HostStationSettings> {
   description?: string | null;
+  profileImageKey?: string | null;
+  bannerImageKey?: string | null;
   primaryStreamingPlatform?: StreamingPlatform;
   streamUrl?: string | null;
   acceptedContentRules?: string | null;

@@ -38,7 +38,7 @@ describe("AdminUsersService", () => {
 
   describe("banUser", () => {
     it("should create ban, update user status, and enqueue cleanup", async () => {
-      mockPrisma.user.findUnique.mockResolvedValue({ id: "user1" });
+      mockPrisma.user.findUnique.mockResolvedValue({ id: "user1", roleAssignments: [] });
 
       const res = await service.banUser(
         "user1",
@@ -72,6 +72,21 @@ describe("AdminUsersService", () => {
       expect(mockQueueService.enqueueDeleteUserMedia).toHaveBeenCalledWith({
         ownerUserId: "user1",
       });
+    });
+  });
+
+  describe("moderation guards", () => {
+    it("refuses to ban your own account", async () => {
+      await expect(service.banUser("admin1", "admin1", "R", "i", "u")).rejects.toThrow("own account");
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("stops a moderator from banning an owner", async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({ id: "owner1", roleAssignments: [{ role: "OWNER_ADMIN" }] });
+      await expect(
+        service.banUser("owner1", "mod1", "R", "i", "u", ["MODERATOR"] as any),
+      ).rejects.toThrow("Only an owner");
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
 });

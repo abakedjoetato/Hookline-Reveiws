@@ -1,3 +1,33 @@
 @import "@platform/ui/styles.css";
 
 /* Any app-specific overrides can go here */
+
+/* Host console sliders: filled track up to --fill */
+.console-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, rgb(139 92 246) var(--fill, 0%), rgb(39 39 42) var(--fill, 0%));
+  cursor: pointer;
+}
+.console-range:focus-visible {
+  outline: 2px solid rgb(167 139 250);
+  outline-offset: 4px;
+}
+.console-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #fafafa;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.35);
+}
+.console-range::-moz-range-thumb {
+  height: 16px;
+  width: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fafafa;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.35);
+}

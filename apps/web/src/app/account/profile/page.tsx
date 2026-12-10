@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
+import { api } from "@/lib/api";
+import { ImageUpload, pictureTarget } from "@/components/ImageUpload";
 import { User, ArrowLeft, CheckCircle2, AlertCircle, Save, Globe, Music2 } from "lucide-react";
 
 export default function AccountProfilePage() {
@@ -53,7 +55,8 @@ export default function AccountProfilePage() {
       await updateProfile({
         displayName: displayName.trim(),
         bio: bio.trim(),
-        avatarUrl: avatarUrl.trim() || undefined,
+        // "" clears the picture
+        avatarUrl: avatarUrl.trim(),
         country: country.trim() || undefined,
         websiteUrl: websiteUrl.trim() || undefined,
         spotifyProfileUrl: spotifyProfileUrl.trim() || undefined,
@@ -142,39 +145,17 @@ export default function AccountProfilePage() {
         onSubmit={handleSubmit}
         className="rounded-2xl border border-zinc-800 bg-zinc-900/90 backdrop-blur-xl p-6 sm:p-8 shadow-xl space-y-6"
       >
-        {/* Avatar Preview */}
-        <div className="flex items-center gap-5 pb-6 border-b border-zinc-800">
-          <div className="h-16 w-16 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-white text-xl font-bold border-2 border-zinc-800 shrink-0 overflow-hidden shadow-inner">
-            {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatarUrl}
-                alt={displayName}
-                className="h-full w-full object-cover"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = "none";
-                }}
-              />
-            ) : (
-              displayName?.charAt(0).toUpperCase() || "A"
-            )}
-          </div>
-          <div className="flex-1 min-w-0 space-y-1">
-            <label className="text-xs font-semibold text-zinc-300 block">
-              Profile Avatar Image URL
-            </label>
-            <input
-              type="url"
-              id="profile-avatar-url"
-              value={avatarUrl}
-              onChange={(e) => setAvatarUrl(e.target.value)}
-              placeholder="https://example.com/avatar.jpg"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500"
-            />
-            <p className="text-[11px] text-zinc-500">
-              Provide a direct HTTPS link to your profile picture or artwork.
-            </p>
-          </div>
+        {/* Profile picture */}
+        <div className="pb-6 border-b border-zinc-800 space-y-2">
+          <span className="text-xs font-semibold text-zinc-300 block">Profile picture</span>
+          <ImageUpload
+            value={avatarUrl}
+            shape="circle"
+            label="picture"
+            getTarget={pictureTarget(api, "avatar", "url")}
+            onChange={(url) => setAvatarUrl(url ?? "")}
+          />
+          <p className="text-[11px] text-zinc-500">Save your profile to keep the new picture.</p>
         </div>
 
         {/* Primary Details */}

@@ -1,3 +1,4 @@
+import { optionalArtistLinkSchema } from "./music-links";
 import { z } from "zod";
 
 // ============================================================================
@@ -415,7 +416,7 @@ export const createArtistIdentitySchema = z.object({
     .min(1, "Artist name cannot be blank")
     .max(100, "Artist name cannot exceed 100 characters")
     .transform((val) => val.trim()),
-  spotifyUrl: optionalSpotifyUrlSchema,
+  spotifyUrl: optionalArtistLinkSchema,
   biography: z.string().max(1000).optional().nullable(),
   profileImageKey: z.string().optional().nullable(),
   isDefault: z.boolean().optional().default(false),
@@ -432,7 +433,7 @@ export const updateArtistIdentitySchema = z.object({
     .max(100, "Artist name cannot exceed 100 characters")
     .transform((val) => val.trim())
     .optional(),
-  spotifyUrl: optionalSpotifyUrlSchema,
+  spotifyUrl: optionalArtistLinkSchema,
   biography: z.string().max(1000).optional().nullable(),
   profileImageKey: z.string().optional().nullable(),
   isDefault: z.boolean().optional(),
@@ -617,7 +618,12 @@ export const hostSlugSchema = z
 export const updateUserProfileSchema = z.object({
   displayName: z.string().min(2).max(50).optional(),
   bio: z.string().max(500).optional().nullable(),
-  avatarUrl: z.string().url().optional().nullable().or(z.literal("")),
+  // An uploaded picture (/api/v1/media/image/...) or, for older profiles, an https URL
+  avatarUrl: z
+    .union([z.string().url(), z.string().regex(/^\/api\/v1\/media\/image\/public-images\/[A-Za-z0-9/_.-]+$/)])
+    .optional()
+    .nullable()
+    .or(z.literal("")),
   bannerUrl: z.string().url().optional().nullable().or(z.literal("")),
   country: z.string().max(100).optional().nullable(),
   websiteUrl: z.string().url().optional().nullable().or(z.literal("")),
@@ -758,6 +764,28 @@ export const updateStationSchema = z.object({
   explicitContentAllowed: z.boolean().optional(),
   maxTrackDurationSeconds: z.number().int().min(30).max(1800).optional(),
   maxQueueSize: z.number().int().min(1).max(200).optional(),
+  repeatsAllowed: z.boolean().optional(),
+  duplicateTracksAllowed: z.boolean().optional(),
+  // What listeners see on the station page and overlay
+  publicQueueVisibilityMode: z
+    .enum([
+      "SHOW_FULL_TRACK_INFORMATION",
+      "SHOW_ARTIST_ONLY",
+      "SHOW_POSITION_ONLY",
+      "HIDE_PUBLIC_QUEUE",
+    ])
+    .optional(),
+  showSongNamePublicly: z.boolean().optional(),
+  showArtistNamePublicly: z.boolean().optional(),
+  showTierPublicly: z.boolean().optional(),
+  showCurrentTrackPublicly: z.boolean().optional(),
+  // Uploaded via /media/images/upload-url (purpose station-profile / station-banner); null removes
+  profileImageKey: z.string().max(512).nullable().optional(),
+  bannerImageKey: z.string().max(512).nullable().optional(),
+  // Defaults applied when the host next goes live (editable while offline)
+  defaultSubmissionsOpen: z.boolean().optional(),
+  defaultFreeLineOpen: z.boolean().optional(),
+  defaultPaidSubmissionsOpen: z.boolean().optional(),
 });
 
 export type UpdateStationInput = z.infer<typeof updateStationSchema>;
@@ -775,9 +803,10 @@ export const goLiveSchema = z.object({
     "TWITCH",
   ]),
   streamUrl: z.string().url().optional().nullable().or(z.literal("")),
-  submissionsOpen: z.boolean().optional().default(true),
-  freeLineOpen: z.boolean().optional().default(true),
-  paidSubmissionsOpen: z.boolean().optional().default(true),
+  // Omitted values fall back to the station's saved go-live defaults
+  submissionsOpen: z.boolean().optional(),
+  freeLineOpen: z.boolean().optional(),
+  paidSubmissionsOpen: z.boolean().optional(),
 });
 
 export type GoLiveInput = z.infer<typeof goLiveSchema>;
@@ -1061,3 +1090,4 @@ export type AdminStationSettingsInput = z.infer<
   typeof adminStationSettingsSchema
 >;
 
+export * from "./music-links";

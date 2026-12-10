@@ -15,12 +15,17 @@ import {
   UpdateTrackDto,
   ReplaceTrackAudioUrlDto,
   CreateArtworkUploadUrlDto,
+  CreateLinkTrackDto,
 } from "./dto/track.dto";
+import { detectTrackLink, SUPPORTED_TRACK_LINK_LABELS } from "@platform/validation";
 import {
+  PlaybackCapability,
   ProcessingState,
+  TrackSourceType,
   UploadIntentType,
   UploadIntentStatus,
 } from "@platform/types";
+import { IMAGE_MIME_EXTENSIONS, MAX_IMAGE_BYTES } from "../storage/images.service";
 import { MediaProcessingQueueService } from "./media-processing-queue.service";
 import { UploadIntentRepository } from "./intents/upload-intent.repository";
 
@@ -130,6 +135,35 @@ export class TracksService {
     };
   }
 
+  /**
+   * Adds a track that lives on another site (YouTube, Spotify, Apple Music,
+   * SoundCloud, Suno, ...). It is ready to submit straight away.
+   */
+  async createLinkTrack(userId: string, dto: CreateLinkTrackDto) {
+    const link = detectTrackLink(dto.url);
+    if (!link) {
+      throw new BadRequestException(
+        `Unsupported link. Use ${SUPPORTED_TRACK_LINK_LABELS.join(", ")}.`,
+      );
+    }
+    const artistIdentityId = await this.getOrCreateArtistIdentity(userId, dto.artistName.trim());
+    const track = await this.trackRepo.createLinkTrack({
+      userId,
+      artistIdentityId,
+      songName: dto.songName.trim(),
+      albumName: dto.albumName?.trim() || undefined,
+      explicitContent: dto.explicitContent,
+      durationSeconds: dto.durationSeconds,
+      sourceType: link.sourceType as TrackSourceType,
+      // Links always open on their own site; only uploaded files play in the console
+      playbackCapability: PlaybackCapability.EXTERNAL_ONLY,
+      platform: link.platform,
+      externalId: link.externalId,
+      externalUrl: link.url,
+    });
+    return this.mapTrackResponse(track);
+  }
+
   async completeUpload(
     userId: string,
     trackId: string,
@@ -163,11 +197,11 @@ export class TracksService {
     // The presigned PUT can't enforce size, so check what actually landed
     const head = await this.storageService.headObject(intent.objectKey);
     const exists = Boolean(head);
-    if (head && head.contentLength > this.uploadLimitBytes()) {
+    if (head && head.contentLength > MAX_IMAGE_BYTES) {
+      // Bad artwork shouldn't take the track itself out of service
       await this.storageService.deleteObject(intent.objectKey).catch(() => undefined);
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);
-      await this.trackRepo.update(trackId, { processingState: ProcessingState.FAILED });
-      throw new BadRequestException("Uploaded file exceeds the size limit");
+      throw new BadRequestException("Artwork must be 5 MB or smaller");
     }
     if (!exists) {
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);
@@ -233,7 +267,31 @@ export class TracksService {
         return safeArtwork;
       });
     }
+    // Newest artwork wins; served through an owner-only redirect
+    const art = Array.isArray(track.artworks) ? track.artworks[0] : null;
+    track.artworkUrl = art ? `/api/v1/tracks/${track.id}/artwork?v=${art.id}` : null;
+
+    // Link tracks: expose the link and its platform, not the raw relation
+    const source = track.externalSources?.[0];
+    delete track.externalSources;
+    track.externalUrl = source?.externalUrl ?? null;
+    track.linkPlatform = source?.platform ?? null;
     return track;
+  }
+
+  /** Short-lived link to the owner's current artwork for a track. */
+  async getArtworkUrl(userId: string, trackId: string): Promise<string> {
+    const track = await this.prisma.track.findUnique({
+      where: { id: trackId },
+      include: { artworks: { orderBy: { createdAt: "desc" }, take: 1 } },
+    });
+    if (!track || track.userId !== userId || track.deletedAt) {
+      throw new NotFoundException("Track not found");
+    }
+    const art = track.artworks[0];
+    const key = art?.thumbnailObjectKey || art?.masterObjectKey || art?.originalObjectKey;
+    if (!key) throw new NotFoundException("No artwork");
+    return this.storageService.createPresignedDownload(key, 60 * 60);
   }
 
   async getTracks(userId: string) {
@@ -327,6 +385,12 @@ export class TracksService {
     if (!track || track.userId !== userId || track.deletedAt) {
       throw new NotFoundException("Track not found");
     }
+    if (!IMAGE_MIME_EXTENSIONS[dto.mimeType?.toLowerCase()]) {
+      throw new BadRequestException("Upload a PNG, JPG, WebP or GIF image");
+    }
+    if (dto.fileSize > MAX_IMAGE_BYTES) {
+      throw new BadRequestException("Artwork must be 5 MB or smaller");
+    }
 
     const presigned = await this.storageService.createPresignedUpload(
       "tracks/artwork",
@@ -410,11 +474,11 @@ export class TracksService {
     // The presigned PUT can't enforce size, so check what actually landed
     const head = await this.storageService.headObject(intent.objectKey);
     const exists = Boolean(head);
-    if (head && head.contentLength > this.uploadLimitBytes()) {
+    if (head && head.contentLength > MAX_IMAGE_BYTES) {
+      // Bad artwork shouldn't take the track itself out of service
       await this.storageService.deleteObject(intent.objectKey).catch(() => undefined);
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);
-      await this.trackRepo.update(trackId, { processingState: ProcessingState.FAILED });
-      throw new BadRequestException("Uploaded file exceeds the size limit");
+      throw new BadRequestException("Artwork must be 5 MB or smaller");
     }
     if (!exists) {
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);

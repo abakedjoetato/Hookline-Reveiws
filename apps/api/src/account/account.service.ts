@@ -1,3 +1,4 @@
+import { ImagesService } from "../storage/images.service";
 import {
   BadRequestException,
   ForbiddenException,
@@ -40,6 +41,7 @@ export class AccountService {
     private readonly prisma: PrismaClient,
     private readonly securityEvents: SecurityEventRepository,
     private readonly sessions: SessionRepository,
+    private readonly images: ImagesService,
   ) {}
 
   // --------------------------------------------------------------------------
@@ -60,6 +62,11 @@ export class AccountService {
     input: UpdateUserProfileInput,
     meta: { ipAddress: string; userAgent?: string },
   ): Promise<UserProfile> {
+    // An uploaded picture must be this user's own; older external URLs still work
+    let avatarUrl = emptyToNull(input.avatarUrl);
+    if (avatarUrl && this.images.keyFrom(avatarUrl) !== avatarUrl) {
+      avatarUrl = this.images.urlFor(await this.images.assertOwnedImage(userId, "avatar", avatarUrl));
+    }
     await this.prisma.$transaction(async (tx) => {
       if (input.displayName !== undefined) {
         await tx.user.update({
@@ -69,7 +76,7 @@ export class AccountService {
       }
       const profileData = {
         biography: emptyToNull(input.bio),
-        avatarUrl: emptyToNull(input.avatarUrl),
+        avatarUrl,
         country: emptyToNull(input.country),
         websiteUrl: emptyToNull(input.websiteUrl),
         spotifyProfileUrl: emptyToNull(input.spotifyProfileUrl),
@@ -220,6 +227,7 @@ export class AccountService {
       spotifyUrl: row.spotifyUrl,
       biography: row.biography,
       profileImageKey: row.profileImageKey,
+      profileImageUrl: this.images.urlFor(row.profileImageKey),
       isDefault: row.isDefault,
       isPublic: row.isPublic,
       createdAt: row.createdAt.toISOString(),
@@ -241,6 +249,7 @@ export class AccountService {
       spotifyUrl: r.spotifyUrl,
       biography: r.biography,
       profileImageKey: r.profileImageKey,
+      profileImageUrl: this.images.urlFor(r.profileImageKey),
       isDefault: r.isDefault,
       trackCount: r._count.tracks,
       submissionCount: r._count.submissions,
@@ -261,6 +270,7 @@ export class AccountService {
   }
 
   async createArtist(userId: string, input: CreateArtistIdentityInput): Promise<ArtistIdentity> {
+    const profileImageKey = await this.images.assertOwnedImage(userId, "artist", input.profileImageKey);
     const row = await this.prisma.$transaction(async (tx) => {
       const count = await tx.artistIdentity.count({ where: { userId, deletedAt: null } });
       const makeDefault = input.isDefault || count === 0;
@@ -278,7 +288,7 @@ export class AccountService {
           normalizedArtistName: input.artistName.toLowerCase(),
           spotifyUrl: input.spotifyUrl ?? null,
           biography: emptyToNull(input.biography ?? undefined) ?? null,
-          profileImageKey: input.profileImageKey ?? null,
+          profileImageKey,
           isDefault: makeDefault,
         },
       });
@@ -292,6 +302,10 @@ export class AccountService {
     input: UpdateArtistIdentityInput,
   ): Promise<ArtistIdentity> {
     await this.ownedArtist(userId, id);
+    const profileImageKey =
+      input.profileImageKey !== undefined
+        ? await this.images.assertOwnedImage(userId, "artist", input.profileImageKey)
+        : undefined;
     const row = await this.prisma.$transaction(async (tx) => {
       if (input.isDefault === true) {
         await tx.artistIdentity.updateMany({
@@ -307,7 +321,7 @@ export class AccountService {
             : {}),
           ...(input.spotifyUrl !== undefined ? { spotifyUrl: input.spotifyUrl ?? null } : {}),
           ...(input.biography !== undefined ? { biography: emptyToNull(input.biography) ?? null } : {}),
-          ...(input.profileImageKey !== undefined ? { profileImageKey: input.profileImageKey ?? null } : {}),
+          ...(profileImageKey !== undefined ? { profileImageKey } : {}),
           ...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
         },
       });

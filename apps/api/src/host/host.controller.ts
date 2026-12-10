@@ -100,6 +100,24 @@ export class HostController {
     return this.liveSessions.getWeeklyTop3(station.id, date ? new Date(date) : undefined);
   }
 
+  @Get("station/blocked")
+  blocked(@Req() req: RequestWithUser) {
+    return this.host.listBlocked(req.user.id);
+  }
+
+  @Post("station/blocked")
+  block(
+    @Req() req: RequestWithUser,
+    @Body() body: { queueEntryId: string; reason?: string; removeQueued?: boolean },
+  ) {
+    return this.host.blockSubmitter(req.user.id, body ?? ({} as any));
+  }
+
+  @Delete("station/blocked/:userId")
+  unblock(@Req() req: RequestWithUser, @Param("userId", ParseUUIDPipe) blockedUserId: string) {
+    return this.host.unblock(req.user.id, blockedUserId);
+  }
+
   @Post("go-live")
   goLive(@Req() req: RequestWithUser, @Body(new ZodBody(goLiveSchema)) body: GoLiveInput) {
     return this.host.goLive(req.user, body, { ipAddress: clientIp(req), userAgent: userAgent(req) });

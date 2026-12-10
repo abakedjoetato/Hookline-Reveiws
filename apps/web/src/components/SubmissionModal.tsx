@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { ArtistLinkField } from "./ArtistLinkField";
+import { ArtistLinkChip } from "./MusicLink";
 import {
   Dialog,
   Button,
@@ -40,18 +42,24 @@ import {
 import { api } from "../lib/api";
 import { TrackItem } from "./TrackItem";
 import { TrackUploader } from "./TrackUploader";
-import { validateSpotifyUrl } from "@platform/validation";
+import { detectArtistLinkPlatform } from "@platform/validation";
 
-const SpotifyIcon = ({ className = "h-3.5 w-3.5" }: { className?: string }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.503 17.308c-.215.353-.676.467-1.029.252-2.824-1.725-6.379-2.115-10.567-1.158-.403.092-.808-.16-.9-.562-.093-.404.159-.808.562-.901 4.585-1.048 8.52-.607 11.682 1.34.353.216.467.676.252 1.029zm1.47-3.262c-.27.44-.848.58-1.288.31-3.232-1.986-8.159-2.56-11.982-1.398-.497.151-1.03-.131-1.181-.628-.152-.497.131-1.03.628-1.181 4.372-1.327 9.803-.687 13.513 1.609.44.27.58.848.31 1.288zm.126-3.41c-3.876-2.302-10.27-2.514-13.985-1.386-.594.18-1.226-.154-1.407-.748-.18-.593.154-1.226.748-1.407 4.273-1.298 11.332-1.05 15.794 1.598.534.317.708 1.01.391 1.544-.318.533-1.011.708-1.541.399z" />
-  </svg>
-);
+
+/** Plain-language reason a line can't be used right now. */
+function reasonText(reason: string): string {
+  const map: Record<string, string> = {
+    SUBMISSIONS_DISABLED: "The host has paused submissions",
+    FREE_LINE_DISABLED: "The free line is closed right now",
+    TIER_DISABLED: "This tier is closed right now",
+    ACTIVE_FREE_LIMIT_REACHED: "You already have a free track waiting",
+    TOTAL_FREE_LIMIT_REACHED: "You've used your free submissions for this broadcast",
+    TOTAL_FREE_CAPACITY_REACHED: "The free line is full",
+    USER_TIER_LIMIT_REACHED: "You've reached the limit for this tier",
+    TOTAL_TIER_CAPACITY_REACHED: "This tier is full",
+    BLOCKED_BY_HOST: "Not available for your account",
+  };
+  return map[reason] ?? reason.replace(/_/g, " ").toLowerCase();
+}
 
 // Paid tiers are unavailable (and the Elements form never renders) without a key
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
@@ -315,12 +323,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setArtistError("Artist name is required.");
       return;
     }
-    if (newSpotifyUrl.trim()) {
-      const check = validateSpotifyUrl(newSpotifyUrl);
-      if (!check.valid) {
-        setArtistError(check.error || "Invalid Spotify URL.");
-        return;
-      }
+    if (newSpotifyUrl.trim() && !detectArtistLinkPlatform(newSpotifyUrl)) {
+      setArtistError("Artist link must be a Spotify, Apple Music or YouTube page.");
+      return;
     }
 
     setIsCreatingArtist(true);
@@ -457,16 +462,16 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <h3 className="text-xl font-bold text-zinc-100">
-              You are in the Queue!
+              You're in the queue!
             </h3>
             <p className="text-sm text-zinc-400 max-w-sm mx-auto">
               "{selectedTrack?.songName}" by{" "}
-              {selectedTrack?.artistIdentity?.artistName} has been submitted
-              successfully. Stay tuned to the stream!
+              {selectedTrack?.artistIdentity?.artistName} is in line. Keep the host's
+              stream open to hear it played. You can follow its place in the queue on this page.
             </p>
             <div className="pt-4">
               <Button variant="primary" onClick={onClose} className="w-full">
-                Back to Live Session
+                See the queue
               </Button>
             </div>
           </div>
@@ -554,15 +559,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                         required
                       />
                     </div>
-                    <div>
-                      <input
-                        type="url"
-                        placeholder="Spotify Artist URL (e.g. https://open.spotify.com/artist/...)"
-                        value={newSpotifyUrl}
-                        onChange={(e) => setNewSpotifyUrl(e.target.value)}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#1DB954]"
-                      />
-                    </div>
+                    <ArtistLinkField value={newSpotifyUrl} onChange={setNewSpotifyUrl} disabled={isCreatingArtist} compact />
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-1">
@@ -661,19 +658,22 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                       </div>
 
                       {identity.spotifyUrl && (
-                        <div
-                          className="flex items-center gap-1 text-[11px] text-[#1DB954] bg-[#1DB954]/10 border border-[#1DB954]/20 px-2 py-0.5 rounded shrink-0 ml-2"
-                          title={identity.spotifyUrl}
-                        >
-                          <SpotifyIcon className="h-3 w-3 text-[#1DB954]" />
-                          <span className="hidden sm:inline">Spotify Linked</span>
-                        </div>
+                        <span className="shrink-0 ml-2">
+                          <ArtistLinkChip url={identity.spotifyUrl} artistName={identity.artistName} size="xs" />
+                        </span>
                       )}
                     </div>
                   );
                 })}
               </div>
             </div>
+
+            {eligibility?.free.reason === "BLOCKED_BY_HOST" && (
+              <div className="flex items-start gap-2 p-3 rounded-lg border border-rose-900 bg-rose-950/40 text-sm text-rose-200">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>This host isn't accepting submissions from your account.</span>
+              </div>
+            )}
 
             <div className="space-y-3">
               <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">
@@ -731,7 +731,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   {!eligibility.free.available && (
                     <div className="mt-2 pt-2 border-t border-zinc-800/80 text-xs text-amber-400 flex items-center gap-1.5">
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{eligibility.free.reason.replace(/_/g, " ")}</span>
+                      <span>{reasonText(eligibility.free.reason)}</span>
                     </div>
                   )}
                 </div>
@@ -797,7 +797,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                       {!tier.available && (
                         <div className="mt-2 pt-2 border-t border-zinc-800/80 text-xs text-amber-400 flex items-center gap-1.5">
                           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                          <span>{tier.reason.replace(/_/g, " ")}</span>
+                          <span>{reasonText(tier.reason)}</span>
                         </div>
                       )}
                     </div>

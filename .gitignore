@@ -66,3 +66,6 @@ Thumbs.db
 
 # Prisma generated client
 packages/database/src/generated/
+
+# Local Redis snapshots
+dump.rdb
