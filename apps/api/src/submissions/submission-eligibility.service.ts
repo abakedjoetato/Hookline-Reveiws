@@ -6,6 +6,7 @@ import {
   SubmissionEligibilityReason,
   TierEligibilityInfo,
 } from "./dto/submission.dto";
+import { artistLimitStatus, readArtistLimits } from "./artist-limits";
 
 @Injectable()
 export class SubmissionEligibilityService {
@@ -65,6 +66,16 @@ export class SubmissionEligibilityService {
       orderBy: { createdAt: "desc" },
     });
 
+    // The host's station setting for free songs per person wins over the
+    // per-broadcast default, so changing it applies immediately
+    const limits = readArtistLimits(liveSession.station?.settings ?? []);
+    const freeSettingSaved = (liveSession.station?.settings ?? []).some(
+      (s) => s.key === "limits.free_tracks_per_artist",
+    );
+    const maxFreePerUser = freeSettingSaved
+      ? limits.freeTracksPerArtist
+      : freeLineConfig?.maxFreeSubmissionsPerUser || null;
+
     let freeAvailable = true;
     let freeReason = SubmissionEligibilityReason.AVAILABLE;
 
@@ -85,8 +96,8 @@ export class SubmissionEligibilityService {
       freeAvailable = false;
       freeReason = SubmissionEligibilityReason.ACTIVE_FREE_LIMIT_REACHED;
     } else if (
-      freeLineConfig.maxFreeSubmissionsPerUser &&
-      freeUsedCount >= freeLineConfig.maxFreeSubmissionsPerUser
+      maxFreePerUser !== null &&
+      freeUsedCount >= maxFreePerUser
     ) {
       freeAvailable = false;
       freeReason = SubmissionEligibilityReason.TOTAL_FREE_LIMIT_REACHED;
@@ -105,6 +116,7 @@ export class SubmissionEligibilityService {
       name: "Free Line",
       priceCents: 0,
       priorityRank: 0,
+      trackCount: 1,
     };
 
     const priorityTiers: TierEligibilityInfo[] = [];
@@ -156,6 +168,9 @@ export class SubmissionEligibilityService {
     const userSubmissions = await this.prisma.submission.findMany({
       where: { submittingUserId: userId, liveSessionId, isPriority: true },
     });
+    // Songs bought together count as one purchase
+    const purchasesIn = (subs: { id: string; bundleId: string | null; priorityTierSnapshotId: string | null }[], tierId: string) =>
+      new Set(subs.filter((s) => s.priorityTierSnapshotId === tierId).map((s) => s.bundleId ?? s.id)).size;
 
     // Also include active unexpired reservations
     const activeReservations =
@@ -203,8 +218,7 @@ export class SubmissionEligibilityService {
         }
 
         const totalUserPurchases =
-          userSubmissions.filter((s) => s.priorityTierSnapshotId === tier.id)
-            .length +
+          purchasesIn(userSubmissions, tier.id) +
           userUpgrades.filter((u) => u.newTierSnapshotId === tier.id).length;
 
         if (
@@ -216,10 +230,12 @@ export class SubmissionEligibilityService {
         }
 
         if (tier.maxPurchasesPerLive) {
+          const tierSubmissions = await this.prisma.submission.findMany({
+            where: { priorityTierSnapshotId: tier.id },
+            select: { id: true, bundleId: true, priorityTierSnapshotId: true },
+          });
           const globalPurchases =
-            (await this.prisma.submission.count({
-              where: { priorityTierSnapshotId: tier.id },
-            })) +
+            purchasesIn(tierSubmissions, tier.id) +
             (await this.prisma.submissionUpgrade.count({
               where: { newTierSnapshotId: tier.id },
             }));
@@ -247,7 +263,24 @@ export class SubmissionEligibilityService {
         priceCents: tier.priceCents,
         priorityRank: tier.priorityRank,
         colorSlot: tier.colorSlot,
+        trackCount: tier.trackCount ?? 1,
       });
+    }
+
+    // The host's per-person limits apply across every line
+    const artistLimits = await artistLimitStatus(this.prisma, userId, liveSessionId, limits);
+    if (artistLimits.remaining === 0) {
+      const reason =
+        artistLimits.maxActive !== null && artistLimits.activeCount >= artistLimits.maxActive
+          ? SubmissionEligibilityReason.ARTIST_ACTIVE_LIMIT_REACHED
+          : SubmissionEligibilityReason.ARTIST_TOTAL_LIMIT_REACHED;
+      const cap = (t: TierEligibilityInfo): TierEligibilityInfo =>
+        t.available ? { ...t, available: false, reason } : t;
+      Object.assign(freeInfo, cap(freeInfo));
+      // Paid songs skip the limits unless the host counts them
+      if (artistLimits.appliesToPaid) {
+        for (let i = 0; i < priorityTiers.length; i++) priorityTiers[i] = cap(priorityTiers[i]);
+      }
     }
 
     // Blocked by this host: nothing is available, whatever the line rules say
@@ -260,13 +293,14 @@ export class SubmissionEligibilityService {
         available: false,
         reason: SubmissionEligibilityReason.BLOCKED_BY_HOST,
       });
-      return { liveSessionId, free: block(freeInfo), priorityTiers: priorityTiers.map(block) };
+      return { liveSessionId, free: block(freeInfo), priorityTiers: priorityTiers.map(block), artistLimits };
     }
 
     return {
       liveSessionId,
       free: freeInfo,
       priorityTiers,
+      artistLimits,
     };
   }
 }

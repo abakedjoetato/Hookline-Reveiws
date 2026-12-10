@@ -1120,6 +1120,7 @@ model PriorityTier {
   maxPurchasesPerLive         Int?                      // Null represents unlimited
   maxPurchasesPerUserPerLive  Int?
   maxSimultaneousActiveEntries Int?
+  trackCount                  Int                       @default(1) // Songs included per purchase (one payment)
   refundPolicyNotes           String?                   @db.Text
   visualMetadata              String?                   @db.Text // JSON metadata
   createdAt                   DateTime                  @default(now())
@@ -1152,6 +1153,7 @@ model LivePriorityTierSnapshot {
   maxPurchasesPerLive         Int?
   maxPurchasesPerUserPerLive  Int?
   maxSimultaneousActiveEntries Int?
+  trackCount                  Int                       @default(1)
   refundPolicyNotes           String?                   @db.Text
   visualMetadata              String?                   @db.Text
   createdAt                   DateTime                  @default(now())
@@ -1232,6 +1234,7 @@ model Submission {
   liveSessionId         String                    @db.Uuid
   isPriority            Boolean                   @default(false)
   priorityTierSnapshotId String?                  @db.Uuid
+  bundleId              String?                   @db.Uuid // Tracks bought together with one payment share this id
   currentQueueStatus    QueueStatus               @default(QUEUED)
   submittedAt           DateTime                  @default(now())
 
@@ -1252,6 +1255,7 @@ model Submission {
   @@index([sourceTrackId])
   @@index([artistIdentityId])
   @@index([liveSessionId])
+  @@index([bundleId])
 }
 
 model SubmissionTrackSnapshot {

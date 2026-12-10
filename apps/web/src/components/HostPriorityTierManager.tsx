@@ -20,6 +20,7 @@ import {
   EyeOff,
   Palette,
   Info,
+  Music,
 } from "lucide-react";
 
 const COLOR_SLOT_OPTIONS = [
@@ -46,6 +47,7 @@ export function HostPriorityTierManager() {
   const [formColorSlot, setFormColorSlot] = React.useState("TIER_COLOR_1");
   const [formIsActive, setFormIsActive] = React.useState(true);
   const [formIsUpgradeEnabled, setFormIsUpgradeEnabled] = React.useState(true);
+  const [formTrackCount, setFormTrackCount] = React.useState(1);
 
   const loadTiers = async () => {
     setIsLoading(true);
@@ -73,6 +75,7 @@ export function HostPriorityTierManager() {
     setFormColorSlot(COLOR_SLOT_OPTIONS[tiers.length % COLOR_SLOT_OPTIONS.length].id);
     setFormIsActive(true);
     setFormIsUpgradeEnabled(true);
+    setFormTrackCount(1);
     setError(null);
     setIsModalOpen(true);
   };
@@ -86,6 +89,7 @@ export function HostPriorityTierManager() {
     setFormColorSlot(tier.colorSlot);
     setFormIsActive(tier.isActive);
     setFormIsUpgradeEnabled(tier.isUpgradeEnabled);
+    setFormTrackCount(tier.trackCount ?? 1);
     setError(null);
     setIsModalOpen(true);
   };
@@ -104,6 +108,11 @@ export function HostPriorityTierManager() {
     }
 
     const priceCents = Math.round(priceNum * 100);
+    const trackCount = Math.round(Number(formTrackCount));
+    if (!Number.isFinite(trackCount) || trackCount < 1 || trackCount > 10) {
+      setError("Songs included must be between 1 and 10");
+      return;
+    }
     setIsSaving(true);
     setError(null);
 
@@ -116,7 +125,8 @@ export function HostPriorityTierManager() {
           priorityRank: Number(formPriorityRank),
           colorSlot: formColorSlot,
           isActive: formIsActive,
-          isUpgradeEnabled: formIsUpgradeEnabled,
+          isUpgradeEnabled: trackCount > 1 ? false : formIsUpgradeEnabled,
+          trackCount,
         });
         setSuccessMessage(`Tier "${formName}" updated successfully!`);
       } else {
@@ -127,7 +137,8 @@ export function HostPriorityTierManager() {
           priorityRank: Number(formPriorityRank),
           colorSlot: formColorSlot,
           isActive: formIsActive,
-          isUpgradeEnabled: formIsUpgradeEnabled,
+          isUpgradeEnabled: trackCount > 1 ? false : formIsUpgradeEnabled,
+          trackCount,
         });
         setSuccessMessage(`New Tier "${formName}" created successfully!`);
       }
@@ -314,6 +325,11 @@ export function HostPriorityTierManager() {
                       ${(tier.priceCents / 100).toFixed(2)}
                     </span>
 
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-300">
+                      <Music className="h-3 w-3 text-violet-400" />
+                      {(tier.trackCount ?? 1) === 1 ? "1 song" : `${tier.trackCount} songs`}
+                    </span>
+
                     <Badge variant="secondary" className="text-[10px] font-semibold">
                       Rank #{tier.priorityRank}
                     </Badge>
@@ -450,6 +466,29 @@ export function HostPriorityTierManager() {
                     onChange={(e) => setFormPriorityRank(Number(e.target.value))}
                     className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 font-mono focus:outline-none focus:border-violet-500"
                   />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="tier-track-count" className="text-xs font-semibold text-zinc-300">
+                  Songs included
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="tier-track-count"
+                    type="number"
+                    min={1}
+                    max={10}
+                    required
+                    value={formTrackCount}
+                    onChange={(e) => setFormTrackCount(Number(e.target.value))}
+                    className="w-24 h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 font-mono focus:outline-none focus:border-violet-500"
+                  />
+                  <p className="text-[11px] text-zinc-400 leading-snug">
+                    {formTrackCount > 1
+                      ? `${formTrackCount} songs for $${(parseFloat(formPriceDollars) || 0).toFixed(2)}. The artist pays once and picks up to ${formTrackCount} songs. Each one gets this tier's place in the queue.`
+                      : "One song per purchase. Set 2 or more to sell several songs for one price, like 2 for $15."}
+                  </p>
                 </div>
               </div>
 

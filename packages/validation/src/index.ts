@@ -754,6 +754,23 @@ export type RecordLegalAcceptanceInput = z.infer<
 >;
 
 
+/** Songs one priority-tier purchase covers (e.g. "2 songs for $15"). */
+export const MAX_TRACKS_PER_TIER = 10;
+export const trackCountSchema = z
+  .number()
+  .int()
+  .min(1, "A tier must include at least 1 song")
+  .max(MAX_TRACKS_PER_TIER, `A tier can include at most ${MAX_TRACKS_PER_TIER} songs`);
+
+/** A per-person limit: a whole number, or null for unlimited. */
+export const perArtistLimitSchema = z
+  .number()
+  .int()
+  .min(1, "Use at least 1, or leave it unlimited")
+  .max(500)
+  .nullable()
+  .optional();
+
 export const updateStationSchema = z.object({
   description: z.string().max(1000).optional().nullable(),
   primaryStreamingPlatform: z
@@ -786,6 +803,11 @@ export const updateStationSchema = z.object({
   defaultSubmissionsOpen: z.boolean().optional(),
   defaultFreeLineOpen: z.boolean().optional(),
   defaultPaidSubmissionsOpen: z.boolean().optional(),
+  // Per-person limits; null = unlimited
+  maxActivePerArtist: perArtistLimitSchema,
+  maxTotalPerArtist: perArtistLimitSchema,
+  freeTracksPerArtist: perArtistLimitSchema,
+  paidCountsTowardLimits: z.boolean().optional(),
 });
 
 export type UpdateStationInput = z.infer<typeof updateStationSchema>;
@@ -887,6 +909,11 @@ export function validateSpotifyUrl(url?: string | null): { valid: boolean; error
 
 export const createSubmissionSchema = z.object({
   sourceTrackId: z.string().min(1, "Track ID is required"),
+  /** Extra songs for a priority tier that includes several, paid once. */
+  additionalTrackIds: z
+    .array(z.string().uuid("Each extra song must be a track from your library"))
+    .max(MAX_TRACKS_PER_TIER - 1, `A tier can include at most ${MAX_TRACKS_PER_TIER} songs`)
+    .optional(),
   artistIdentityId: z.string().nullable().optional(),
   tierSnapshotId: z.string().optional().nullable(),
 });
@@ -922,6 +949,7 @@ export const createStationPriorityTierSchema = z.object({
   colorSlot: tierColorSlotSchema,
   isActive: z.boolean().optional().default(true),
   isUpgradeEnabled: z.boolean().optional().default(true),
+  trackCount: trackCountSchema.optional().default(1),
 });
 
 export type CreateStationPriorityTierInput = z.infer<
@@ -936,6 +964,7 @@ export const updateStationPriorityTierSchema = z.object({
   colorSlot: tierColorSlotSchema.optional(),
   isActive: z.boolean().optional(),
   isUpgradeEnabled: z.boolean().optional(),
+  trackCount: trackCountSchema.optional(),
   sortOrder: z.number().int().optional(),
 });
 

@@ -1,3 +1,4 @@
+import { ARTIST_LIMIT_KEYS, ArtistLimitKey, PAID_COUNTS_KEY, encodeArtistLimit, readArtistLimits } from "../submissions/artist-limits";
 import {
   BadRequestException,
   ConflictException,
@@ -826,7 +827,15 @@ export class HostService {
       showTierPublicly: station.showTierPublicly,
       showCurrentTrackPublicly: station.showCurrentTrackPublicly,
       ...(await this.goLiveDefaults(station.id)),
+      ...(await this.artistLimits(station.id)),
     };
+  }
+
+  private async artistLimits(stationId: string) {
+    const rows = await this.prisma.stationSetting.findMany({
+      where: { stationId, key: { in: [...Object.values(ARTIST_LIMIT_KEYS), PAID_COUNTS_KEY] } },
+    });
+    return readArtistLimits(rows);
   }
 
   /** Editable whether or not the host is live. */
@@ -844,6 +853,30 @@ export class HostService {
         }),
       );
     if (defaults.length) await this.prisma.$transaction(defaults);
+
+    // Per-person limits (null = unlimited); read live by eligibility, so they
+    // apply straight away, even mid-broadcast
+    const limitWrites = (Object.keys(ARTIST_LIMIT_KEYS) as ArtistLimitKey[])
+      .filter((k) => input[k] !== undefined)
+      .map((k) => {
+        const value = encodeArtistLimit(input[k] ?? null);
+        return this.prisma.stationSetting.upsert({
+          where: { stationId_key: { stationId: station.id, key: ARTIST_LIMIT_KEYS[k] } },
+          create: { id: generateUuidV7(), stationId: station.id, key: ARTIST_LIMIT_KEYS[k], value },
+          update: { value },
+        });
+      });
+    if (input.paidCountsTowardLimits !== undefined) {
+      const value = String(input.paidCountsTowardLimits);
+      limitWrites.push(
+        this.prisma.stationSetting.upsert({
+          where: { stationId_key: { stationId: station.id, key: PAID_COUNTS_KEY } },
+          create: { id: generateUuidV7(), stationId: station.id, key: PAID_COUNTS_KEY, value },
+          update: { value },
+        }),
+      );
+    }
+    if (limitWrites.length) await this.prisma.$transaction(limitWrites);
 
     const visibility = (
       [
@@ -1082,6 +1115,7 @@ export class HostService {
             maxPurchasesPerLive: t.maxPurchasesPerLive,
             maxPurchasesPerUserPerLive: t.maxPurchasesPerUserPerLive,
             maxSimultaneousActiveEntries: t.maxSimultaneousActiveEntries,
+            trackCount: t.trackCount,
             refundPolicyNotes: t.refundPolicyNotes,
             visualMetadata: t.visualMetadata,
             colorSlot: t.colorSlot,
@@ -1160,6 +1194,7 @@ export class HostService {
       colorSlot: t.colorSlot,
       isActive: t.isActive,
       isUpgradeEnabled: t.isUpgradeEnabled,
+      trackCount: t.trackCount ?? 1,
       sortOrder: t.displayOrder,
       createdAt: t.createdAt.toISOString(),
       updatedAt: t.updatedAt.toISOString(),
@@ -1211,7 +1246,9 @@ export class HostService {
         priorityRank: input.priorityRank,
         colorSlot: input.colorSlot,
         isActive: input.isActive ?? true,
-        isUpgradeEnabled: input.isUpgradeEnabled ?? true,
+        trackCount: input.trackCount ?? 1,
+        // Upgrading moves one song, so multi-song tiers are bought fresh
+        isUpgradeEnabled: (input.trackCount ?? 1) > 1 ? false : input.isUpgradeEnabled ?? true,
         displayOrder: (last?.displayOrder ?? 0) + 1,
       },
     });
@@ -1240,6 +1277,8 @@ export class HostService {
         ...(input.colorSlot !== undefined ? { colorSlot: input.colorSlot } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.isUpgradeEnabled !== undefined ? { isUpgradeEnabled: input.isUpgradeEnabled } : {}),
+        ...(input.trackCount !== undefined ? { trackCount: input.trackCount } : {}),
+        ...((input.trackCount ?? tier.trackCount ?? 1) > 1 ? { isUpgradeEnabled: false } : {}),
         ...(input.sortOrder !== undefined ? { displayOrder: input.sortOrder } : {}),
       },
     });

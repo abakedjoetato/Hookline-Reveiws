@@ -14,12 +14,20 @@ import { SubmissionsService } from "./submissions.service";
 import { SubmissionEligibilityService } from "./submission-eligibility.service";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
-import { IsString, IsOptional, IsUUID } from "class-validator";
+import { IsOptional, IsUUID, IsArray, ArrayMaxSize } from "class-validator";
+import { MAX_TRACKS_PER_TIER } from "@platform/validation";
 import { UpgradeSubmissionDto } from "./dto/upgrade-submission.dto";
 
 export class CreateSubmissionDto {
   @IsUUID()
   sourceTrackId: string;
+
+  /** Extra songs for a priority tier that includes several (one payment). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_TRACKS_PER_TIER - 1)
+  @IsUUID("all", { each: true })
+  additionalTrackIds?: string[];
 
   @IsOptional()
   @IsUUID()

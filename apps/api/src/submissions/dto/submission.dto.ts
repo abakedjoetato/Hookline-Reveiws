@@ -11,6 +11,8 @@ export enum SubmissionEligibilityReason {
   SESSION_NOT_FOUND = "SESSION_NOT_FOUND",
   INVALID_TIER = "INVALID_TIER",
   BLOCKED_BY_HOST = "BLOCKED_BY_HOST",
+  ARTIST_ACTIVE_LIMIT_REACHED = "ARTIST_ACTIVE_LIMIT_REACHED",
+  ARTIST_TOTAL_LIMIT_REACHED = "ARTIST_TOTAL_LIMIT_REACHED",
 }
 
 export interface TierEligibilityInfo {
@@ -23,12 +25,15 @@ export interface TierEligibilityInfo {
   priceCents: number;
   priorityRank: number;
   colorSlot?: string;
+  /** Songs included for one payment (1 for the free line). */
+  trackCount: number;
 }
 
 export interface SubmissionEligibilityResponse {
   liveSessionId: string;
   free: TierEligibilityInfo;
   priorityTiers: TierEligibilityInfo[];
+  artistLimits: import("@platform/types").ArtistLimitStatus;
 }
 
 export interface HostManualTierChangeDto {

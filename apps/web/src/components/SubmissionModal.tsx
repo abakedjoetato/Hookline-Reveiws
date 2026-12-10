@@ -57,6 +57,8 @@ function reasonText(reason: string): string {
     USER_TIER_LIMIT_REACHED: "You've reached the limit for this tier",
     TOTAL_TIER_CAPACITY_REACHED: "This tier is full",
     BLOCKED_BY_HOST: "Not available for your account",
+    ARTIST_ACTIVE_LIMIT_REACHED: "You have as many songs waiting as this host allows. Add more once one plays.",
+    ARTIST_TOTAL_LIMIT_REACHED: "You've sent as many songs as this host allows this broadcast",
   };
   return map[reason] ?? reason.replace(/_/g, " ").toLowerCase();
 }
@@ -216,6 +218,8 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   );
   const [selectedTier, setSelectedTier] =
     React.useState<TierEligibilityInfo | null>(null);
+  // Extra songs for a priority tier that includes several (one payment)
+  const [extraTrackIds, setExtraTrackIds] = React.useState<string[]>([]);
   const [isFreeSubmission, setIsFreeSubmission] = React.useState(true);
   const [clientSecret, setClientSecret] = React.useState<string | null>(null);
 
@@ -240,6 +244,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setStep("SELECT_TRACK");
       setSelectedTrack(null);
       setSelectedTier(null);
+      setExtraTrackIds([]);
       setIsFreeSubmission(true);
       setClientSecret(null);
       setError(null);
@@ -400,6 +405,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
           sessionId,
           {
             sourceTrackId: selectedTrack.id,
+            ...(extraTrackIds.length ? { additionalTrackIds: extraTrackIds } : {}),
             artistIdentityId: effectiveArtistIdentityId,
             tierSnapshotId: selectedTier.tierSnapshotId,
           },
@@ -425,6 +431,32 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   };
 
   const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+  // How many songs this purchase can hold: the tier's count, capped by the
+  // host's per-person limit (paid songs skip it unless the host counts them)
+  const limitsCoverChoice = isFreeSubmission || Boolean(eligibility?.artistLimits?.appliesToPaid);
+  const remainingForArtist = limitsCoverChoice ? eligibility?.artistLimits?.remaining ?? null : null;
+  const tierSongs = !isFreeSubmission && selectedTier ? selectedTier.trackCount ?? 1 : 1;
+  const songsAllowed = Math.max(1, remainingForArtist === null ? tierSongs : Math.min(tierSongs, remainingForArtist));
+  const pickedTracks = [
+    ...(selectedTrack ? [selectedTrack] : []),
+    ...extraTrackIds
+      .map((id) => tracks.find((t) => t.id === id))
+      .filter((t): t is TrackSummary => Boolean(t)),
+  ];
+
+  // Keep extra picks within what the chosen tier allows
+  React.useEffect(() => {
+    setExtraTrackIds((ids) => {
+      const allowed = ids.filter((id) => id !== selectedTrack?.id).slice(0, songsAllowed - 1);
+      return allowed.length === ids.length ? ids : allowed;
+    });
+  }, [songsAllowed, selectedTrack?.id]);
+
+  const toggleExtraTrack = (id: string) =>
+    setExtraTrackIds((ids) =>
+      ids.includes(id) ? ids.filter((x) => x !== id) : ids.length + 1 < songsAllowed ? [...ids, id] : ids,
+    );
 
   const currentSelectedArtist =
     selectedArtistId === "none"
@@ -465,9 +497,19 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
               You're in the queue!
             </h3>
             <p className="text-sm text-zinc-400 max-w-sm mx-auto">
-              "{selectedTrack?.songName}" by{" "}
-              {selectedTrack?.artistIdentity?.artistName} is in line. Keep the host's
-              stream open to hear it played. You can follow its place in the queue on this page.
+              {pickedTracks.length > 1 && !isFreeSubmission ? (
+                <>
+                  {pickedTracks.map((t) => `"${t.songName}"`).join(", ")} are in line. Keep the
+                  host's stream open to hear them played. You can follow their places in the queue
+                  on this page.
+                </>
+              ) : (
+                <>
+                  "{selectedTrack?.songName}" by{" "}
+                  {selectedTrack?.artistIdentity?.artistName} is in line. Keep the host's
+                  stream open to hear it played. You can follow its place in the queue on this page.
+                </>
+              )}
             </p>
             <div className="pt-4">
               <Button variant="primary" onClick={onClose} className="w-full">
@@ -786,12 +828,21 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                               </Badge>
                             </div>
                             <p className="text-xs text-zinc-400 mt-0.5">
-                              Fast-tracks ahead of free submissions
+                              {(tier.trackCount ?? 1) > 1
+                                ? `${tier.trackCount} songs, one payment. Each one skips ahead of free submissions.`
+                                : "Fast-tracks ahead of free submissions"}
                             </p>
                           </div>
                         </div>
-                        <span className="text-base font-extrabold text-violet-400">
-                          {formatCents(tier.priceCents)}
+                        <span className="text-right">
+                          <span className="block text-base font-extrabold text-violet-400">
+                            {formatCents(tier.priceCents)}
+                          </span>
+                          {(tier.trackCount ?? 1) > 1 && (
+                            <span className="block text-[11px] font-semibold text-zinc-400">
+                              for {tier.trackCount} songs
+                            </span>
+                          )}
                         </span>
                       </div>
                       {!tier.available && (
@@ -804,6 +855,79 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   );
                 })}
             </div>
+
+            {remainingForArtist !== null && remainingForArtist > 0 && (
+              <p className="text-xs text-zinc-400 flex items-center gap-1.5">
+                <Info className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
+                This host lets you add {remainingForArtist} more song{remainingForArtist === 1 ? "" : "s"} right now.
+              </p>
+            )}
+
+            {/* Multi-song tier: pick the other songs this payment covers */}
+            {!isFreeSubmission && tierSongs > 1 && (
+              <div className="space-y-3 p-4 rounded-xl border border-violet-500/40 bg-violet-950/20">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="block text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+                    Songs in this purchase
+                  </label>
+                  <span className="text-xs font-bold text-violet-300 tabular-nums">
+                    {pickedTracks.length} of {songsAllowed}
+                  </span>
+                </div>
+                {songsAllowed < tierSongs && (
+                  <p className="text-[11px] text-amber-300">
+                    This tier includes {tierSongs} songs, but this host only lets you add {songsAllowed} right now.
+                  </p>
+                )}
+                <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {selectedTrack && (
+                    <li className="flex items-center gap-3 p-2.5 rounded-lg border border-violet-500/50 bg-zinc-950/60">
+                      <input type="checkbox" checked disabled className="h-4 w-4 rounded text-violet-600" aria-label={`${selectedTrack.songName} (first song)`} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-100">{selectedTrack.songName}</span>
+                      <span className="text-[10px] uppercase tracking-wider text-zinc-500">First</span>
+                    </li>
+                  )}
+                  {tracks
+                    .filter((t) => t.id !== selectedTrack?.id)
+                    .map((t) => {
+                      const checked = extraTrackIds.includes(t.id);
+                      const full = !checked && pickedTracks.length >= songsAllowed;
+                      return (
+                        <li key={t.id}>
+                          <label
+                            className={`flex items-center gap-3 p-2.5 rounded-lg border transition-colors ${
+                              checked ? "border-violet-500/50 bg-zinc-950/60" : "border-zinc-800 bg-zinc-950/30"
+                            } ${full ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:border-zinc-700"}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={full}
+                              onChange={() => toggleExtraTrack(t.id)}
+                              className="h-4 w-4 rounded border-zinc-700 bg-zinc-950 text-violet-600 focus:ring-violet-500"
+                            />
+                            <span className="min-w-0 flex-1 truncate text-sm text-zinc-200">{t.songName}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                </ul>
+                {tracks.length < 2 && (
+                  <p className="text-[11px] text-zinc-400">
+                    Add more songs to your library to use every slot in this purchase.
+                  </p>
+                )}
+                {pickedTracks.length < songsAllowed && (
+                  <p className="text-[11px] text-zinc-400">
+                    You can pick {songsAllowed - pickedTracks.length} more. Songs you don't pick now
+                    can't be added to this purchase later.
+                  </p>
+                )}
+                <p className="text-[11px] text-zinc-500">
+                  The artist you chose above is used for every song.
+                </p>
+              </div>
+            )}
 
             {/* Submission Legal & Rights Notice */}
             <div className="p-3 rounded-lg bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
@@ -838,7 +962,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 ) : (
                   <>
                     <CreditCard className="h-4 w-4" />
-                    Proceed to Payment ({formatCents(selectedTier?.priceCents || 0)})
+                    {pickedTracks.length > 1
+                      ? `Pay ${formatCents(selectedTier?.priceCents || 0)} for ${pickedTracks.length} songs`
+                      : `Proceed to Payment (${formatCents(selectedTier?.priceCents || 0)})`}
                   </>
                 )}
               </Button>

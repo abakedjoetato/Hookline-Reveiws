@@ -196,11 +196,15 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
       setIsLoading(true);
       setError(null);
       try {
-        const eligibilityData = await api.liveSessions.getSubmissionEligibility(
+        const fetched = await api.liveSessions.getSubmissionEligibility(
           submission.liveSessionId,
         );
+        // Upgrading moves one song, so multi-song tiers aren't offered here
+        const eligibilityData = {
+          ...fetched,
+          priorityTiers: (fetched.priorityTiers ?? []).filter((t) => (t.trackCount ?? 1) === 1),
+        };
         setEligibility(eligibilityData);
-
         if (eligibilityData.priorityTiers && eligibilityData.priorityTiers.length > 0) {
           const firstAvail = eligibilityData.priorityTiers.find((t) => t.available);
           if (firstAvail) setSelectedTier(firstAvail);

@@ -48,6 +48,7 @@ describe("WebhooksService", () => {
     },
     submission: {
       update: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     liveSession: {
       update: vi.fn().mockResolvedValue({ lastEventSequence: 1 }),
@@ -116,7 +117,7 @@ describe("WebhooksService", () => {
       submission: {
         id: "sub_1",
         liveSessionId: "ls_1",
-        queueEntry: { id: "qe_1", priorityRank: 5 },
+        queueEntry: { id: "qe_1", priorityRank: 5, status: "AWAITING_PAYMENT" },
         liveSession: { id: "ls_1", station: { hostId: "host_profile_1" } },
       },
     });
@@ -176,7 +177,7 @@ describe("WebhooksService", () => {
       submission: {
         id: "sub_1",
         liveSessionId: "ls_1",
-        queueEntry: { id: "qe_1", priorityRank: 5 },
+        queueEntry: { id: "qe_1", priorityRank: 5, status: "AWAITING_PAYMENT" },
         liveSession: { id: "ls_1", station: { hostId: "host_profile_1" } },
       },
     });
@@ -206,5 +207,67 @@ describe("WebhooksService", () => {
       mockQueueOrderingService.generateRebalanceUpdates,
     ).toHaveBeenCalled();
     expect(mockPrisma.queueEntry.update).toHaveBeenCalled();
+  });
+
+  describe("multi-song tiers", () => {
+    const bundlePayment = (status = "CREATED") => ({
+      id: "pay_b",
+      status,
+      payingUserId: "user_1",
+      grossAmountCents: 1500,
+      hostAllocationCents: 1275,
+      platformAllocationCents: 225,
+      currency: "USD",
+      submissionId: "sub_a",
+      submission: {
+        id: "sub_a",
+        bundleId: "sub_a",
+        liveSessionId: "ls_1",
+        sourceTrackId: "track_a",
+        currentQueueStatus: "AWAITING_PAYMENT",
+        queueEntry: { id: "qe_a", priorityRank: 5, status: "AWAITING_PAYMENT" },
+        liveSession: { id: "ls_1", station: { hostId: "host_profile_1" } },
+      },
+    });
+    const bundleSongs = [
+      { id: "sub_a", bundleId: "sub_a", currentQueueStatus: "AWAITING_PAYMENT", queueEntry: { id: "qe_a", priorityRank: 5, status: "AWAITING_PAYMENT" } },
+      { id: "sub_b", bundleId: "sub_a", currentQueueStatus: "AWAITING_PAYMENT", queueEntry: { id: "qe_b", priorityRank: 5, status: "AWAITING_PAYMENT" } },
+    ];
+
+    it("queues every song when the single payment succeeds", async () => {
+      mockPrisma.paymentProviderEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.paymentProviderEvent.upsert.mockResolvedValue({ id: "event_b" });
+      mockPrisma.payment.findUnique.mockResolvedValue(bundlePayment());
+      mockPrisma.submission.findMany.mockResolvedValue(bundleSongs);
+
+      await service.processEvent(
+        { id: "evt_b", type: "payment_intent.succeeded", data: { object: { id: "pi_b", metadata: {} } } } as any,
+        "{}",
+      );
+
+      for (const qe of ["qe_a", "qe_b"]) {
+        expect(mockPrisma.queueEntry.update).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { id: qe }, data: expect.objectContaining({ status: QueueStatus.QUEUED }) }),
+        );
+      }
+      // One payment, one earning
+      expect(mockPrisma.hostEarning.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("removes every song when the payment fails", async () => {
+      mockPrisma.paymentProviderEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.paymentProviderEvent.upsert.mockResolvedValue({ id: "event_f" });
+      mockPrisma.payment.findUnique.mockResolvedValue(bundlePayment());
+      mockPrisma.submission.findMany.mockResolvedValue(bundleSongs);
+
+      await service.processEvent(
+        { id: "evt_f", type: "payment_intent.payment_failed", data: { object: { id: "pi_b", metadata: {} } } } as any,
+        "{}",
+      );
+
+      for (const qe of ["qe_a", "qe_b"]) {
+        expect(mockPrisma.queueEntry.update).toHaveBeenCalledWith({ where: { id: qe }, data: { status: QueueStatus.REMOVED } });
+      }
+    });
   });
 });
