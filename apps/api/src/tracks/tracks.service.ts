@@ -155,11 +155,8 @@ export class TracksService {
       explicitContent: dto.explicitContent,
       durationSeconds: dto.durationSeconds,
       sourceType: link.sourceType as TrackSourceType,
-      playbackCapability: link.isDirectAudio
-        ? PlaybackCapability.NATIVE_AUDIO
-        : link.embedUrl
-          ? PlaybackCapability.EMBEDDED_PLAYER
-          : PlaybackCapability.EXTERNAL_ONLY,
+      // Links always open on their own site; only uploaded files play in the console
+      playbackCapability: PlaybackCapability.EXTERNAL_ONLY,
       platform: link.platform,
       externalId: link.externalId,
       externalUrl: link.url,

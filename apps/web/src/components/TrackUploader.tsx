@@ -303,9 +303,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
             linkInfo ? (
               <p className="text-xs text-emerald-400 flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5" /> {linkInfo.label} link
-                {linkInfo.embedUrl || linkInfo.isDirectAudio
-                  ? " · hosts can play it right in their console"
-                  : " · hosts will open it on " + linkInfo.label}
+                {" · hosts open it on " + linkInfo.label + " when it's your turn"}
               </p>
             ) : (
               <p className="text-xs text-amber-400">That site isn't supported yet.</p>

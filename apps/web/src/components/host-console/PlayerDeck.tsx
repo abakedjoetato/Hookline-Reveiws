@@ -60,7 +60,7 @@ interface PlayerDeckProps {
  * Uploaded audio plays in an <audio> element that is never unmounted; its
  * source only changes when a *different* queue entry is loaded, so background
  * refreshes (which hand back a fresh signed URL each time) never restart it.
- * Link tracks play in the platform's own embedded player, or open in a tab.
+ * Link tracks never play here: the host opens them on their own site in a new tab.
  */
 export function PlayerDeck({
   isLive,
@@ -85,9 +85,8 @@ export function PlayerDeck({
     key: string | null;
     audioUrl: string | null;
     artworkUrl: string | null;
-    embedUrl: string | null;
     externalUrl: string | null;
-  }>({ key: null, audioUrl: null, artworkUrl: null, embedUrl: null, externalUrl: null });
+  }>({ key: null, audioUrl: null, artworkUrl: null, externalUrl: null });
 
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [position, setPosition] = React.useState(0);
@@ -106,17 +105,16 @@ export function PlayerDeck({
   React.useEffect(() => {
     if (entryId === media.key) {
       // Same track: only fill in anything that arrived late (e.g. signed URL)
-      if (track && !media.audioUrl && track.audioUrl) {
+      if (track && !track.externalUrl && !media.audioUrl && track.audioUrl) {
         setMedia((m) => ({ ...m, audioUrl: track.audioUrl ?? null }));
       }
       return;
     }
-    const link = track?.externalUrl ? detectTrackLink(track.externalUrl) : null;
+    // Only uploaded files play in the console; every link opens externally
     setMedia({
       key: entryId,
-      audioUrl: link?.isDirectAudio ? link.url : track?.audioUrl ?? null,
+      audioUrl: track?.externalUrl ? null : track?.audioUrl ?? null,
       artworkUrl: track?.artworkUrl ?? null,
-      embedUrl: link && !link.isDirectAudio ? link.embedUrl : null,
       externalUrl: track?.externalUrl ?? null,
     });
   }, [entryId, track, media.key, media.audioUrl]);
@@ -210,30 +208,13 @@ export function PlayerDeck({
 
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-xl px-4 sm:px-6 py-6 flex flex-col items-center gap-5">
-          {/* Artwork / embed / offline art */}
+          {/* Artwork / offline art */}
           <div className="w-full">
             {!isLive ? (
               <OfflineArt onGoLive={onGoLive} />
             ) : loading ? (
               <div className="aspect-square w-full max-w-[22rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-zinc-600" />
-              </div>
-            ) : media.embedUrl ? (
-              <div
-                className={`w-full mx-auto overflow-hidden rounded-2xl border border-zinc-800 bg-black ${
-                  link?.platform === "YOUTUBE" || link?.platform === "YOUTUBE_MUSIC"
-                    ? "aspect-video"
-                    : "h-[22rem] max-w-[26rem]"
-                }`}
-              >
-                <iframe
-                  key={media.key ?? "none"}
-                  src={media.embedUrl}
-                  title={`${track?.songName ?? "Track"} on ${link?.label ?? "embedded player"}`}
-                  className="h-full w-full"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  loading="lazy"
-                />
               </div>
             ) : (
               <Artwork url={media.artworkUrl} hasTrack={Boolean(track)} platform={link?.platform} />
@@ -278,27 +259,17 @@ export function PlayerDeck({
             )}
           </div>
 
-          {/* Link-only tracks: open on their own site */}
-          {isLive && track && link && !media.embedUrl && !hasNativeAudio && (
+          {/* Link tracks: open on their own site */}
+          {isLive && track && link && (
             <a
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-zinc-100 text-zinc-900 text-sm font-bold hover:bg-white transition-colors"
+              className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-zinc-100 text-zinc-900 text-sm font-bold hover:bg-white transition-colors"
             >
               <PlatformIcon platform={link.platform} className="h-4 w-4" />
               Open on {link.label}
               <ExternalLink className="h-3.5 w-3.5 opacity-60" />
-            </a>
-          )}
-          {isLive && track && link && media.embedUrl && (
-            <a
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="-mt-2 text-xs text-zinc-400 hover:text-zinc-200 inline-flex items-center gap-1"
-            >
-              Open on {link.label} <ExternalLink className="h-3 w-3" />
             </a>
           )}
 
@@ -427,9 +398,7 @@ export function PlayerDeck({
               </div>
               {!hasNativeAudio && track && (
                 <p className="text-[11px] text-zinc-500 -mt-2">
-                  {media.embedUrl
-                    ? "Use the embedded player's own controls for this link."
-                    : "This link plays on its own site."}
+                  This is a link. It opens on {link?.label ?? "its own site"} in a new tab. Press the ✓ (Mark played) button when it's finished.
                 </p>
               )}
             </div>
