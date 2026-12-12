@@ -309,14 +309,15 @@ export default function UserSubmissionsPage() {
 
                   {/* Actions & Links */}
                   <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-800">
-                    {canUpgrade && !sub.isPriority && (
+                    {canUpgrade && (
                       <Button
-                        variant="primary"
+                        variant={sub.isPriority ? "outline" : "primary"}
                         size="sm"
                         onClick={() => handleOpenUpgrade(sub)}
                         className="gap-1.5 text-xs min-h-[40px]"
                       >
-                        <Sparkles className="h-3.5 w-3.5" /> Upgrade to Priority
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {sub.isPriority ? "Move to a higher tier" : "Upgrade to Priority"}
                       </Button>
                     )}
 

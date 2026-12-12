@@ -12,9 +12,12 @@ describe("Host Manual Tier Change", () => {
     $transaction: vi.fn(async (cb) => {
       return cb(mockPrisma);
     }),
+    $queryRaw: vi.fn(),
     liveSession: {
       findUnique: vi.fn().mockResolvedValue({ id: "ls_1", hostId: "host_1" }),
+      update: vi.fn().mockResolvedValue({ lastEventSequence: 1 }),
     },
+    queueEvent: { create: vi.fn() },
     queueEntry: {
       findFirst: vi.fn(),
       update: vi.fn(),
@@ -25,6 +28,7 @@ describe("Host Manual Tier Change", () => {
     },
     livePriorityTierSnapshot: {
       findFirst: vi.fn(),
+      findUnique: vi.fn().mockResolvedValue({ name: "Old tier" }),
     },
   };
 
@@ -46,6 +50,8 @@ describe("Host Manual Tier Change", () => {
 
     service = module.get<LiveSessionsService>(LiveSessionsService);
     vi.clearAllMocks();
+    mockPrisma.$queryRaw.mockResolvedValue([{ id: "ls_1", hostId: "host_1" }]);
+    mockPrisma.liveSession.update.mockResolvedValue({ lastEventSequence: 1 });
   });
 
   it("should change tier from Free to Priority and preserve Free origin", async () => {
@@ -56,6 +62,7 @@ describe("Host Manual Tier Change", () => {
       sortOrder: 100,
       tierOriginPriorityRank: null,
       tierOriginSortOrder: null,
+      status: "QUEUED",
       submission: { isPriority: false },
     });
     mockPrisma.livePriorityTierSnapshot.findFirst.mockResolvedValue({
@@ -87,6 +94,7 @@ describe("Host Manual Tier Change", () => {
       sortOrder: 600,
       tierOriginPriorityRank: 0,
       tierOriginSortOrder: 100,
+      status: "QUEUED",
       submission: { isPriority: true, priorityTierSnapshotId: "ts_1" },
     });
 
@@ -102,5 +110,83 @@ describe("Host Manual Tier Change", () => {
         }),
       }),
     );
+  });
+
+  it("records an outside payment, logs it and bumps the queue revision", async () => {
+    mockPrisma.queueEntry.findFirst.mockResolvedValue({
+      id: "qe_1",
+      submissionId: "sub_1",
+      priorityRank: 0,
+      sortOrder: 100,
+      tierOriginPriorityRank: null,
+      tierOriginSortOrder: null,
+      status: "QUEUED",
+      submission: { isPriority: false },
+    });
+    mockPrisma.livePriorityTierSnapshot.findFirst.mockResolvedValue({ id: "ts_1", name: "VIP", priorityRank: 10 });
+
+    await service.changeEntryTier("host_1", "ls_1", "qe_1", {
+      destinationType: "PRIORITY_TIER",
+      tierSnapshotId: "ts_1",
+      paidOutside: true,
+      note: "PayPal $15",
+    });
+
+    expect(mockPrisma.submission.update).toHaveBeenCalledWith({
+      where: { id: "sub_1" },
+      data: expect.objectContaining({
+        isPriority: true,
+        priorityTierSnapshotId: "ts_1",
+        priorityGrantNote: "PayPal $15",
+        priorityGrantedByHostAt: expect.any(Date),
+      }),
+    });
+    expect(mockPrisma.queueEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        eventType: "TIER_CHANGED",
+        previousState: "QUEUED",
+        newState: "QUEUED",
+        reason: "Free line → VIP. Paid outside TheQueue: PayPal $15",
+      }),
+    });
+    expect(mockPrisma.liveSession.update).toHaveBeenCalledWith({
+      where: { id: "ls_1" },
+      data: { queueRevision: { increment: 1 } },
+    });
+  });
+
+  it("clears the outside-payment note when moved back to the free line", async () => {
+    mockPrisma.queueEntry.findFirst.mockResolvedValue({
+      id: "qe_1",
+      submissionId: "sub_1",
+      priorityRank: 10,
+      sortOrder: 600,
+      tierOriginPriorityRank: null,
+      tierOriginSortOrder: null,
+      status: "QUEUED",
+      submission: { isPriority: true, priorityTierSnapshotId: "ts_1" },
+    });
+    await service.changeEntryTier("host_1", "ls_1", "qe_1", { destinationType: "FREE" });
+    expect(mockPrisma.submission.update).toHaveBeenCalledWith({
+      where: { id: "sub_1" },
+      data: expect.objectContaining({ isPriority: false, priorityGrantedByHostAt: null, priorityGrantNote: null }),
+    });
+  });
+
+  it("refuses songs that aren't waiting, other hosts, and tiers from another broadcast", async () => {
+    mockPrisma.queueEntry.findFirst.mockResolvedValue({ id: "qe_1", status: "PLAYING", submission: { isPriority: false } });
+    await expect(service.changeEntryTier("host_1", "ls_1", "qe_1", { destinationType: "FREE" })).rejects.toThrow(
+      "Only songs waiting",
+    );
+
+    await expect(service.changeEntryTier("someone_else", "ls_1", "qe_1", { destinationType: "FREE" })).rejects.toThrow(
+      "Not authorized",
+    );
+
+    mockPrisma.queueEntry.findFirst.mockResolvedValue({ id: "qe_1", status: "QUEUED", submission: { isPriority: false } });
+    mockPrisma.livePriorityTierSnapshot.findFirst.mockResolvedValue(null);
+    await expect(
+      service.changeEntryTier("host_1", "ls_1", "qe_1", { destinationType: "PRIORITY_TIER", tierSnapshotId: "ts_x" }),
+    ).rejects.toThrow("isn't part of this broadcast");
   });
 });

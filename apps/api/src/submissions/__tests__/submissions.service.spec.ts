@@ -288,7 +288,93 @@ describe("SubmissionsService", () => {
 
     await expect(
       service.upgradeSubmission("user_1", "sub_1", { tierSnapshotId: "ts_1" }, "upg_1"),
-    ).rejects.toThrow("Only queued submissions can be upgraded to Priority");
+    ).rejects.toThrow("Only songs waiting in the queue can be moved up");
+  });
+
+  describe("moving a waiting song up", () => {
+    const queuedSong = (overrides: any = {}) => ({
+      id: "sub_1",
+      submittingUserId: "user_1",
+      liveSessionId: "ls_1",
+      sourceTrackId: "track_1",
+      isPriority: true,
+      queueEntry: { status: "QUEUED" },
+      priorityTierSnapshot: { id: "ts_10", name: "$10 skip", priceCents: 1000, trackCount: 1 },
+      liveSession: {
+        status: "LIVE",
+        stationId: "st_1",
+        hostId: "host_1",
+        station: { host: { payoutAccounts: [{ providerAccountId: "acct_1" }] } },
+      },
+      ...overrides,
+    });
+    const tiers = {
+      free: { available: true, reason: "AVAILABLE", trackCount: 1 },
+      priorityTiers: [
+        { tierSnapshotId: "ts_10", name: "$10 skip", priceCents: 1000, priorityRank: 1, available: true, reason: "AVAILABLE", trackCount: 1 },
+        { tierSnapshotId: "ts_15", name: "$15 skip", priceCents: 1500, priorityRank: 2, available: true, reason: "AVAILABLE", trackCount: 1 },
+        { tierSnapshotId: "ts_2for15", name: "2 for $15", priceCents: 1500, priorityRank: 1, available: true, reason: "AVAILABLE", trackCount: 2 },
+        { tierSnapshotId: "ts_1030", name: "$10.30", priceCents: 1030, priorityRank: 1, available: true, reason: "AVAILABLE", trackCount: 1 },
+      ],
+      artistLimits: { maxActive: null, maxTotal: null, activeCount: 0, totalCount: 0, remaining: null, appliesToPaid: false },
+    };
+
+    it("offers only one-song tiers worth more, priced as the difference", async () => {
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(queuedSong());
+      mockEligibilityService.getEligibility.mockResolvedValue(tiers);
+      const res = await service.getUpgradeOptions("user_1", "sub_1");
+      expect(res.currentTier).toEqual({ tierSnapshotId: "ts_10", name: "$10 skip", valueCents: 1000 });
+      expect(res.options.map((o) => [o.tierSnapshotId, o.costCents, o.available])).toEqual([
+        ["ts_15", 500, true],
+        ["ts_1030", 30, false],
+      ]);
+      expect(res.options[1].reason).toBe("DIFFERENCE_TOO_SMALL");
+    });
+
+    it("charges full price from the free line", async () => {
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(
+        queuedSong({ isPriority: false, priorityTierSnapshot: null }),
+      );
+      mockEligibilityService.getEligibility.mockResolvedValue(tiers);
+      const res = await service.getUpgradeOptions("user_1", "sub_1");
+      expect(res.options.find((o) => o.tierSnapshotId === "ts_15")?.costCents).toBe(1500);
+    });
+
+    it("values a song from a multi-song tier at its share", async () => {
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(
+        queuedSong({ priorityTierSnapshot: { id: "ts_2for15", name: "2 for $15", priceCents: 1500, trackCount: 2 } }),
+      );
+      mockEligibilityService.getEligibility.mockResolvedValue(tiers);
+      const res = await service.getUpgradeOptions("user_1", "sub_1");
+      expect(res.options.find((o) => o.tierSnapshotId === "ts_15")?.costCents).toBe(750);
+    });
+
+    it("charges only the difference when moving from $10 to $15", async () => {
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(queuedSong());
+      mockEligibilityService.getEligibility.mockResolvedValue(tiers);
+      mockPrisma.livePriorityTierSnapshot.findUnique = vi.fn().mockResolvedValue({ id: "ts_15", priorityTierId: "pt_15" });
+      mockPrisma.priorityTierReservation.create = vi.fn();
+
+      const res = await service.upgradeSubmission("user_1", "sub_1", { tierSnapshotId: "ts_15" }, "upg_diff");
+
+      expect(mockStripeService.createPaymentIntent).toHaveBeenCalledWith(
+        500,
+        "acct_1",
+        expect.objectContaining({ creditCents: "1000", previousTierSnapshotId: "ts_10", tierPriceCents: "1500" }),
+      );
+      expect(mockPrisma.payment.create.mock.calls.at(-1)[0].data.grossAmountCents).toBe(500);
+      expect(res.amountCents).toBe(500);
+    });
+
+    it("refuses a tier that isn't above the current one", async () => {
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(
+        queuedSong({ priorityTierSnapshot: { id: "ts_15", name: "$15 skip", priceCents: 1500, trackCount: 1 } }),
+      );
+      mockEligibilityService.getEligibility.mockResolvedValue(tiers);
+      await expect(
+        service.upgradeSubmission("user_1", "sub_1", { tierSnapshotId: "ts_10" }, "upg_down"),
+      ).rejects.toThrow("Pick a tier above");
+    });
   });
 
   it("should reject submission if the host blocked this user", async () => {

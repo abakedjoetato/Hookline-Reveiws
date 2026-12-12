@@ -59,4 +59,19 @@ describe("artist limits", () => {
     expect((await artistLimitStatus(prisma, "u", "ls", { maxActivePerArtist: 3, maxTotalPerArtist: 2 })).remaining).toBe(1);
     expect((await artistLimitStatus(prisma, "u", "ls", { maxActivePerArtist: null, maxTotalPerArtist: null })).remaining).toBeNull();
   });
+
+  it("counts host-moved songs: outside payments as paid, favours as free", async () => {
+    const subs = [
+      { isPriority: true, submittedAt: now, priorityGrantedByHostAt: now, queueEntry: { status: "QUEUED" }, payments: [] }, // paid outside
+      { isPriority: true, submittedAt: now, priorityGrantedByHostAt: null, queueEntry: { status: "QUEUED" }, payments: [] }, // favour
+    ];
+    const free = await artistLimitStatus(prismaWith(subs), "u", "ls", { maxActivePerArtist: 5, maxTotalPerArtist: null });
+    expect(free.activeCount).toBe(1);
+    const all = await artistLimitStatus(prismaWith(subs), "u", "ls", {
+      maxActivePerArtist: 5,
+      maxTotalPerArtist: null,
+      paidCountsTowardLimits: true,
+    });
+    expect(all.activeCount).toBe(2);
+  });
 });

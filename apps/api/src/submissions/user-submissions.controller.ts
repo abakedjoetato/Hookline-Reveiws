@@ -8,6 +8,7 @@ import {
   Req,
   Headers,
   BadRequestException,
+  ParseUUIDPipe,
 } from "@nestjs/common";
 import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 import { SubmissionsService } from "./submissions.service";
@@ -23,6 +24,14 @@ export class UserSubmissionsController {
   @Get("mine")
   async getMySubmissions(@Req() req: RequestWithUser) {
     return this.submissionsService.getMySubmissions(req.user.id);
+  }
+
+  @Get(":submissionId/upgrade-options")
+  async getUpgradeOptions(
+    @Req() req: RequestWithUser,
+    @Param("submissionId", ParseUUIDPipe) submissionId: string,
+  ) {
+    return this.submissionsService.getUpgradeOptions(req.user.id, submissionId);
   }
 
   @Post(":submissionId/upgrade")

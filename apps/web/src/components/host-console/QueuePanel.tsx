@@ -12,6 +12,8 @@ import {
   SkipForward,
   Trash2,
   Ban,
+  ArrowUpDown,
+  HandCoins,
   Radio,
   History,
   ListMusic,
@@ -19,7 +21,7 @@ import {
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
 
-export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block";
+export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority";
 
 interface QueuePanelProps {
   isLive: boolean;
@@ -218,6 +220,15 @@ function QueueRow({
             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
               {entry.tierName || (entry.isPriority ? "Priority" : "Free Line")}
             </span>
+            {entry.hostGrant && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-emerald-600/40 bg-emerald-500/10 text-emerald-300 max-w-[12rem]"
+                title={entry.hostGrant.note ? `Paid outside TheQueue: ${entry.hostGrant.note}` : "Paid outside TheQueue"}
+              >
+                <HandCoins className="h-3 w-3 shrink-0" />
+                <span className="truncate">{entry.hostGrant.note || "Paid outside"}</span>
+              </span>
+            )}
             <TrackLinkChip url={entry.externalUrl} size="xs" />
             <ArtistLinkChip url={entry.spotifyUrl} artistName={entry.artistName} size="xs" />
           </div>
@@ -237,6 +248,9 @@ function QueueRow({
             <ArrowUpToLine className="h-3 w-3" />
           </RowButton>
         )}
+        <RowButton label="Change priority" busy={busy("priority")} onClick={() => onAction("priority", entry)}>
+          <ArrowUpDown className="h-3 w-3" />
+        </RowButton>
         <RowButton label="Mark played" busy={busy("complete")} onClick={() => onAction("complete", entry)}>
           <CheckCircle2 className="h-3 w-3" />
         </RowButton>

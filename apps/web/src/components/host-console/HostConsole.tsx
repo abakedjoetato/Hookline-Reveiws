@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import type { HostQueueEntry, HostStationDetail, WeeklyTop3Response } from "@platform/types";
+import type { HostQueueEntry, HostStationDetail, LiveTierOption, WeeklyTop3Response } from "@platform/types";
 import {
   Check,
   Copy,
@@ -59,6 +59,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const [ending, setEnding] = React.useState(false);
   const [top3, setTop3] = React.useState<WeeklyTop3Response | null>(null);
   const [blockTarget, setBlockTarget] = React.useState<HostQueueEntry | null>(null);
+  const [priorityTarget, setPriorityTarget] = React.useState<HostQueueEntry | null>(null);
 
   // Top 3 changes only when tracks finish, so refresh it with the history
   const historyCount = queue.data?.history.length ?? 0;
@@ -96,8 +97,12 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       setBlockTarget(entry);
       return;
     }
+    if (action === "priority") {
+      setPriorityTarget(entry);
+      return;
+    }
     const key = `${action}:${entry.id}`;
-    const calls: Record<Exclude<QueueAction, "block">, () => Promise<unknown>> = {
+    const calls: Record<Exclude<QueueAction, "block" | "priority">, () => Promise<unknown>> = {
       load: () => api.liveSessions.loadQueueEntry(sessionId, entry.id, revision),
       next: () => api.liveSessions.moveToNext(sessionId, entry.id, revision),
       complete: () => api.liveSessions.completeQueueEntry(sessionId, entry.id, revision),
@@ -321,6 +326,20 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         onClose={() => setSettingsTab(null)}
         onSaved={onStationChange}
       />
+
+      {priorityTarget && sessionId && (
+        <PriorityDialog
+          entry={priorityTarget}
+          sessionId={sessionId}
+          tiers={queue.data?.tiers ?? []}
+          onClose={() => setPriorityTarget(null)}
+          onChanged={(text) => {
+            setPriorityTarget(null);
+            setNotice({ tone: "info", text });
+            bump();
+          }}
+        />
+      )}
 
       {blockTarget && (
         <BlockDialog
@@ -598,6 +617,152 @@ function BlockDialog({
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             Block
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** The host moves a waiting song to another tier, or back to the free line. */
+function PriorityDialog({
+  entry,
+  sessionId,
+  tiers,
+  onClose,
+  onChanged,
+}: {
+  entry: HostQueueEntry;
+  sessionId: string;
+  tiers: LiveTierOption[];
+  onClose: () => void;
+  onChanged: (message: string) => void;
+}) {
+  const current = entry.isPriority ? entry.tierSnapshotId ?? null : "FREE";
+  const [choice, setChoice] = React.useState<string>(current ?? "FREE");
+  const [paidOutside, setPaidOutside] = React.useState(Boolean(entry.hostGrant));
+  const [note, setNote] = React.useState(entry.hostGrant?.note ?? "");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const toFree = choice === "FREE";
+  const unchanged = choice === current && (toFree || (paidOutside === Boolean(entry.hostGrant) && note === (entry.hostGrant?.note ?? "")));
+  const chosen = tiers.find((t) => t.tierSnapshotId === choice);
+  const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.liveSessions.changeEntryTier(sessionId, entry.id, {
+        destinationType: toFree ? "FREE" : "PRIORITY_TIER",
+        ...(toFree ? {} : { tierSnapshotId: choice, paidOutside, note: paidOutside ? note.trim() || undefined : undefined }),
+      });
+      onChanged(
+        toFree
+          ? `"${entry.songName}" moved to the free line.`
+          : `"${entry.songName}" moved to ${chosen?.name ?? "that tier"}${paidOutside ? " (paid outside TheQueue)" : ""}.`,
+      );
+    } catch (err: any) {
+      setError(err?.message || "Couldn't change the priority");
+      setBusy(false);
+    }
+  };
+
+  const option = (value: string, title: string, detail: string) => (
+    <label
+      key={value}
+      className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+        choice === value ? "border-violet-500 bg-violet-950/30" : "border-zinc-800 hover:border-zinc-700"
+      }`}
+    >
+      <input
+        type="radio"
+        name="priority-choice"
+        value={value}
+        checked={choice === value}
+        onChange={() => setChoice(value)}
+        className="h-4 w-4 text-violet-600 focus:ring-violet-500"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-zinc-100">
+          {title}
+          {value === current && <span className="ml-2 text-[10px] uppercase tracking-wider text-zinc-500">Now</span>}
+        </span>
+        <span className="block text-[11px] text-zinc-400">{detail}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Change priority">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
+      <form onSubmit={submit} className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
+        <div>
+          <h2 className="text-lg font-bold text-zinc-50">Change priority</h2>
+          <p className="text-xs text-zinc-400 mt-1 truncate">
+            "{entry.songName}" by {entry.artistName} · from {entry.submitterName}
+          </p>
+        </div>
+
+        <fieldset className="space-y-2">
+          <legend className="sr-only">Where this song goes</legend>
+          {option("FREE", "Free line", "Back with the free submissions")}
+          {tiers.map((t) =>
+            option(
+              t.tierSnapshotId,
+              t.name,
+              `${money(t.priceCents)}${t.trackCount > 1 ? ` for ${t.trackCount} songs` : ""} · rank ${t.priorityRank}`,
+            ),
+          )}
+          {tiers.length === 0 && (
+            <p className="text-xs text-zinc-500">This broadcast has no priority tiers. Add some in Station settings; they start with your next broadcast.</p>
+          )}
+        </fieldset>
+
+        {!toFree && (
+          <div className="space-y-3 pt-1">
+            <Toggle
+              checked={paidOutside}
+              onChange={setPaidOutside}
+              label="They paid me outside TheQueue"
+              hint="PayPal, gifts, cash… The song gets a badge so you remember why it moved."
+            />
+            {paidOutside && (
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-zinc-300">Note (optional)</span>
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={200}
+                  placeholder="e.g. PayPal $15, TikTok gift"
+                  className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+                />
+              </label>
+            )}
+          </div>
+        )}
+
+        {entry.paidOnPlatform && choice !== current && (
+          <p className="text-xs text-amber-300">
+            They paid through TheQueue for this song. Moving it doesn't refund or charge anything.
+          </p>
+        )}
+        <p className="text-[11px] text-zinc-500">It goes to the end of its new group in the queue.</p>
+
+        {error && <p className="text-sm text-rose-400">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" onClick={onClose} className="h-10 px-4 rounded-lg text-sm font-semibold text-zinc-300 hover:bg-zinc-800">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={busy || unchanged}
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold disabled:opacity-50"
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            Save
           </button>
         </div>
       </form>

@@ -350,6 +350,22 @@ export interface HostQueueEntry extends PublicQueueEntry {
   explicitContent: boolean;
   /** When it left the queue (played / skipped / removed), for history. */
   endedAt?: string | null;
+  /** The tier it's in now (null = free line). */
+  tierSnapshotId?: string | null;
+  /** Set when the host moved it to a tier for a payment made outside TheQueue. */
+  hostGrant?: { at: string; note: string | null } | null;
+  /** True when someone paid through TheQueue for this song. */
+  paidOnPlatform?: boolean;
+}
+
+/** A priority tier in this broadcast, for the host's "change priority" picker. */
+export interface LiveTierOption {
+  tierSnapshotId: string;
+  name: string;
+  priceCents: number;
+  priorityRank: number;
+  colorSlot: string;
+  trackCount: number;
 }
 
 export interface HostQueueResponse {
@@ -357,6 +373,29 @@ export interface HostQueueResponse {
   currentQueueEntryId: string | null;
   active: HostQueueEntry[];
   history: HostQueueEntry[];
+  tiers: LiveTierOption[];
+}
+
+export interface HostTierChangeInput {
+  destinationType: "FREE" | "PRIORITY_TIER";
+  tierSnapshotId?: string;
+  /** The person paid the host some other way (PayPal, gifts, cash…). */
+  paidOutside?: boolean;
+  note?: string;
+}
+
+/** What it costs a person to move one of their waiting songs to each tier. */
+export interface UpgradeOptions {
+  submissionId: string;
+  currentTier: { tierSnapshotId: string; name: string; valueCents: number } | null;
+  options: Array<
+    LiveTierOption & {
+      /** What they pay now: the full price from the free line, or the difference. */
+      costCents: number;
+      available: boolean;
+      reason: string;
+    }
+  >;
 }
 
 export interface PublicQueueEntry {
@@ -389,6 +428,7 @@ export interface UserSubmissionSummary {
   isPriority: boolean;
   tierName: string | null;
   tierColorSlot: string | null;
+  tierSnapshotId?: string | null;
   currentQueueStatus: QueueStatus;
   submittedAt: Date | string;
   spotifyUrl?: string | null;
@@ -617,6 +657,8 @@ export interface UpgradeSubmissionResponse {
     sortOrder: number;
   };
   clientSecret: string;
+  /** What this upgrade charges: the full price from the free line, or the difference. */
+  amountCents?: number;
 }
 
 // ============================================================================

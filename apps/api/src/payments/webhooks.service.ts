@@ -219,13 +219,19 @@ export class WebhooksService {
               undefined,
             );
 
-          // Update Submission to priority
+          const wasFree = !submission.isPriority;
+          const creditCents = Number(paymentIntent.metadata?.creditCents ?? 0) || 0;
+
+          // Update Submission to priority. It's now paid through TheQueue at
+          // this tier, so any "paid outside" note from the host no longer applies.
           await tx.submission.update({
             where: { id: submission.id },
             data: {
               isPriority: true,
               priorityTierSnapshotId: newTierSnapshotId,
               currentQueueStatus: QueueStatus.QUEUED,
+              priorityGrantedByHostAt: null,
+              priorityGrantNote: null,
             },
           });
 
@@ -271,7 +277,8 @@ export class WebhooksService {
             },
           });
 
-          if (usage) {
+          // A song moving from one tier to another isn't a new paid submission
+          if (usage && wasFree) {
             await tx.userLiveSubmissionUsage.update({
               where: { id: usage.id },
               data: {
@@ -289,9 +296,9 @@ export class WebhooksService {
               newTierSnapshotId: newTierSnapshotId,
               originalPaymentId: null,
               upgradePaymentId: payment.id,
-              previousTotalPaidCents: 0,
+              previousTotalPaidCents: creditCents,
               upgradeAmountCents: payment.grossAmountCents,
-              newTotalPaidCents: payment.grossAmountCents,
+              newTotalPaidCents: creditCents + payment.grossAmountCents,
               upgradedByUserId: payment.payingUserId,
             },
           });

@@ -270,4 +270,66 @@ describe("WebhooksService", () => {
       }
     });
   });
+
+  describe("moving a paid song up a tier", () => {
+    it("records the credit, clears any outside-payment note, and doesn't count a new paid submission", async () => {
+      mockPrisma.paymentProviderEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.paymentProviderEvent.upsert.mockResolvedValue({ id: "event_u" });
+      mockPrisma.payment.findUnique.mockResolvedValue({
+        id: "pay_u",
+        status: "CREATED",
+        payingUserId: "user_1",
+        grossAmountCents: 500,
+        hostAllocationCents: 425,
+        platformAllocationCents: 75,
+        currency: "USD",
+        submissionId: "sub_1",
+        submission: {
+          id: "sub_1",
+          isPriority: true,
+          priorityTierSnapshotId: "ts_10",
+          submittingUserId: "user_1",
+          liveSessionId: "ls_1",
+          sourceTrackId: "track_1",
+          currentQueueStatus: "QUEUED",
+          queueEntry: { id: "qe_1", priorityRank: 1, status: "QUEUED" },
+          liveSession: { id: "ls_1", station: { hostId: "host_profile_1" } },
+        },
+      });
+      mockPrisma.livePriorityTierSnapshot.findUnique.mockResolvedValue({ id: "ts_15", priorityRank: 2 });
+      mockPrisma.userLiveSubmissionUsage.findUnique.mockResolvedValue({ id: "usage_1" });
+
+      await service.processEvent(
+        {
+          id: "evt_u",
+          type: "payment_intent.succeeded",
+          data: {
+            object: {
+              id: "pi_u",
+              metadata: { upgradeSubmissionId: "sub_1", tierSnapshotId: "ts_15", creditCents: "1000" },
+            },
+          },
+        } as any,
+        "{}",
+      );
+
+      expect(mockPrisma.submission.update).toHaveBeenCalledWith({
+        where: { id: "sub_1" },
+        data: expect.objectContaining({
+          priorityTierSnapshotId: "ts_15",
+          priorityGrantedByHostAt: null,
+          priorityGrantNote: null,
+        }),
+      });
+      expect(mockPrisma.submissionUpgrade.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          previousTierSnapshotId: "ts_10",
+          previousTotalPaidCents: 1000,
+          upgradeAmountCents: 500,
+          newTotalPaidCents: 1500,
+        }),
+      });
+      expect(mockPrisma.userLiveSubmissionUsage.update).not.toHaveBeenCalled();
+    });
+  });
 });
