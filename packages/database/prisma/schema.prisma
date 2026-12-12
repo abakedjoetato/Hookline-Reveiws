@@ -1235,6 +1235,8 @@ model Submission {
   isPriority            Boolean                   @default(false)
   priorityTierSnapshotId String?                  @db.Uuid
   bundleId              String?                   @db.Uuid // Tracks bought together with one payment share this id
+  priorityGrantedByHostAt DateTime?               // Host moved it to a tier for a payment made outside TheQueue
+  priorityGrantNote     String?                   @db.VarChar(200) // Host's note, e.g. "PayPal $15"
   currentQueueStatus    QueueStatus               @default(QUEUED)
   submittedAt           DateTime                  @default(now())
 

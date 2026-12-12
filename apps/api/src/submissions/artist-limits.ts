@@ -83,6 +83,7 @@ export async function artistLimitStatus(
     select: {
       isPriority: true,
       submittedAt: true,
+      priorityGrantedByHostAt: true,
       queueEntry: { select: { status: true } },
       payments: { select: { status: true } },
     },
@@ -92,14 +93,26 @@ export async function artistLimitStatus(
   let activeCount = 0;
   let totalCount = 0;
   for (const s of submissions) {
-    if (s.isPriority && !appliesToPaid) continue;
     const status = s.queueEntry?.status as string | undefined;
     const inCheckout =
       status === QueueStatus.AWAITING_PAYMENT && new Date(s.submittedAt).getTime() > holdCutoff;
-    const paid = s.payments.some((p) => PAID_STATUSES.includes(p.status as string));
+    // Paid through TheQueue, or the host moved it up for an outside payment
+    const paid =
+      s.payments.some((p) => PAID_STATUSES.includes(p.status as string)) ||
+      Boolean(s.priorityGrantedByHostAt);
+
+    // A checkout that failed or was abandoned never took a place
+    const failedCheckout =
+      s.isPriority && !paid && !inCheckout &&
+      (status === QueueStatus.AWAITING_PAYMENT || s.payments.length > 0);
+    if (failedCheckout) continue;
+
+    // Paid songs skip the limits unless the host counts them. A song the host
+    // moved up as a favour (no payment) still counts as a free song.
+    if ((paid || inCheckout) && !appliesToPaid) continue;
 
     if ((status && ACTIVE_STATUSES.includes(status)) || inCheckout) activeCount++;
-    if (!s.isPriority || paid || inCheckout) totalCount++;
+    totalCount++;
   }
 
   const left = [

@@ -1,4 +1,6 @@
-import { HostManualTierChangeDto } from "./dto/live-session.dto";
+import { hostTierChangeSchema } from "@platform/validation";
+import type { HostTierChangeInput } from "@platform/types";
+import { ZodBody } from "../common/zod-validation.pipe";
 import { UpdateLiveSessionConfigDto } from "./dto/update-live-session-config.dto";
 import {
   Patch,
@@ -203,7 +205,7 @@ export class LiveSessionsController {
     @Req() req: RequestWithUser,
     @Param("id") id: string,
     @Param("entryId") entryId: string,
-    @Body() dto: HostManualTierChangeDto,
+    @Body(new ZodBody(hostTierChangeSchema)) dto: HostTierChangeInput,
   ) {
     return this.liveSessionsService.changeEntryTier(
       req.user.id,

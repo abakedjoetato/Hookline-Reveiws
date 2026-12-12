@@ -18,6 +18,9 @@ import { ApiIdempotencyStatus, PaymentStatus } from "@platform/database";
 import * as crypto from "crypto";
 import { CHECKOUT_HOLD_MS } from "./artist-limits";
 
+/** Stripe won't charge less than this. */
+const MIN_CHARGE_CENTS = 50;
+
 interface PreparedSong {
   trackId: string;
   artistIdentityId: string | null;
@@ -500,6 +503,74 @@ export class SubmissionsService {
     };
   }
 
+  /**
+   * What it costs to move one waiting song to each priority tier. From the
+   * free line it's the tier's full price; from a tier it's the difference
+   * (a $10 song moving to a $15 tier pays $5). A song from a multi-song tier
+   * is worth its share (2 for $15 = $7.50 each). Only tiers worth more are
+   * offered, and only one-song tiers.
+   */
+  private async upgradeQuote(userId: string, submissionId: string) {
+    const submission = await this.prisma.submission.findUnique({
+      where: { id: submissionId },
+      include: { queueEntry: true, priorityTierSnapshot: true, liveSession: true },
+    });
+    if (!submission) throw new NotFoundException("Submission not found");
+    if (submission.submittingUserId !== userId) {
+      throw new ForbiddenException("Forbidden: You do not own this submission");
+    }
+    if (submission.queueEntry?.status !== QueueStatus.QUEUED) {
+      throw new ConflictException("Only songs waiting in the queue can be moved up");
+    }
+    if (submission.liveSession.status !== LiveSessionStatus.LIVE) {
+      throw new ConflictException("Live session is no longer active");
+    }
+
+    const current = submission.isPriority ? submission.priorityTierSnapshot : null;
+    const valueCents = current
+      ? Math.round(current.priceCents / Math.max(1, current.trackCount ?? 1))
+      : 0;
+
+    const eligibility = await this.eligibilityService.getEligibility(userId, submission.liveSessionId);
+    // Moving a song up doesn't add one, so the per-artist limits don't apply
+    const limitReasons: string[] = ["ARTIST_ACTIVE_LIMIT_REACHED", "ARTIST_TOTAL_LIMIT_REACHED"];
+
+    const options = eligibility.priorityTiers
+      .filter((t) => (t.trackCount ?? 1) === 1)
+      .filter((t) => t.tierSnapshotId !== current?.id)
+      .filter((t) => t.priceCents > valueCents)
+      .map((t) => {
+        const costCents = t.priceCents - valueCents;
+        const tierOpen = t.available || limitReasons.includes(t.reason as string);
+        const bigEnough = costCents >= MIN_CHARGE_CENTS;
+        return {
+          tierSnapshotId: t.tierSnapshotId!,
+          name: t.name,
+          priceCents: t.priceCents,
+          priorityRank: t.priorityRank,
+          colorSlot: t.colorSlot ?? "TIER_COLOR_1",
+          trackCount: 1,
+          costCents,
+          available: tierOpen && bigEnough,
+          reason: !tierOpen ? (t.reason as string) : bigEnough ? "AVAILABLE" : "DIFFERENCE_TOO_SMALL",
+        };
+      });
+
+    return { submission, current, valueCents, options };
+  }
+
+  async getUpgradeOptions(
+    userId: string,
+    submissionId: string,
+  ): Promise<import("@platform/types").UpgradeOptions> {
+    const { current, valueCents, options } = await this.upgradeQuote(userId, submissionId);
+    return {
+      submissionId,
+      currentTier: current ? { tierSnapshotId: current.id, name: current.name, valueCents } : null,
+      options,
+    };
+  }
+
   async upgradeSubmission(
     userId: string,
     submissionId: string,
@@ -523,6 +594,20 @@ export class SubmissionsService {
     }
 
     try {
+      const quote = await this.upgradeQuote(userId, submissionId);
+      const option = quote.options.find((o) => o.tierSnapshotId === dto.tierSnapshotId);
+      if (!option) {
+        throw new ConflictException("Pick a tier above the one this song is in");
+      }
+      if (!option.available) {
+        throw new ConflictException(
+          option.reason === "DIFFERENCE_TOO_SMALL"
+            ? "The difference is under $0.50, which is too small to charge. Ask the host to move you instead."
+            : `Priority submission not available: ${option.reason}`,
+        );
+      }
+      const amountCents = option.costCents;
+
       const submission = await this.prisma.submission.findUnique({
         where: { id: submissionId },
         include: {
@@ -544,63 +629,8 @@ export class SubmissionsService {
           },
         },
       });
-
-      if (!submission) {
-        throw new NotFoundException("Submission not found");
-      }
-
-      if (submission.submittingUserId !== userId) {
-        throw new ForbiddenException(
-          "Forbidden: You do not own this submission",
-        );
-      }
-
-      if (submission.isPriority) {
-        throw new ConflictException(
-          "Submission is already a priority submission",
-        );
-      }
-
-      // Must be in QUEUED status to upgrade (Requirement 9)
-      if (
-        submission.currentQueueStatus !== QueueStatus.QUEUED ||
-        submission.queueEntry?.status !== QueueStatus.QUEUED
-      ) {
-        throw new ConflictException(
-          "Only queued submissions can be upgraded to Priority",
-        );
-      }
-
-      if (submission.liveSession.status !== LiveSessionStatus.LIVE) {
-        throw new ConflictException("Live session is no longer active");
-      }
-
+      if (!submission) throw new NotFoundException("Submission not found");
       const liveSessionId = submission.liveSessionId;
-      const eligibility = await this.eligibilityService.getEligibility(
-        userId,
-        liveSessionId,
-      );
-
-      const tier = eligibility.priorityTiers.find(
-        (t) => t.tierSnapshotId === dto.tierSnapshotId,
-      );
-      if (!tier) {
-        throw new NotFoundException(
-          "Priority tier not found for this live session",
-        );
-      }
-      if (!tier.available) {
-        throw new ConflictException(
-          `Priority submission not available: ${tier.reason}`,
-        );
-      }
-
-      // A multi-song tier is a new purchase, not an upgrade of one song
-      if ((tier.trackCount ?? 1) > 1) {
-        throw new ConflictException(
-          `${tier.name} includes several songs. Submit them as a new purchase instead of upgrading.`,
-        );
-      }
 
       // Verify payments are enabled
       const platformConfig =
@@ -640,7 +670,7 @@ export class SubmissionsService {
       }
 
       const paymentIntent = await this.stripeService.createPaymentIntent(
-        tier.priceCents,
+        amountCents,
         connectedAccountId,
         {
           submissionId,
@@ -650,7 +680,10 @@ export class SubmissionsService {
           userId,
           upgradeSubmissionId: submission.id,
           idempotencyKey,
-          tierPriceCents: String(tier.priceCents),
+          tierPriceCents: String(option.priceCents),
+          // What the song was already worth; the charge is the difference
+          creditCents: String(quote.valueCents),
+          ...(quote.current ? { previousTierSnapshotId: quote.current.id } : {}),
         },
       );
 
@@ -676,14 +709,14 @@ export class SubmissionsService {
             payingUserId: userId,
             hostUserId: submission.liveSession.hostId,
             submissionId: submissionId,
-            grossAmountCents: tier.priceCents,
-            hostAllocationCents: splitPayment(tier.priceCents).hostCents,
-            platformAllocationCents: splitPayment(tier.priceCents).platformCents,
+            grossAmountCents: amountCents,
+            hostAllocationCents: splitPayment(amountCents).hostCents,
+            platformAllocationCents: splitPayment(amountCents).platformCents,
             status: PaymentStatus.CREATED,
           },
         });
 
-        return { payment, clientSecret: paymentIntent.client_secret };
+        return { payment, clientSecret: paymentIntent.client_secret, amountCents };
       });
 
       await this.idempotencyService.releaseLock(
@@ -744,6 +777,7 @@ export class SubmissionsService {
         tierName:
           tier?.name || (sub.isPriority ? "Priority" : "Free Line"),
         tierColorSlot: tier?.colorSlot || (sub.isPriority ? "TIER_COLOR_1" : "FREE_LINE"),
+        tierSnapshotId: sub.priorityTierSnapshotId,
         currentQueueStatus: sub.currentQueueStatus as QueueStatus,
         submittedAt: sub.submittedAt,
         queueEntry: sub.queueEntry

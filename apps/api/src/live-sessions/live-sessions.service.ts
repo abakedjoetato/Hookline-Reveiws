@@ -11,10 +11,11 @@ import {
   ConflictException,
   BadRequestException,
 } from "@nestjs/common";
-import { PrismaClient, generateUuidV7, QueueEntry } from "@platform/database";
+import { PrismaClient, generateUuidV7, QueueEntry, PaymentStatus } from "@platform/database";
 import { LiveSessionStatus, QueueStatus, StreamingPlatform, WeeklyTop3Response, WeeklyTop3Item } from "@platform/types";
 import { getCurrentWeeklyPeriod } from "@platform/config";
 import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
+import { appendQueueEvent } from "./queue-events";
 import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
 import { CreateLiveSessionDto, AddQueueEntryDto } from "./dto/live-session.dto";
 
@@ -458,6 +459,7 @@ export class LiveSessionsService {
     if (!session) throw new NotFoundException("Live session not found");
     if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
 
+    const paidStatuses: PaymentStatus[] = [PaymentStatus.SETTLED, PaymentStatus.PARTIALLY_REFUNDED];
     const include = {
       submission: {
         include: {
@@ -466,11 +468,12 @@ export class LiveSessionsService {
           priorityTierSnapshot: true,
           artistIdentity: true,
           submittingUser: { select: { displayName: true, username: true } },
+          payments: { where: { status: { in: paidStatuses } }, select: { id: true } },
         },
       },
     } as const;
 
-    const [active, history] = await Promise.all([
+    const [active, history, tiers] = await Promise.all([
       this.prisma.queueEntry.findMany({
         where: {
           liveSessionId: id,
@@ -487,6 +490,10 @@ export class LiveSessionsService {
         orderBy: [{ updatedAt: "desc" }],
         take: 50,
         include,
+      }),
+      this.prisma.livePriorityTierSnapshot.findMany({
+        where: { liveSessionId: id, isActive: true },
+        orderBy: [{ priorityRank: "desc" }, { priceCents: "asc" }],
       }),
     ]);
 
@@ -515,6 +522,11 @@ export class LiveSessionsService {
         playbackCapability: snap?.playbackCapability ?? track?.playbackCapability ?? "NATIVE_AUDIO",
         explicitContent: snap?.explicitContent ?? track?.explicitContent ?? false,
         endedAt: (entry.completedAt || entry.skippedAt || entry.removedAt || entry.rejectedAt || entry.updatedAt)?.toISOString() ?? null,
+        tierSnapshotId: sub.priorityTierSnapshotId,
+        hostGrant: sub.priorityGrantedByHostAt
+          ? { at: sub.priorityGrantedByHostAt.toISOString(), note: sub.priorityGrantNote }
+          : null,
+        paidOnPlatform: sub.payments.length > 0,
       };
     };
 
@@ -523,6 +535,14 @@ export class LiveSessionsService {
       currentQueueEntryId: session.currentQueueEntryId,
       active: active.map(toEntry),
       history: history.map(toEntry),
+      tiers: tiers.map((t) => ({
+        tierSnapshotId: t.id,
+        name: t.name,
+        priceCents: t.priceCents,
+        priorityRank: t.priorityRank,
+        colorSlot: t.colorSlot,
+        trackCount: t.trackCount,
+      })),
     };
   }
 
@@ -1142,152 +1162,119 @@ export class LiveSessionsService {
     });
   }
 
+  /**
+   * The host moves a waiting song to another priority tier, or back to the
+   * free line. `paidOutside` records that the person paid the host some other
+   * way (PayPal, gifts, cash), so the console can show why it moved. Moving a
+   * song down never refunds a payment made through TheQueue.
+   */
   async changeEntryTier(
     userId: string,
     liveSessionId: string,
     entryId: string,
-    dto: import("./dto/live-session.dto").HostManualTierChangeDto,
+    dto: import("@platform/types").HostTierChangeInput,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      // 1. Verify Host ownership
-      const liveSession = await tx.liveSession.findUnique({
-        where: { id: liveSessionId },
-      });
-      if (!liveSession || liveSession.hostId !== userId) {
-        throw new ForbiddenException(
-          "Not authorized to modify queue entries for this live session",
-        );
+      const locked = await tx.$queryRaw<any[]>`
+        SELECT id, "hostId" FROM "live_sessions" WHERE id = ${liveSessionId}::uuid FOR UPDATE
+      `;
+      if (!locked.length) throw new NotFoundException("Live session not found");
+      if (locked[0].hostId !== userId) {
+        throw new ForbiddenException("Not authorized to modify queue entries for this live session");
       }
 
-      // 2. Look up the entry
       const entry = await tx.queueEntry.findFirst({
         where: { id: entryId, liveSessionId },
         include: { submission: true },
       });
-
-      if (!entry) {
-        throw new NotFoundException("Queue entry not found");
+      if (!entry) throw new NotFoundException("Queue entry not found");
+      if (entry.status !== QueueStatus.QUEUED && entry.status !== QueueStatus.NEXT) {
+        throw new ConflictException("Only songs waiting in the queue can change priority");
       }
 
-      const isCurrentlyFree = !entry.submission.isPriority;
-      const isDestinationFree = dto.destinationType === "FREE";
+      const toFree = dto.destinationType === "FREE";
+      const tier = toFree
+        ? null
+        : await tx.livePriorityTierSnapshot.findFirst({
+            where: { id: dto.tierSnapshotId, liveSessionId },
+          });
+      if (!toFree && !tier) throw new NotFoundException("That tier isn't part of this broadcast");
 
-      if (isCurrentlyFree && isDestinationFree) {
-        return { success: true, message: "Already in FREE line" };
+      const wasFree = !entry.submission.isPriority;
+      const note = dto.note?.trim() || null;
+      const sameTier = toFree ? wasFree : entry.submission.priorityTierSnapshotId === tier!.id;
+      if (sameTier && !dto.paidOutside) {
+        return { success: true, message: toFree ? "Already on the free line" : `Already in ${tier!.name}` };
       }
-      if (
-        !isCurrentlyFree &&
-        !isDestinationFree &&
-        entry.submission.priorityTierSnapshotId === dto.tierSnapshotId
-      ) {
-        return { success: true, message: "Already in requested PRIORITY tier" };
-      }
 
-      let newPriorityRank = 0;
-      let newSortOrder: any = entry.sortOrder;
+      const newRank = toFree ? 0 : tier!.priorityRank;
+      const entryData: any = { priorityRank: newRank };
 
-      // Group entries for destination ordering
-      const destinationEntries = await tx.queueEntry.findMany({
-        where: {
-          liveSessionId,
-          priorityRank: isDestinationFree
-            ? 0
-            : (
-                await tx.livePriorityTierSnapshot.findFirst({
-                  where: { id: dto.tierSnapshotId, liveSessionId },
-                })
-              ).priorityRank,
-          status: { in: ["QUEUED", "NEXT"] },
-        },
-        orderBy: { sortOrder: "asc" },
-      });
-
-      if (isDestinationFree) {
-        newPriorityRank = 0;
-
-        // Priority -> Free: Restore original free position if possible
-        if (
-          entry.tierOriginPriorityRank !== null &&
-          entry.tierOriginSortOrder !== null
-        ) {
-          // Attempt to restore near origin
-          newSortOrder = entry.tierOriginSortOrder;
+      if (!sameTier) {
+        const destination = await tx.queueEntry.findMany({
+          where: {
+            liveSessionId,
+            priorityRank: newRank,
+            status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT] },
+            id: { not: entryId },
+          },
+          orderBy: { sortOrder: "asc" },
+        });
+        if (toFree && entry.tierOriginSortOrder !== null) {
+          // Back where it was on the free line
+          entryData.sortOrder = entry.tierOriginSortOrder;
+          entryData.tierOriginPriorityRank = null;
+          entryData.tierOriginSortOrder = null;
         } else {
-          // Never previously Free, go to bottom
-          newSortOrder = this.queueOrderingService.calculateNewSortOrder(
+          entryData.sortOrder = this.queueOrderingService.calculateNewSortOrder(
             ReorderIntent.BOTTOM,
-            destinationEntries as any,
+            destination as any,
           ).midpoint;
-        }
-
-        // Update entry and submission
-        await tx.submission.update({
-          where: { id: entry.submissionId },
-          data: {
-            isPriority: false,
-            priorityTierSnapshotId: null,
-          },
-        });
-
-        await tx.queueEntry.update({
-          where: { id: entryId },
-          data: {
-            priorityRank: newPriorityRank,
-            sortOrder: newSortOrder,
-          },
-        });
-      } else {
-        // Free/Priority -> New Priority Tier
-        if (!dto.tierSnapshotId) {
-          throw new BadRequestException(
-            "tierSnapshotId is required for PRIORITY_TIER destination",
-          );
-        }
-
-        const tierSnapshot = await tx.livePriorityTierSnapshot.findFirst({
-          where: { id: dto.tierSnapshotId, liveSessionId },
-        });
-
-        if (!tierSnapshot) {
-          throw new NotFoundException("Destination priority tier not found");
-        }
-
-        newPriorityRank = tierSnapshot.priorityRank;
-
-        // If moving from Free -> Priority, save the Free origin
-        let updateData: any = {
-          priorityRank: newPriorityRank,
-        };
-
-        if (isCurrentlyFree) {
-          if (
-            entry.tierOriginPriorityRank === null &&
-            entry.tierOriginSortOrder === null
-          ) {
-            updateData.tierOriginPriorityRank = entry.priorityRank;
-            updateData.tierOriginSortOrder = entry.sortOrder;
+          if (wasFree && entry.tierOriginSortOrder === null) {
+            // Remember its free-line place in case it's moved back
+            entryData.tierOriginPriorityRank = entry.priorityRank;
+            entryData.tierOriginSortOrder = entry.sortOrder;
           }
         }
-
-        // Since we are changing tier, place at the bottom of the destination tier group
-        updateData.sortOrder = this.queueOrderingService.calculateNewSortOrder(
-          ReorderIntent.BOTTOM,
-          destinationEntries as any,
-        ).midpoint;
-
-        await tx.submission.update({
-          where: { id: entry.submissionId },
-          data: {
-            isPriority: true,
-            priorityTierSnapshotId: tierSnapshot.id,
-          },
-        });
-
-        await tx.queueEntry.update({
-          where: { id: entryId },
-          data: updateData,
-        });
       }
+
+      await tx.submission.update({
+        where: { id: entry.submissionId },
+        data: {
+          isPriority: !toFree,
+          priorityTierSnapshotId: toFree ? null : tier!.id,
+          ...(toFree
+            ? { priorityGrantedByHostAt: null, priorityGrantNote: null }
+            : dto.paidOutside
+              ? { priorityGrantedByHostAt: new Date(), priorityGrantNote: note }
+              : {}),
+        },
+      });
+      await tx.queueEntry.update({ where: { id: entryId }, data: entryData });
+
+      // The event's states are queue statuses (unchanged here); the tier move
+      // goes in the reason
+      const fromName = wasFree
+        ? "Free line"
+        : (await tx.livePriorityTierSnapshot.findUnique({ where: { id: entry.submission.priorityTierSnapshotId ?? "" } }))?.name ?? "Priority";
+      const move = `${fromName} → ${toFree ? "Free line" : tier!.name}`;
+      await appendQueueEvent(tx, {
+        queueEntryId: entryId,
+        liveSessionId,
+        actingUserId: userId,
+        eventType: "TIER_CHANGED",
+        previousState: entry.status,
+        newState: entry.status,
+        reason: dto.paidOutside
+          ? `${move}. Paid outside TheQueue${note ? `: ${note}` : ""}`
+          : note
+            ? `${move}. ${note}`
+            : move,
+      });
+      await tx.liveSession.update({
+        where: { id: liveSessionId },
+        data: { queueRevision: { increment: 1 } },
+      });
 
       return { success: true };
     });

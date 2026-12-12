@@ -8,11 +8,21 @@ import {
   Badge,
   Card,
 } from "@platform/ui";
-import {
-  SubmissionEligibilityResponse,
-  TierEligibilityInfo,
-  UserSubmissionSummary,
-} from "@platform/types";
+import { UpgradeOptions, UserSubmissionSummary } from "@platform/types";
+
+type UpgradeOption = UpgradeOptions["options"][number];
+
+function reasonText(reason: string): string {
+  const map: Record<string, string> = {
+    DIFFERENCE_TOO_SMALL: "The difference is under $0.50, too small to charge. Ask the host to move you.",
+    TIER_DISABLED: "This tier is closed right now",
+    USER_TIER_LIMIT_REACHED: "You've reached the limit for this tier",
+    TOTAL_TIER_CAPACITY_REACHED: "This tier is full",
+    SUBMISSIONS_DISABLED: "The host has paused submissions",
+    BLOCKED_BY_HOST: "Not available for your account",
+  };
+  return map[reason] ?? reason.replace(/_/g, " ").toLowerCase();
+}
 import {
   Sparkles,
   Music,
@@ -95,7 +105,7 @@ const StripeUpgradePaymentForm: React.FC<{
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="p-4 rounded-lg bg-zinc-900 border border-zinc-800 space-y-3">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-zinc-400">Upgrading to:</span>
+          <span className="text-zinc-400">Moving to:</span>
           <span className="font-semibold text-violet-400">{tierName}</span>
         </div>
         <div className="flex items-center justify-between text-sm">
@@ -173,10 +183,8 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   onUpgradeSuccess,
 }) => {
   const [step, setStep] = React.useState<"SELECT_TIER" | "PAYMENT" | "SUCCESS">("SELECT_TIER");
-  const [eligibility, setEligibility] =
-    React.useState<SubmissionEligibilityResponse | null>(null);
-  const [selectedTier, setSelectedTier] =
-    React.useState<TierEligibilityInfo | null>(null);
+  const [quote, setQuote] = React.useState<UpgradeOptions | null>(null);
+  const [selected, setSelected] = React.useState<UpgradeOption | null>(null);
   const [clientSecret, setClientSecret] = React.useState<string | null>(null);
 
   const [isLoading, setIsLoading] = React.useState(true);
@@ -186,42 +194,35 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   React.useEffect(() => {
     if (!isOpen || !submission) {
       setStep("SELECT_TIER");
-      setSelectedTier(null);
+      setSelected(null);
+      setQuote(null);
       setClientSecret(null);
       setError(null);
       return;
     }
 
-    const fetchTiers = async () => {
+    const fetchOptions = async () => {
       setIsLoading(true);
       setError(null);
       try {
-        const fetched = await api.liveSessions.getSubmissionEligibility(
-          submission.liveSessionId,
-        );
-        // Upgrading moves one song, so multi-song tiers aren't offered here
-        const eligibilityData = {
-          ...fetched,
-          priorityTiers: (fetched.priorityTiers ?? []).filter((t) => (t.trackCount ?? 1) === 1),
-        };
-        setEligibility(eligibilityData);
-        if (eligibilityData.priorityTiers && eligibilityData.priorityTiers.length > 0) {
-          const firstAvail = eligibilityData.priorityTiers.find((t) => t.available);
-          if (firstAvail) setSelectedTier(firstAvail);
-        }
+        // The server prices each tier: full price from the free line, or
+        // just the difference from the tier the song is already in
+        const options = await api.submissions.getUpgradeOptions(submission.id);
+        setQuote(options);
+        setSelected(options.options.find((o) => o.available) ?? null);
       } catch (err: any) {
-        setError(err?.message || "Failed to load priority tiers");
+        setError(err?.message || "Couldn't load the tiers you can move to");
       } finally {
         setIsLoading(false);
       }
     };
 
-    fetchTiers();
+    fetchOptions();
   }, [isOpen, submission]);
 
   const handleStartUpgrade = async () => {
-    if (!submission || !selectedTier || !selectedTier.tierSnapshotId) {
-      setError("Please select a priority tier");
+    if (!submission || !selected) {
+      setError("Pick a tier to move to");
       return;
     }
 
@@ -236,7 +237,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
     try {
       const res = await api.submissions.upgrade(
         submission.id,
-        { tierSnapshotId: selectedTier.tierSnapshotId },
+        { tierSnapshotId: selected.tierSnapshotId },
         idempotencyKey,
       );
 
@@ -248,7 +249,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         onUpgradeSuccess();
       }
     } catch (err: any) {
-      setError(err?.message || "Failed to initiate upgrade");
+      setError(err?.message || "Couldn't start the upgrade");
     } finally {
       setIsSubmitting(false);
     }
@@ -265,7 +266,9 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           ? "Complete Upgrade Payment"
           : step === "SUCCESS"
             ? "Upgrade Succeeded!"
-            : "Upgrade Track to Priority"
+            : quote?.currentTier
+              ? "Move to a Higher Tier"
+              : "Upgrade Track to Priority"
       }
     >
       <div className="space-y-6">
@@ -291,7 +294,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
             </h3>
             <p className="text-sm text-zinc-400 max-w-sm mx-auto">
               "{submission?.songName}" has been promoted to{" "}
-              {selectedTier?.name}.
+              {selected?.name}.
             </p>
             <div className="pt-4">
               <Button variant="primary" onClick={onClose} className="w-full">
@@ -299,12 +302,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
               </Button>
             </div>
           </div>
-        ) : step === "PAYMENT" && clientSecret && selectedTier ? (
+        ) : step === "PAYMENT" && clientSecret && selected ? (
           <Elements stripe={stripePromise} options={{ clientSecret }}>
             <StripeUpgradePaymentForm
               clientSecret={clientSecret}
-              priceCents={selectedTier.priceCents}
-              tierName={selectedTier.name}
+              priceCents={selected.costCents}
+              tierName={selected.name}
               onSuccess={() => {
                 setStep("SUCCESS");
                 onUpgradeSuccess();
@@ -328,63 +331,73 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
               </p>
             </div>
 
+            {quote?.currentTier && (
+              <p className="text-xs text-zinc-400 flex items-start gap-1.5">
+                <Info className="h-3.5 w-3.5 mt-0.5 shrink-0 text-zinc-500" />
+                <span>
+                  This song is in <span className="font-semibold text-zinc-200">{quote.currentTier.name}</span>.
+                  You only pay the difference to move up.
+                </span>
+              </p>
+            )}
+
             <div className="space-y-3">
               <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">
-                Select Priority Rank Upgrade
+                {quote?.currentTier ? "Move up to" : "Pick a priority tier"}
               </label>
 
-              {eligibility?.priorityTiers && eligibility.priorityTiers.length > 0 ? (
-                eligibility.priorityTiers.map((tier) => {
-                  const isSelected = selectedTier?.tierSnapshotId === tier.tierSnapshotId;
+              {quote && quote.options.length > 0 ? (
+                quote.options.map((tier) => {
+                  const isSelected = selected?.tierSnapshotId === tier.tierSnapshotId;
+                  const isDifference = tier.costCents !== tier.priceCents;
                   return (
                     <div
-                      key={tier.tierSnapshotId || tier.name}
+                      key={tier.tierSnapshotId}
                       onClick={() => {
-                        if (tier.available) setSelectedTier(tier);
+                        if (tier.available) setSelected(tier);
                       }}
                       className={`p-4 rounded-lg border transition-all ${
                         isSelected
                           ? "border-violet-500 bg-violet-950/20 shadow-md shadow-violet-900/10"
                           : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
-                      } ${
-                        tier.available
-                          ? "cursor-pointer"
-                          : "opacity-50 cursor-not-allowed"
-                      }`}
+                      } ${tier.available ? "cursor-pointer" : "opacity-50 cursor-not-allowed"}`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <input
                             type="radio"
                             name="upgradeTier"
                             checked={isSelected}
                             disabled={!tier.available}
-                            onChange={() => setSelectedTier(tier)}
+                            onChange={() => setSelected(tier)}
                             className="h-4 w-4 text-violet-600 focus:ring-violet-500"
                           />
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-zinc-100">
-                                {tier.name}
-                              </span>
+                              <span className="font-bold text-sm text-zinc-100">{tier.name}</span>
                               <Badge variant="info" className="gap-1">
-                                <Sparkles className="h-3 w-3" /> Priority Rank{" "}
-                                {tier.priorityRank}
+                                <Sparkles className="h-3 w-3" /> Priority Rank {tier.priorityRank}
                               </Badge>
                             </div>
                             <p className="text-xs text-zinc-400 mt-0.5">
-                              Fast-tracks ahead in host live queue
+                              {isDifference
+                                ? `${formatCents(tier.priceCents)} tier, minus the ${formatCents(tier.priceCents - tier.costCents)} you already paid`
+                                : "Fast-tracks ahead in the host's queue"}
                             </p>
                           </div>
                         </div>
-                        <span className="text-base font-extrabold text-violet-400">
-                          {formatCents(tier.priceCents)}
+                        <span className="text-right shrink-0">
+                          <span className="block text-base font-extrabold text-violet-400">
+                            {isDifference ? "+" : ""}
+                            {formatCents(tier.costCents)}
+                          </span>
+                          {isDifference && <span className="block text-[11px] text-zinc-500">difference</span>}
                         </span>
                       </div>
                       {!tier.available && (
                         <div className="mt-2 pt-2 border-t border-zinc-800/80 text-xs text-amber-400 flex items-center gap-1.5">
                           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                          <span>{tier.reason.replace(/_/g, " ")}</span>
+                          <span>{reasonText(tier.reason)}</span>
                         </div>
                       )}
                     </div>
@@ -392,7 +405,9 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 })
               ) : (
                 <div className="text-center py-6 border border-zinc-800 rounded-lg text-sm text-zinc-400">
-                  No priority tiers currently configured for this session.
+                  {quote?.currentTier
+                    ? "You're already in this host's top tier."
+                    : "This host has no priority tiers in this broadcast."}
                 </div>
               )}
             </div>
@@ -405,12 +420,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 type="button"
                 variant="primary"
                 isLoading={isSubmitting}
-                disabled={!selectedTier || !selectedTier.available || isSubmitting}
+                disabled={!selected || !selected.available || isSubmitting}
                 onClick={handleStartUpgrade}
                 className="gap-2"
               >
                 <CreditCard className="h-4 w-4" />
-                Proceed to Payment ({formatCents(selectedTier?.priceCents || 0)})
+                Pay {formatCents(selected?.costCents || 0)}
               </Button>
             </div>
           </div>

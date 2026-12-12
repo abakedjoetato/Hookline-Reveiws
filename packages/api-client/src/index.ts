@@ -247,7 +247,7 @@ export class ApiClient {
     changeEntryTier: (
       id: string,
       entryId: string,
-      data: { destinationType: "FREE" | "PRIORITY_TIER"; tierSnapshotId?: string },
+      data: import("@platform/types").HostTierChangeInput,
     ) =>
       this.post<{ success: boolean; message?: string }>(
         `/live-sessions/${id}/queue/entries/${entryId}/tier`,
@@ -276,6 +276,11 @@ export class ApiClient {
     getMine: () =>
       this.get<import("@platform/types").UserSubmissionSummary[]>(
         "/submissions/mine",
+      ),
+
+    getUpgradeOptions: (submissionId: string) =>
+      this.get<import("@platform/types").UpgradeOptions>(
+        `/submissions/${submissionId}/upgrade-options`,
       ),
 
     upgrade: (

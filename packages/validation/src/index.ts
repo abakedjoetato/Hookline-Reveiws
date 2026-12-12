@@ -754,6 +754,20 @@ export type RecordLegalAcceptanceInput = z.infer<
 >;
 
 
+/** A host moving a song to another tier (or back to the free line). */
+export const hostTierChangeSchema = z
+  .object({
+    destinationType: z.enum(["FREE", "PRIORITY_TIER"]),
+    tierSnapshotId: z.string().uuid().optional(),
+    paidOutside: z.boolean().optional(),
+    note: z.string().trim().max(200, "Keep the note under 200 characters").optional(),
+  })
+  .refine((v) => v.destinationType === "FREE" || Boolean(v.tierSnapshotId), {
+    message: "Pick a tier",
+    path: ["tierSnapshotId"],
+  });
+export type HostTierChangeSchemaInput = z.infer<typeof hostTierChangeSchema>;
+
 /** Songs one priority-tier purchase covers (e.g. "2 songs for $15"). */
 export const MAX_TRACKS_PER_TIER = 10;
 export const trackCountSchema = z
