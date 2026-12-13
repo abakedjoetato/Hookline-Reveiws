@@ -33,6 +33,8 @@ const nextConfig = {
   // Trace dependencies from the monorepo root so workspace packages are bundled
   experimental: { outputFileTracingRoot: path.join(here, "../..") },
   poweredByHeader: false,
+  // The API address the /api rewrites were built with, for the /version check
+  env: { BUILD_API_ORIGIN: apiOrigin },
   // Never ship source maps to browsers: visitors only get minified bundles,
   // not the original TypeScript. (Next's default, pinned so it can't drift.)
   productionBrowserSourceMaps: false,

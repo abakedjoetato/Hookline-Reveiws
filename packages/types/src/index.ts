@@ -686,6 +686,8 @@ export interface PublicThemeConfig {
   primaryLogoUrl: string | null;
   alternateLogoUrl: string | null;
   faviconUrl: string | null;
+  /** Shown on the stream overlay when a track has no artwork. */
+  defaultArtworkUrl: string | null;
   tokens: ThemeTokens;
   updatedAt: string;
 }
@@ -701,6 +703,7 @@ export interface UpdateCustomizationDto {
   primaryLogoUrl?: string | null;
   alternateLogoUrl?: string | null;
   faviconUrl?: string | null;
+  defaultArtworkUrl?: string | null;
   tokens?: Partial<ThemeTokens>;
   primaryColor?: string;
   primaryHoverColor?: string;

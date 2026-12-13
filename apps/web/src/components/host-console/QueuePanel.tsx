@@ -33,6 +33,7 @@ interface QueuePanelProps {
 }
 
 const HISTORY_LABEL: Record<string, { text: string; className: string }> = {
+  MOVED_TO_HISTORY: { text: "Played", className: "text-emerald-400" },
   COMPLETED: { text: "Played", className: "text-emerald-400" },
   SKIPPED: { text: "Skipped", className: "text-amber-400" },
   REMOVED: { text: "Removed", className: "text-rose-400" },

@@ -9,8 +9,8 @@ import { ImageUpload, type UploadTarget } from "@/components/ImageUpload";
 
 const LOGO_TYPES = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml";
 
-/** Upload target for a site logo or favicon (admin asset endpoint). */
-function siteAssetTarget(assetType: "logo" | "favicon") {
+/** Upload target for a site logo, favicon or default artwork (admin asset endpoint). */
+function siteAssetTarget(assetType: "logo" | "favicon" | "artwork") {
   return async (file: File): Promise<UploadTarget> => {
     const t = await api.admin.createAssetUploadUrl({ assetType, mimeType: file.type });
     return { uploadUrl: t.uploadUrl, result: t.assetUrl };
@@ -116,6 +116,7 @@ export default function AdminCustomizationPage() {
   const [primaryLogoUrl, setPrimaryLogoUrl] = useState("");
   const [alternateLogoUrl, setAlternateLogoUrl] = useState("");
   const [faviconUrl, setFaviconUrl] = useState("");
+  const [defaultArtworkUrl, setDefaultArtworkUrl] = useState("");
   const [tokens, setTokens] = useState<ThemeTokens>(PRESETS[0].tokens);
 
   const [loading, setLoading] = useState(true);
@@ -136,6 +137,7 @@ export default function AdminCustomizationPage() {
           setPrimaryLogoUrl(res.primaryLogoUrl || "");
           setAlternateLogoUrl(res.alternateLogoUrl || "");
           setFaviconUrl(res.faviconUrl || "");
+        setDefaultArtworkUrl(res.defaultArtworkUrl || "");
           if (res.tokens) setTokens(res.tokens);
         }
       } catch (err) {
@@ -168,6 +170,7 @@ export default function AdminCustomizationPage() {
         primaryLogoUrl: primaryLogoUrl.trim() || null,
         alternateLogoUrl: alternateLogoUrl.trim() || null,
         faviconUrl: faviconUrl.trim() || null,
+        defaultArtworkUrl: defaultArtworkUrl.trim() || null,
         tokens,
       });
 
@@ -194,6 +197,7 @@ export default function AdminCustomizationPage() {
         setPrimaryLogoUrl(res.primaryLogoUrl || "");
         setAlternateLogoUrl(res.alternateLogoUrl || "");
         setFaviconUrl(res.faviconUrl || "");
+        setDefaultArtworkUrl(res.defaultArtworkUrl || "");
         setTokens(res.tokens);
         await refreshTheme();
         setStatusMessage({ type: "success", text: "Brand settings reset to defaults." });
@@ -366,7 +370,22 @@ export default function AdminCustomizationPage() {
                 />
               </div>
             </div>
-            <p className="text-[11px] text-zinc-500">Save changes below to publish a new logo or favicon.</p>
+            <div className="space-y-2 pt-2 border-t border-zinc-800">
+              <span className="text-xs font-semibold text-zinc-300 block">Default overlay artwork</span>
+              <p className="text-[11px] text-zinc-500">
+                Shown on hosts' stream overlays when a song has no artwork of its own. Square images work best.
+              </p>
+              <div className="max-w-[12rem]">
+                <ImageUpload
+                  value={defaultArtworkUrl}
+                  label="default artwork"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  getTarget={siteAssetTarget("artwork")}
+                  onChange={(url) => setDefaultArtworkUrl(url ?? "")}
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-zinc-500">Save changes below to publish a new logo, favicon or default artwork.</p>
           </div>
 
           {/* Color Tokens Matrix */}

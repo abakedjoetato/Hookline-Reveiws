@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
 import { PrismaClient } from "@platform/database";
 import {
   AccountStatus,
@@ -52,7 +53,10 @@ export interface OverlayResponse {
   stationName: string;
   hostname: string;
   isLive: boolean;
-  nowPlaying: PublicQueueEntry | null;
+  /** artworkUrl: this song's artwork (stable while it plays), or null if it has none. */
+  nowPlaying: (PublicQueueEntry & { artworkUrl: string | null }) | null;
+  /** Admin-set fallback art; null = use the built-in placeholder. */
+  defaultArtworkUrl: string | null;
   theme: { style: string; accentColor: string };
 }
 
@@ -67,6 +71,7 @@ export class PublicService {
     private readonly host: HostService,
     private readonly liveSessions: LiveSessionsService,
     private readonly customization: SiteCustomizationService,
+    @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
   ) {}
 
   private normalizeHandle(raw: string, what: string): string {
@@ -207,9 +212,17 @@ export class PublicService {
       this.customization.getPublic(),
     ]);
 
-    let nowPlaying: PublicQueueEntry | null = null;
+    let nowPlaying: OverlayResponse["nowPlaying"] = null;
     if (live?.currentQueueEntryId && station.showCurrentTrackPublicly) {
-      nowPlaying = await this.currentEntry(live.currentQueueEntryId, station);
+      const entry = await this.currentEntry(live.currentQueueEntryId, station);
+      if (entry) {
+        const key = await this.artworkKeyFor(entry.id);
+        nowPlaying = {
+          ...entry,
+          // Same URL for the whole song, so OBS doesn't reload the image every poll
+          artworkUrl: key ? `/api/v1/overlay/${station.slug}/artwork/${entry.id}` : null,
+        };
+      }
     }
 
     return {
@@ -217,8 +230,49 @@ export class PublicService {
       hostname: station.slug,
       isLive: Boolean(live),
       nowPlaying,
+      defaultArtworkUrl: theme.defaultArtworkUrl ?? null,
       theme: { style: "modern", accentColor: theme.tokens.accentColor },
     };
+  }
+
+  /** Storage key of a queue entry's artwork: the submitted snapshot, else the track's latest. */
+  private async artworkKeyFor(entryId: string): Promise<string | null> {
+    const entry = await this.prisma.queueEntry.findUnique({
+      where: { id: entryId },
+      select: {
+        submission: {
+          select: {
+            trackSnapshot: { select: { artworkS3Key: true } },
+            sourceTrack: {
+              select: {
+                artworks: {
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: { masterObjectKey: true, originalObjectKey: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const art = entry?.submission?.sourceTrack?.artworks?.[0];
+    return entry?.submission?.trackSnapshot?.artworkS3Key || art?.masterObjectKey || art?.originalObjectKey || null;
+  }
+
+  /**
+   * Short-lived link to the artwork of the song playing on this station right
+   * now. Only the currently playing song's art is served, and only when the
+   * station shows its current track publicly, so private artwork isn't exposed.
+   */
+  async resolveOverlayArtwork(hostname: string, entryId: string): Promise<string | null> {
+    const station = await this.resolveStation(hostname);
+    if (!station.showCurrentTrackPublicly) return null;
+    const live = await this.onAirSession(station.id);
+    if (!live || live.currentQueueEntryId !== entryId) return null;
+    const key = await this.artworkKeyFor(entryId);
+    if (!key || !(await this.storage.verifyObjectExists(key))) return null;
+    return this.storage.createPresignedDownload(key, 60 * 60);
   }
 
   /** The playing entry, masked by the station's public visibility settings. */

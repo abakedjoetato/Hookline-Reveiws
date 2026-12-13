@@ -41,10 +41,10 @@ export function SidePanel({ isLive, sessionId, stationSlug, history, top3 }: Sid
                   <p className="text-[10px] text-zinc-500">{timeAgo(e.endedAt)}</p>
                   <p
                     className={`text-[10px] font-semibold ${
-                      e.status === "COMPLETED" ? "text-emerald-400" : e.status === "SKIPPED" ? "text-amber-400" : "text-zinc-500"
+                      isPlayed(e.status) ? "text-emerald-400" : e.status === "SKIPPED" ? "text-amber-400" : "text-zinc-500"
                     }`}
                   >
-                    {e.status === "COMPLETED" ? "Played" : e.status === "SKIPPED" ? "Skipped" : "Removed"}
+                    {isPlayed(e.status) ? "Played" : e.status === "SKIPPED" ? "Skipped" : "Removed"}
                   </p>
                 </div>
               </li>
@@ -114,10 +114,12 @@ function Section({
 }
 
 function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
+  const [layout, setLayout] = React.useState<"wide" | "square">("wide");
   const [copied, setCopied] = React.useState(false);
+  const path = `/overlay/${stationSlug}${layout === "square" ? "?layout=square" : ""}`;
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/overlay/${stationSlug}`);
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -131,8 +133,24 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
         <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Stream overlay</span>
       </div>
       <p className="text-xs text-zinc-500 leading-relaxed">
-        Add this as a browser source in OBS or TikTok Live Studio to show what's playing on your stream.
+        A card with the playing song's artwork, title and artist, on a see-through background. Add it as a
+        browser source in OBS or TikTok Live Studio. It hides itself when nothing's playing.
       </p>
+      <div className="inline-flex rounded-lg border border-zinc-800 p-0.5" role="group" aria-label="Overlay shape">
+        {(["wide", "square"] as const).map((l) => (
+          <button
+            key={l}
+            type="button"
+            onClick={() => setLayout(l)}
+            aria-pressed={layout === l}
+            className={`h-7 px-3 rounded-md text-[11px] font-semibold capitalize ${
+              layout === l ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+            }`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
       <div className="flex gap-2">
         <button
           type="button"
@@ -143,7 +161,7 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
           {copied ? "Copied" : "Copy overlay link"}
         </button>
         <Link
-          href={`/overlay/${stationSlug}`}
+          href={path}
           target="_blank"
           className="inline-flex items-center h-9 px-3 rounded-lg text-xs font-semibold text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
         >
@@ -152,4 +170,9 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
       </div>
     </section>
   );
+}
+
+/** "Mark played" and "Load next" store played songs as MOVED_TO_HISTORY. */
+function isPlayed(status: string) {
+  return status === "MOVED_TO_HISTORY" || status === "COMPLETED";
 }
