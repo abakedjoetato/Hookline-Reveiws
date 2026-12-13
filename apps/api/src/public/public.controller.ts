@@ -1,4 +1,4 @@
-import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { PublicService } from "./public.service";
 import { SiteCustomizationService } from "./site-customization.service";
@@ -42,6 +42,19 @@ export class PublicController {
   @Get("overlay/:hostname")
   getOverlay(@Param("hostname") hostname: string) {
     return this.publicService.getOverlay(hostname);
+  }
+
+  /** The playing song's artwork for the overlay (404 once it stops playing). */
+  @Get("overlay/:hostname/artwork/:entryId")
+  async getOverlayArtwork(
+    @Param("hostname") hostname: string,
+    @Param("entryId", ParseUUIDPipe) entryId: string,
+    @Res() res: Response,
+  ) {
+    const url = await this.publicService.resolveOverlayArtwork(hostname, entryId);
+    if (!url) throw new NotFoundException("No artwork");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.redirect(302, url);
   }
 
   @Get("profile/:username")

@@ -2205,6 +2205,7 @@ model SiteCustomization {
   primaryLogoUrl        String?   @db.Text
   alternateLogoUrl      String?   @db.Text
   faviconUrl            String?   @db.Text
+  defaultArtworkUrl     String?   @db.Text // Overlay art when a track has none
   primaryColor          String    @default("#8B5CF6")
   primaryHoverColor     String    @default("#7C3AED")
   secondaryColor        String    @default("#27272A")

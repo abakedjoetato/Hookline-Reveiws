@@ -70,7 +70,11 @@ describe("PublicService", () => {
     getWeeklyTop3: vi.fn(),
   };
   const customization = {
-    getPublic: vi.fn(async () => ({ tokens: DEFAULT_THEME_TOKENS })),
+    getPublic: vi.fn(async () => ({ tokens: DEFAULT_THEME_TOKENS, defaultArtworkUrl: null as string | null })),
+  };
+  const overlayStorage = {
+    verifyObjectExists: vi.fn(async () => true),
+    createPresignedDownload: vi.fn(async () => "https://s3/art.png"),
   };
   let service: PublicService;
 
@@ -81,6 +85,7 @@ describe("PublicService", () => {
       host as any,
       liveSessions as any,
       customization as any,
+      overlayStorage as any,
     );
   });
 
@@ -173,6 +178,58 @@ describe("PublicService", () => {
       artistName: "Hidden",
       spotifyUrl: null,
       tierName: "Free Line",
+    });
+  });
+
+  describe("overlay artwork", () => {
+    const playing = (artworkS3Key: string | null) => ({
+      id: "01a26204-0000-7000-8000-000000000001",
+      liveSessionId: "live-1",
+      status: QueueStatus.PLAYING,
+      sortOrder: 1,
+      priorityRank: 0,
+      submission: {
+        isPriority: false,
+        submittedAt: now,
+        artistIdentityId: null,
+        artistIdentity: null,
+        trackSnapshot: { songName: "Song", artistName: "Artist", durationSeconds: 200, artworkS3Key },
+        sourceTrack: { artworks: [] },
+        priorityTierSnapshot: null,
+      },
+    });
+
+    it("gives the playing song a stable artwork link, plus the admin default", async () => {
+      prisma.station.findFirst.mockResolvedValueOnce(station);
+      prisma.liveSession.findFirst.mockResolvedValue({ id: "live-1", currentQueueEntryId: playing("k").id });
+      prisma.queueEntry.findUnique.mockResolvedValue(playing("tracks/art/cover.png"));
+      customization.getPublic.mockResolvedValueOnce({
+        tokens: DEFAULT_THEME_TOKENS,
+        defaultArtworkUrl: "/api/v1/media/public/site-assets/artwork/default.png",
+      });
+
+      const overlay = await service.getOverlay("nightshift");
+      expect(overlay.nowPlaying?.artworkUrl).toBe(`/api/v1/overlay/nightshift/artwork/${playing("k").id}`);
+      expect(overlay.defaultArtworkUrl).toBe("/api/v1/media/public/site-assets/artwork/default.png");
+    });
+
+    it("has no artwork link when the song has none", async () => {
+      prisma.station.findFirst.mockResolvedValueOnce(station);
+      prisma.liveSession.findFirst.mockResolvedValue({ id: "live-1", currentQueueEntryId: playing(null).id });
+      prisma.queueEntry.findUnique.mockResolvedValue(playing(null));
+      const overlay = await service.getOverlay("nightshift");
+      expect(overlay.nowPlaying?.artworkUrl).toBeNull();
+    });
+
+    it("only serves artwork for the song playing right now", async () => {
+      prisma.station.findFirst.mockResolvedValue(station);
+      prisma.liveSession.findFirst.mockResolvedValue({ id: "live-1", currentQueueEntryId: "another-entry" });
+      expect(await service.resolveOverlayArtwork("nightshift", playing("k").id)).toBeNull();
+
+      prisma.liveSession.findFirst.mockResolvedValue({ id: "live-1", currentQueueEntryId: playing("k").id });
+      prisma.queueEntry.findUnique.mockResolvedValue(playing("tracks/art/cover.png"));
+      expect(await service.resolveOverlayArtwork("nightshift", playing("k").id)).toBe("https://s3/art.png");
+      prisma.station.findFirst.mockReset();
     });
   });
 

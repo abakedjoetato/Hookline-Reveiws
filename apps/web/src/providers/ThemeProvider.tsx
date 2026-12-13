@@ -50,6 +50,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     primaryLogoUrl: null,
     alternateLogoUrl: null,
     faviconUrl: null,
+    defaultArtworkUrl: null,
     tokens: DEFAULT_THEME_TOKENS,
     updatedAt: new Date().toISOString(),
   });

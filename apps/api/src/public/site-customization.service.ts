@@ -59,6 +59,7 @@ type SiteCustomizationRow = {
   primaryLogoUrl: string | null;
   alternateLogoUrl: string | null;
   faviconUrl: string | null;
+  defaultArtworkUrl: string | null;
   customCss: string | null;
   updatedByUserId: string | null;
   updatedAt: Date;
@@ -95,6 +96,7 @@ export class SiteCustomizationService {
       primaryLogoUrl: row.primaryLogoUrl,
       alternateLogoUrl: row.alternateLogoUrl,
       faviconUrl: row.faviconUrl,
+      defaultArtworkUrl: row.defaultArtworkUrl,
       tokens: this.tokensOf(row),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -131,7 +133,7 @@ export class SiteCustomizationService {
 
     if (input.siteName !== undefined) data.siteName = input.siteName.trim();
 
-    for (const key of ["primaryLogoUrl", "alternateLogoUrl", "faviconUrl"] as const) {
+    for (const key of ["primaryLogoUrl", "alternateLogoUrl", "faviconUrl", "defaultArtworkUrl"] as const) {
       const value = input[key];
       if (value !== undefined) data[key] = value ? value.trim() : null;
     }
@@ -166,6 +168,7 @@ export class SiteCustomizationService {
         primaryLogoUrl: null,
         alternateLogoUrl: null,
         faviconUrl: null,
+        defaultArtworkUrl: null,
         customCss: null,
         ...DEFAULT_THEME_TOKENS,
       },

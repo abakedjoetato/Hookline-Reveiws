@@ -674,6 +674,7 @@ export const updateCustomizationSchema = z.object({
   primaryLogoUrl: assetUrlSchema.optional().nullable().or(z.literal("")),
   alternateLogoUrl: assetUrlSchema.optional().nullable().or(z.literal("")),
   faviconUrl: assetUrlSchema.optional().nullable().or(z.literal("")),
+  defaultArtworkUrl: assetUrlSchema.optional().nullable().or(z.literal("")),
   tokens: z.record(z.string()).optional(),
   primaryColor: hexColorSchema.optional(),
   primaryHoverColor: hexColorSchema.optional(),

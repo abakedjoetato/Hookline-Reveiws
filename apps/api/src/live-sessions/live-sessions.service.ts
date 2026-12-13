@@ -485,7 +485,16 @@ export class LiveSessionsService {
       this.prisma.queueEntry.findMany({
         where: {
           liveSessionId: id,
-          status: { in: [QueueStatus.COMPLETED, QueueStatus.SKIPPED, QueueStatus.REMOVED, QueueStatus.REJECTED] },
+          // "Mark played" and "Load next" store played songs as MOVED_TO_HISTORY
+          status: {
+            in: [
+              QueueStatus.MOVED_TO_HISTORY,
+              QueueStatus.COMPLETED,
+              QueueStatus.SKIPPED,
+              QueueStatus.REMOVED,
+              QueueStatus.REJECTED,
+            ],
+          },
         },
         orderBy: [{ updatedAt: "desc" }],
         take: 50,

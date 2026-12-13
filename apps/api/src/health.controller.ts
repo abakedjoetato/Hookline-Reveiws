@@ -26,6 +26,13 @@ export class HealthController {
       status: "UP",
       timestamp: new Date().toISOString(),
       requestId: req.requestId || "mock-request-id",
+      // Which code this API is running (Railway sets these per deployment)
+      version: {
+        commit: process.env.RAILWAY_GIT_COMMIT_SHA || process.env.BUILD_COMMIT || null,
+        branch: process.env.RAILWAY_GIT_BRANCH || null,
+        deploymentId: process.env.RAILWAY_DEPLOYMENT_ID || null,
+        service: process.env.RAILWAY_SERVICE_NAME || null,
+      },
     };
   }
 
