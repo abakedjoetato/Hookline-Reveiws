@@ -285,10 +285,12 @@ export default function StationVanityPage() {
               </span>
             </div>
             {station.acceptedContentRules && (
-              <p className="text-xs text-zinc-400">
-                <span className="text-zinc-500">Host's rules: </span>
-                {station.acceptedContentRules}
-              </p>
+              <div className="pt-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">More information</p>
+                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-zinc-300">
+                  {station.acceptedContentRules}
+                </p>
+              </div>
             )}
           </Card>
         </div>
@@ -332,6 +334,8 @@ export default function StationVanityPage() {
           onClose={() => setIsSubmissionModalOpen(false)}
           sessionId={liveSession.id}
           sessionTitle={station.stationName}
+          liveTitle={liveSession.liveTitle}
+          moreInfo={station.acceptedContentRules}
           onSubmissionSuccess={() => {
             fetchQueue();
             fetchStation(true);

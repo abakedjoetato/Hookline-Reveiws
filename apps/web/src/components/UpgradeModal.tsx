@@ -33,19 +33,7 @@ import {
   Loader2,
   Info,
 } from "lucide-react";
-import { loadStripe } from "@stripe/stripe-js";
-import {
-  Elements,
-  CardElement,
-  useStripe,
-  useElements,
-} from "@stripe/react-stripe-js";
 import { api } from "../lib/api";
-
-// Paid tiers are unavailable (and the Elements form never renders) without a key
-const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
-  : null;
 
 interface UpgradeModalProps {
   isOpen: boolean;
@@ -53,128 +41,6 @@ interface UpgradeModalProps {
   submission: UserSubmissionSummary | null;
   onUpgradeSuccess: () => void;
 }
-
-const StripeUpgradePaymentForm: React.FC<{
-  clientSecret: string;
-  priceCents: number;
-  tierName: string;
-  onSuccess: () => void;
-  onError: (msg: string) => void;
-  onCancel: () => void;
-}> = ({ clientSecret, priceCents, tierName, onSuccess, onError, onCancel }) => {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [isProcessing, setIsProcessing] = React.useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stripe || !elements) return;
-
-    setIsProcessing(true);
-    const cardElement = elements.getElement(CardElement);
-    if (!cardElement) {
-      setIsProcessing(false);
-      return;
-    }
-
-    try {
-      const { error, paymentIntent } = await stripe.confirmCardPayment(
-        clientSecret,
-        {
-          payment_method: {
-            card: cardElement,
-          },
-        },
-      );
-
-      if (error) {
-        onError(error.message || "Payment failed");
-        setIsProcessing(false);
-      } else if (paymentIntent && paymentIntent.status === "succeeded") {
-        onSuccess();
-      } else {
-        onSuccess();
-      }
-    } catch (err: any) {
-      onError(err?.message || "Payment error occurred");
-      setIsProcessing(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-4 rounded-lg bg-zinc-900 border border-zinc-800 space-y-3">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-zinc-400">Moving to:</span>
-          <span className="font-semibold text-violet-400">{tierName}</span>
-        </div>
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-zinc-400">Total Due:</span>
-          <span className="text-lg font-bold text-zinc-100">
-            ${(priceCents / 100).toFixed(2)}
-          </span>
-        </div>
-        <div className="pt-2 border-t border-zinc-800">
-          <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
-            Card Details
-          </label>
-          <div className="p-3 bg-zinc-950 border border-zinc-700 rounded-md">
-            <CardElement
-              options={{
-                style: {
-                  base: {
-                    fontSize: "14px",
-                    color: "#f4f4f5",
-                    "::placeholder": {
-                      color: "#71717a",
-                    },
-                  },
-                  invalid: {
-                    color: "#ef4444",
-                  },
-                },
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="p-2.5 rounded-md bg-zinc-950/80 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
-          <div className="flex items-center gap-1.5 text-zinc-300 font-medium">
-            <Info className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-            <span>Priority Queue Upgrade Notice</span>
-          </div>
-          <p className="leading-normal">
-            Priority does not guarantee airplay, review, acceptance, or a specific broadcast outcome. Hosts control their own broadcasts and may skip, decline, or remove submissions. Payments are non-refundable except where required by applicable law. See{" "}
-            <Link href="/terms#section-4" target="_blank" className="text-violet-400 hover:underline">
-              Terms of Service
-            </Link>.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-end gap-3 pt-2">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={onCancel}
-          disabled={isProcessing}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          isLoading={isProcessing}
-          disabled={!stripe || isProcessing}
-          className="gap-2"
-        >
-          <ShieldCheck className="h-4 w-4" />
-          Pay ${(priceCents / 100).toFixed(2)} & Upgrade
-        </Button>
-      </div>
-    </form>
-  );
-};
 
 export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   isOpen,
@@ -185,7 +51,6 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   const [step, setStep] = React.useState<"SELECT_TIER" | "PAYMENT" | "SUCCESS">("SELECT_TIER");
   const [quote, setQuote] = React.useState<UpgradeOptions | null>(null);
   const [selected, setSelected] = React.useState<UpgradeOption | null>(null);
-  const [clientSecret, setClientSecret] = React.useState<string | null>(null);
 
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -196,7 +61,6 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
       setStep("SELECT_TIER");
       setSelected(null);
       setQuote(null);
-      setClientSecret(null);
       setError(null);
       return;
     }
@@ -241,9 +105,11 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         idempotencyKey,
       );
 
-      if (res.clientSecret) {
-        setClientSecret(res.clientSecret);
+      if (res.checkoutUrl) {
+        // Pay on Stripe's own page; it sends them back to "My submissions"
         setStep("PAYMENT");
+        window.location.assign(res.checkoutUrl);
+        return;
       } else {
         setStep("SUCCESS");
         onUpgradeSuccess();
@@ -263,7 +129,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
       onClose={onClose}
       title={
         step === "PAYMENT"
-          ? "Complete Upgrade Payment"
+          ? "Secure Payment"
           : step === "SUCCESS"
             ? "Upgrade Succeeded!"
             : quote?.currentTier
@@ -302,20 +168,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
               </Button>
             </div>
           </div>
-        ) : step === "PAYMENT" && clientSecret && selected ? (
-          <Elements stripe={stripePromise} options={{ clientSecret }}>
-            <StripeUpgradePaymentForm
-              clientSecret={clientSecret}
-              priceCents={selected.costCents}
-              tierName={selected.name}
-              onSuccess={() => {
-                setStep("SUCCESS");
-                onUpgradeSuccess();
-              }}
-              onError={(msg) => setError(msg)}
-              onCancel={() => setStep("SELECT_TIER")}
-            />
-          </Elements>
+        ) : step === "PAYMENT" ? (
+          <div className="flex flex-col items-center justify-center py-12 space-y-3 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
+            <p className="text-sm font-semibold text-zinc-200">Taking you to Stripe to pay…</p>
+            <p className="text-xs text-zinc-400 max-w-xs">Your song keeps its place while you pay.</p>
+          </div>
         ) : (
           <div className="space-y-5">
             <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-lg text-sm space-y-1">

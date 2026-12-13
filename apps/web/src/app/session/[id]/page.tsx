@@ -322,6 +322,8 @@ export default function PublicSessionPage() {
         onClose={() => setIsSubmissionModalOpen(false)}
         sessionId={session.id}
         sessionTitle={session.stationName}
+        liveTitle={session.liveTitle}
+        moreInfo={session.moreInfo}
         onSubmissionSuccess={() => {
           fetchSessionData(true);
         }}

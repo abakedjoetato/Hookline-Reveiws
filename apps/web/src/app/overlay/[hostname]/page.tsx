@@ -7,8 +7,8 @@ import { api } from "@/lib/api";
 
 /**
  * Stream overlay for OBS (browser source). Just a card: artwork, song and
- * artist for whatever the host is playing. Transparent page, no site menus;
- * nothing shows while no song is playing.
+ * artist for whatever the host is playing, or "Waiting for tracks" when
+ * nothing is loaded. Transparent page, no site menus.
  *
  *   /overlay/<station>                 wide card (default)
  *   /overlay/<station>?layout=square   square card, art on top
@@ -18,6 +18,7 @@ import { api } from "@/lib/api";
  */
 
 interface OverlayData {
+  stationName: string;
   isLive: boolean;
   nowPlaying: {
     id: string;
@@ -79,7 +80,7 @@ export default function StationOverlayPage() {
         </div>
       ) : (
         <div className="p-4 font-sans">
-          {song && (
+          {song ? (
             <SongCard
               key={song.id}
               layout={layout}
@@ -87,7 +88,16 @@ export default function StationOverlayPage() {
               artistName={song.artistName}
               artwork={[song.artworkUrl, data?.defaultArtworkUrl].filter((u): u is string => Boolean(u))}
             />
-          )}
+          ) : data ? (
+            <SongCard
+              key="waiting"
+              layout={layout}
+              songName="Waiting for tracks"
+              artistName={data.stationName}
+              artwork={data.defaultArtworkUrl ? [data.defaultArtworkUrl] : []}
+              muted
+            />
+          ) : null}
         </div>
       )}
     </>
@@ -99,12 +109,15 @@ function SongCard({
   songName,
   artistName,
   artwork,
+  muted = false,
 }: {
   layout: "wide" | "square";
   songName: string;
   artistName: string;
   /** Images to try in order; the placeholder shows if none load. */
   artwork: string[];
+  /** The idle "Waiting for tracks" card: a little quieter than a playing song. */
+  muted?: boolean;
 }) {
   // Each new song mounts a fresh card (keyed by entry), so it animates in
   const [shown, setShown] = React.useState(false);
@@ -113,14 +126,15 @@ function SongCard({
     return () => cancelAnimationFrame(t);
   }, []);
 
-  const enter = `transition-all duration-500 ease-out ${shown ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"}`;
+  const enter = `transition-all duration-500 ease-out ${shown ? (muted ? "opacity-90" : "opacity-100") + " translate-y-0" : "opacity-0 translate-y-3"}`;
+  const titleTone = muted ? "text-zinc-200" : "text-white";
 
   if (layout === "square") {
     return (
       <div className={`w-72 overflow-hidden rounded-2xl bg-zinc-950/85 shadow-2xl ring-1 ring-white/10 backdrop-blur-md ${enter}`}>
         <Artwork sources={artwork} className="aspect-square w-full" iconSize="h-16 w-16" />
         <div className="px-4 py-3">
-          <p className="text-lg font-extrabold leading-tight text-white line-clamp-2">{songName}</p>
+          <p className={`text-lg font-extrabold leading-tight ${titleTone} line-clamp-2`}>{songName}</p>
           <p className="mt-0.5 truncate text-sm font-medium text-zinc-300">{artistName}</p>
         </div>
       </div>
@@ -131,7 +145,7 @@ function SongCard({
     <div className={`flex w-[30rem] max-w-full items-center gap-4 rounded-2xl bg-zinc-950/85 p-3 pr-6 shadow-2xl ring-1 ring-white/10 backdrop-blur-md ${enter}`}>
       <Artwork sources={artwork} className="h-24 w-24 shrink-0 rounded-xl" iconSize="h-10 w-10" />
       <div className="min-w-0">
-        <p className="text-xl font-extrabold leading-tight text-white line-clamp-2">{songName}</p>
+        <p className={`text-xl font-extrabold leading-tight ${titleTone} line-clamp-2`}>{songName}</p>
         <p className="mt-1 truncate text-base font-medium text-zinc-300">{artistName}</p>
       </div>
     </div>

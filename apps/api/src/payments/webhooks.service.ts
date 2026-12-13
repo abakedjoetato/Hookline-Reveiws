@@ -66,6 +66,8 @@ export class WebhooksService {
       ) {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         await this.handlePaymentIntentFailed(paymentIntent);
+      } else if (event.type === "checkout.session.expired") {
+        await this.handleCheckoutExpired(event.data.object as Stripe.Checkout.Session);
       } else if (event.type === "charge.refunded") {
         await this.handleChargeRefunded(event.data.object as Stripe.Charge);
       } else if (event.type === "charge.dispute.created") {
@@ -103,6 +105,7 @@ export class WebhooksService {
     // Perform all state transitions in a single atomic transaction
     await this.prisma.$transaction(async (tx) => {
       // Find the payment record
+      await this.linkCheckoutPayment(tx, paymentIntent);
       const payment = await tx.payment.findUnique({
         where: { providerPaymentId: paymentIntent.id },
         include: {
@@ -411,7 +414,27 @@ export class WebhooksService {
     });
   }
 
+  /**
+   * Payments made on Stripe's checkout page are saved against the checkout
+   * session (its payment intent doesn't exist until the person pays). The
+   * first payment-intent event links them by our payment id in the metadata.
+   */
+  private async linkCheckoutPayment(tx: any, paymentIntent: Stripe.PaymentIntent) {
+    const paymentId = paymentIntent.metadata?.paymentId;
+    if (!paymentId) return;
+    const existing = await tx.payment.findUnique({ where: { providerPaymentId: paymentIntent.id } });
+    if (existing) return;
+    const byId = await tx.payment.findUnique({ where: { id: paymentId } });
+    if (byId && byId.providerPaymentId !== paymentIntent.id) {
+      await tx.payment.update({ where: { id: byId.id }, data: { providerPaymentId: paymentIntent.id } });
+    }
+  }
+
   private async handlePaymentIntentFailed(paymentIntent: Stripe.PaymentIntent) {
+    // On Stripe's checkout page a declined card can simply be retried, so a
+    // failed attempt doesn't end the purchase; the page expiring does
+    // (checkout.session.expired).
+    if (paymentIntent.metadata?.checkout === "1") return;
     await this.prisma.$transaction(async (tx) => {
       const payment = await tx.payment.findUnique({
         where: { providerPaymentId: paymentIntent.id },
@@ -421,8 +444,27 @@ export class WebhooksService {
           },
         },
       });
+      await this.failPayment(tx, payment, paymentIntent.metadata ?? {});
+    });
+  }
 
-      if (!payment || payment.status === PaymentStatus.SETTLED) {
+  /** The person left Stripe's checkout page without paying and it expired. */
+  private async handleCheckoutExpired(session: Stripe.Checkout.Session) {
+    await this.prisma.$transaction(async (tx) => {
+      const include = { submission: { include: { queueEntry: true } } } as const;
+      const payment =
+        (await tx.payment.findUnique({ where: { providerPaymentId: session.id }, include })) ??
+        (session.metadata?.paymentId
+          ? await tx.payment.findUnique({ where: { id: session.metadata.paymentId }, include })
+          : null);
+      await this.failPayment(tx, payment, session.metadata ?? {});
+    });
+  }
+
+  /** Marks an unpaid payment failed and takes its songs out of the queue. */
+  private async failPayment(tx: any, payment: any, metadata: Record<string, string>) {
+    {
+      if (!payment || payment.status === PaymentStatus.SETTLED || payment.status === PaymentStatus.FAILED) {
         return;
       }
 
@@ -448,7 +490,7 @@ export class WebhooksService {
           },
         });
 
-        const isUpgrade = paymentIntent.metadata?.upgradeSubmissionId;
+        const isUpgrade = metadata?.upgradeSubmissionId;
         if (!isUpgrade) {
           // Never convert to free line; reject every song the payment covered
           const lead = payment.submission;
@@ -473,7 +515,7 @@ export class WebhooksService {
           }
         }
       }
-    });
+    }
   }
 
   /**

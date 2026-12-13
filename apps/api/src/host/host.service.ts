@@ -801,6 +801,22 @@ export class HostService {
     defaultPaidSubmissionsOpen: "go_live.paid_submissions_open",
   } as const;
 
+  private static readonly LIVE_TITLE_KEY = "go_live.title";
+
+  /** The live title: the on-air broadcast's, else the one saved for next time. */
+  private async liveTitle(stationId: string): Promise<string | null> {
+    const live = await this.prisma.liveSession.findFirst({
+      where: { stationId, status: { in: [LiveSessionStatus.LIVE, LiveSessionStatus.PAUSED] } },
+      orderBy: { startedAt: "desc" },
+      select: { liveTitle: true },
+    });
+    if (live?.liveTitle) return live.liveTitle;
+    const saved = await this.prisma.stationSetting.findUnique({
+      where: { stationId_key: { stationId, key: HostService.LIVE_TITLE_KEY } },
+    });
+    return saved?.value ?? null;
+  }
+
   private async goLiveDefaults(stationId: string) {
     const keys = HostService.GO_LIVE_DEFAULT_KEYS;
     const rows = await this.prisma.stationSetting.findMany({
@@ -828,6 +844,7 @@ export class HostService {
       showCurrentTrackPublicly: station.showCurrentTrackPublicly,
       ...(await this.goLiveDefaults(station.id)),
       ...(await this.artistLimits(station.id)),
+      liveTitle: await this.liveTitle(station.id),
     };
   }
 
@@ -853,6 +870,20 @@ export class HostService {
         }),
       );
     if (defaults.length) await this.prisma.$transaction(defaults);
+
+    // Live title: saved for the next broadcast, and applied to the current one
+    if (input.liveTitle !== undefined) {
+      const title = input.liveTitle.trim();
+      await this.prisma.stationSetting.upsert({
+        where: { stationId_key: { stationId: station.id, key: HostService.LIVE_TITLE_KEY } },
+        create: { id: generateUuidV7(), stationId: station.id, key: HostService.LIVE_TITLE_KEY, value: title },
+        update: { value: title },
+      });
+      await this.prisma.liveSession.updateMany({
+        where: { stationId: station.id, status: { in: [LiveSessionStatus.LIVE, LiveSessionStatus.PAUSED] } },
+        data: { liveTitle: title },
+      });
+    }
 
     // Per-person limits (null = unlimited); read live by eligibility, so they
     // apply straight away, even mid-broadcast

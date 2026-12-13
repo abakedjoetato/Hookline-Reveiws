@@ -26,6 +26,15 @@ export class UserSubmissionsController {
     return this.submissionsService.getMySubmissions(req.user.id);
   }
 
+  /** Backed out of Stripe's checkout page: release the unpaid songs now. */
+  @Post("payments/:paymentId/cancel")
+  async cancelCheckout(
+    @Req() req: RequestWithUser,
+    @Param("paymentId", ParseUUIDPipe) paymentId: string,
+  ) {
+    return this.submissionsService.cancelCheckout(req.user.id, paymentId);
+  }
+
   @Get(":submissionId/upgrade-options")
   async getUpgradeOptions(
     @Req() req: RequestWithUser,

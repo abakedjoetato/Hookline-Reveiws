@@ -278,6 +278,10 @@ export class ApiClient {
         "/submissions/mine",
       ),
 
+    /** Backed out of Stripe's checkout page: release the unpaid songs now. */
+    cancelCheckout: (paymentId: string) =>
+      this.post<{ cancelled: boolean }>(`/submissions/payments/${paymentId}/cancel`, {}),
+
     getUpgradeOptions: (submissionId: string) =>
       this.get<import("@platform/types").UpgradeOptions>(
         `/submissions/${submissionId}/upgrade-options`,

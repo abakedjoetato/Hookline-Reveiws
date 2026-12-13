@@ -13,6 +13,7 @@ describe("SubmissionsService", () => {
   let eligibilityService: SubmissionEligibilityService;
 
   const mockPrisma = {
+    user: { findUnique: vi.fn().mockResolvedValue({ email: "fan@example.com" }) },
     $transaction: vi.fn(async (cb) => {
       return cb(mockPrisma);
     }),
@@ -72,6 +73,7 @@ describe("SubmissionsService", () => {
         id: "ls_1",
         stationId: "st_1",
         station: {
+          stationName: "Emerald",
           host: {
             payoutAccounts: [{ providerAccountId: "acct_123" }],
           },
@@ -103,9 +105,10 @@ describe("SubmissionsService", () => {
   };
 
   const mockStripeService = {
-    createPaymentIntent: vi
+    createCheckoutSession: vi
       .fn()
-      .mockResolvedValue({ id: "pi_123", client_secret: "secret_123" }),
+      .mockResolvedValue({ id: "cs_123", url: "https://checkout.stripe.com/c/pay/cs_123" }),
+    expireCheckoutSession: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(async () => {
@@ -213,7 +216,7 @@ describe("SubmissionsService", () => {
       }),
     );
     expect(mockPrisma.payment.create).toHaveBeenCalled();
-    expect(result.clientSecret).toBe("secret_123");
+    expect(result.checkoutUrl).toBe("https://checkout.stripe.com/c/pay/cs_123");
     expect(result.submission.id).toBe("sub_1");
   });
 
@@ -357,10 +360,12 @@ describe("SubmissionsService", () => {
 
       const res = await service.upgradeSubmission("user_1", "sub_1", { tierSnapshotId: "ts_15" }, "upg_diff");
 
-      expect(mockStripeService.createPaymentIntent).toHaveBeenCalledWith(
-        500,
-        "acct_1",
-        expect.objectContaining({ creditCents: "1000", previousTierSnapshotId: "ts_10", tierPriceCents: "1500" }),
+      expect(mockStripeService.createCheckoutSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amountCents: 500,
+          connectedAccountId: "acct_1",
+          metadata: expect.objectContaining({ creditCents: "1000", previousTierSnapshotId: "ts_10", tierPriceCents: "1500" }),
+        }),
       );
       expect(mockPrisma.payment.create.mock.calls.at(-1)[0].data.grossAmountCents).toBe(500);
       expect(res.amountCents).toBe(500);
@@ -420,8 +425,11 @@ describe("SubmissionsService", () => {
         "idem_bundle",
       );
 
-      expect(mockStripeService.createPaymentIntent).toHaveBeenCalledTimes(1);
-      expect(mockStripeService.createPaymentIntent.mock.calls[0][0]).toBe(1500);
+      expect(mockStripeService.createCheckoutSession).toHaveBeenCalledTimes(1);
+      const checkout = mockStripeService.createCheckoutSession.mock.calls[0][0];
+      expect(checkout.amountCents).toBe(1500);
+      expect(checkout.description).toContain("Song track_a");
+      expect(checkout.description).toContain("Song track_b");
       expect(mockPrisma.payment.create).toHaveBeenCalledTimes(1);
       expect(mockPrisma.submission.create).toHaveBeenCalledTimes(2);
       expect(mockPrisma.queueEntry.create).toHaveBeenCalledTimes(2);
@@ -432,7 +440,11 @@ describe("SubmissionsService", () => {
       expect(first.bundleId).toBe(first.id);
       expect(second.bundleId).toBe(first.id);
       expect(mockPrisma.payment.create.mock.calls[0][0].data.submissionId).toBe(first.id);
-      expect(res.clientSecret).toBe("secret_123");
+      expect(res.checkoutUrl).toBe("https://checkout.stripe.com/c/pay/cs_123");
+      // Saved against the checkout page; its metadata carries our payment id
+      const payment = mockPrisma.payment.create.mock.calls[0][0].data;
+      expect(payment.providerPaymentId).toBe("cs_123");
+      expect(checkout.metadata.paymentId).toBe(payment.id);
     });
 
     it("rejects more songs than the tier includes", async () => {
@@ -446,7 +458,7 @@ describe("SubmissionsService", () => {
           "idem_too_many",
         ),
       ).rejects.toThrow("includes 2 songs");
-      expect(mockStripeService.createPaymentIntent).not.toHaveBeenCalled();
+      expect(mockStripeService.createCheckoutSession).not.toHaveBeenCalled();
     });
 
     it("rejects the same song twice in one purchase", async () => {
@@ -481,7 +493,7 @@ describe("SubmissionsService", () => {
           "idem_limit",
         ),
       ).rejects.toThrow("1 more song right now");
-      expect(mockStripeService.createPaymentIntent).not.toHaveBeenCalled();
+      expect(mockStripeService.createCheckoutSession).not.toHaveBeenCalled();
     });
 
     it("lets paid songs past the limit when the host doesn't count them", async () => {
@@ -498,6 +510,31 @@ describe("SubmissionsService", () => {
         "idem_paid_skips",
       );
       expect(mockPrisma.submission.create).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("backing out of Stripe's checkout page", () => {
+    it("closes an unpaid checkout so the songs leave the queue", async () => {
+      (mockPrisma.payment as any).findUnique = vi.fn().mockResolvedValue({
+        id: "pay_1",
+        payingUserId: "user_1",
+        status: "CREATED",
+        providerPaymentId: "cs_abc",
+      });
+      expect(await service.cancelCheckout("user_1", "pay_1")).toEqual({ cancelled: true });
+      expect(mockStripeService.expireCheckoutSession).toHaveBeenCalledWith("cs_abc");
+    });
+
+    it("leaves paid payments alone and hides other people's", async () => {
+      (mockPrisma.payment as any).findUnique = vi.fn().mockResolvedValue({
+        id: "pay_1",
+        payingUserId: "user_1",
+        status: "SETTLED",
+        providerPaymentId: "pi_abc",
+      });
+      expect(await service.cancelCheckout("user_1", "pay_1")).toEqual({ cancelled: false });
+      await expect(service.cancelCheckout("someone_else", "pay_1")).rejects.toThrow("Payment not found");
+      expect(mockStripeService.expireCheckoutSession).not.toHaveBeenCalled();
     });
   });
 });

@@ -48,6 +48,56 @@ export class StripeService {
     });
   }
 
+  /**
+   * Stripe's own checkout page for one priority purchase. The host gets the
+   * payment minus the platform fee, as with createPaymentIntent. Metadata is
+   * copied to the payment intent (plus checkout=1) so webhooks can match it.
+   * The page expires after 30 minutes (Stripe's minimum).
+   */
+  async createCheckoutSession(params: {
+    amountCents: number;
+    connectedAccountId: string;
+    productName: string;
+    description?: string;
+    successUrl: string;
+    cancelUrl: string;
+    customerEmail?: string | null;
+    metadata: Record<string, string>;
+  }): Promise<Stripe.Checkout.Session> {
+    const feeAmount = splitPayment(params.amountCents).platformCents;
+    return this.stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: params.amountCents,
+            product_data: {
+              name: params.productName.slice(0, 250),
+              ...(params.description ? { description: params.description.slice(0, 500) } : {}),
+            },
+          },
+        },
+      ],
+      payment_intent_data: {
+        application_fee_amount: feeAmount,
+        transfer_data: { destination: params.connectedAccountId },
+        metadata: { ...params.metadata, checkout: "1" },
+      },
+      metadata: params.metadata,
+      success_url: params.successUrl,
+      cancel_url: params.cancelUrl,
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+      ...(params.customerEmail ? { customer_email: params.customerEmail } : {}),
+    });
+  }
+
+  /** Closes an unpaid checkout page now (the expiry webhook then cleans up). */
+  async expireCheckoutSession(sessionId: string): Promise<void> {
+    await this.stripe.checkout.sessions.expire(sessionId);
+  }
+
   // --------------------------------------------------------------------------
   // Stripe Connect (Express accounts for hosts)
   // --------------------------------------------------------------------------
