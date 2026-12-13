@@ -43,7 +43,6 @@ export function HostPriorityTierManager() {
   const [formName, setFormName] = React.useState("");
   const [formDescription, setFormDescription] = React.useState("");
   const [formPriceDollars, setFormPriceDollars] = React.useState("5.00");
-  const [formPriorityRank, setFormPriorityRank] = React.useState(1);
   const [formColorSlot, setFormColorSlot] = React.useState("TIER_COLOR_1");
   const [formIsActive, setFormIsActive] = React.useState(true);
   const [formIsUpgradeEnabled, setFormIsUpgradeEnabled] = React.useState(true);
@@ -71,7 +70,6 @@ export function HostPriorityTierManager() {
     setFormName("");
     setFormDescription("");
     setFormPriceDollars("10.00");
-    setFormPriorityRank(tiers.length + 1);
     setFormColorSlot(COLOR_SLOT_OPTIONS[tiers.length % COLOR_SLOT_OPTIONS.length].id);
     setFormIsActive(true);
     setFormIsUpgradeEnabled(true);
@@ -85,7 +83,6 @@ export function HostPriorityTierManager() {
     setFormName(tier.name);
     setFormDescription(tier.description || "");
     setFormPriceDollars((tier.priceCents / 100).toFixed(2));
-    setFormPriorityRank(tier.priorityRank);
     setFormColorSlot(tier.colorSlot);
     setFormIsActive(tier.isActive);
     setFormIsUpgradeEnabled(tier.isUpgradeEnabled);
@@ -122,7 +119,6 @@ export function HostPriorityTierManager() {
           name: formName.trim(),
           description: formDescription.trim() || undefined,
           priceCents,
-          priorityRank: Number(formPriorityRank),
           colorSlot: formColorSlot,
           isActive: formIsActive,
           isUpgradeEnabled: trackCount > 1 ? false : formIsUpgradeEnabled,
@@ -134,7 +130,6 @@ export function HostPriorityTierManager() {
           name: formName.trim(),
           description: formDescription.trim() || undefined,
           priceCents,
-          priorityRank: Number(formPriorityRank),
           colorSlot: formColorSlot,
           isActive: formIsActive,
           isUpgradeEnabled: trackCount > 1 ? false : formIsUpgradeEnabled,
@@ -454,18 +449,10 @@ export function HostPriorityTierManager() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-zinc-300">
-                    Priority Line Rank (1 = Top priority)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    required
-                    value={formPriorityRank}
-                    onChange={(e) => setFormPriorityRank(Number(e.target.value))}
-                    className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 font-mono focus:outline-none focus:border-violet-500"
-                  />
+                  <p className="text-xs font-semibold text-zinc-300">Queue position</p>
+                  <p className="h-10 flex items-center text-xs text-zinc-500">
+                    Set by price: higher price plays first. Same price, same rank.
+                  </p>
                 </div>
               </div>
 

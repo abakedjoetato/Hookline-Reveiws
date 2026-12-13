@@ -838,6 +838,7 @@ model Station {
   profileImageKey           String?
   bannerImageKey            String?
   isPublicVisible           Boolean             @default(true)
+  historyClearedAt          DateTime?           // Host history shows songs after this (carries across broadcasts)
   acceptedContentRules      String?             @db.Text
   explicitContentAllowed    Boolean             @default(true)
   primaryStreamingPlatform  StreamingPlatform   @default(TWITCH)

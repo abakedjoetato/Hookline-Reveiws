@@ -152,6 +152,7 @@ describe("Host Manual Tier Change", () => {
     expect(mockPrisma.liveSession.update).toHaveBeenCalledWith({
       where: { id: "ls_1" },
       data: { queueRevision: { increment: 1 } },
+      select: { queueRevision: true },
     });
   });
 

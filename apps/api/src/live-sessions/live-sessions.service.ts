@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { QueueOrderingService } from "./queue-ordering/queue-ordering.service";
 import { LiveSessionsEventService } from "./live-sessions-event.service";
 import { ReorderIntent } from "./dto/live-session.dto";
@@ -16,6 +17,12 @@ import { LiveSessionStatus, QueueStatus, StreamingPlatform, WeeklyTop3Response, 
 import { getCurrentWeeklyPeriod } from "@platform/config";
 import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
 import { appendQueueEvent } from "./queue-events";
+import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
+
+/** Station setting holding the PriorityTier id that a free skip boosts songs to. */
+export const FREE_SKIP_TIER_KEY = "free_skip.tier_id";
+/** Note stored on a submission boosted by a free skip (no payment involved). */
+export const FREE_SKIP_NOTE = "Free skip";
 import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
 import { CreateLiveSessionDto, AddQueueEntryDto } from "./dto/live-session.dto";
 
@@ -455,9 +462,13 @@ export class LiveSessionsService {
     userId: string,
     id: string,
   ): Promise<import("@platform/types").HostQueueResponse> {
-    const session = await this.prisma.liveSession.findUnique({ where: { id } });
+    const session = await this.prisma.liveSession.findUnique({
+      where: { id },
+      include: { station: { select: { historyClearedAt: true } } },
+    });
     if (!session) throw new NotFoundException("Live session not found");
     if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+    const historyClearedAt = session.station?.historyClearedAt ?? null;
 
     const paidStatuses: PaymentStatus[] = [PaymentStatus.SETTLED, PaymentStatus.PARTIALLY_REFUNDED];
     const include = {
@@ -484,17 +495,11 @@ export class LiveSessionsService {
       }),
       this.prisma.queueEntry.findMany({
         where: {
-          liveSessionId: id,
+          // History carries across broadcasts until the host clears it
+          liveSession: { stationId: session.stationId },
+          ...(historyClearedAt ? { updatedAt: { gt: historyClearedAt } } : {}),
           // "Mark played" and "Load next" store played songs as MOVED_TO_HISTORY
-          status: {
-            in: [
-              QueueStatus.MOVED_TO_HISTORY,
-              QueueStatus.COMPLETED,
-              QueueStatus.SKIPPED,
-              QueueStatus.REMOVED,
-              QueueStatus.REJECTED,
-            ],
-          },
+          status: { in: HISTORY_STATUSES },
         },
         orderBy: [{ updatedAt: "desc" }],
         take: 50,
@@ -536,6 +541,7 @@ export class LiveSessionsService {
           ? { at: sub.priorityGrantedByHostAt.toISOString(), note: sub.priorityGrantNote }
           : null,
         paidOnPlatform: sub.payments.length > 0,
+        freeSkip: sub.isPriority && !sub.priorityGrantedByHostAt && sub.priorityGrantNote === FREE_SKIP_NOTE,
       };
     };
 
@@ -988,7 +994,7 @@ export class LiveSessionsService {
   async requeueFromHistory(userId: string, id: string, entryId: string) {
     return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<any[]>`
-        SELECT id, status, "hostId" FROM "live_sessions" WHERE id = ${id}::uuid FOR UPDATE
+        SELECT id, status, "hostId", "stationId" FROM "live_sessions" WHERE id = ${id}::uuid FOR UPDATE
       `;
       if (!locked.length) throw new NotFoundException("Live session not found");
       const session = locked[0];
@@ -997,8 +1003,14 @@ export class LiveSessionsService {
         throw new ConflictException("This broadcast has ended");
       }
 
-      const entry = await tx.queueEntry.findUnique({ where: { id: entryId } });
-      if (!entry || entry.liveSessionId !== id) throw new NotFoundException("Queue entry not found");
+      const entry = await tx.queueEntry.findUnique({
+        where: { id: entryId },
+        include: { liveSession: { select: { stationId: true } } },
+      });
+      // History spans the station's broadcasts, so the song may come from an earlier one
+      if (!entry || entry.liveSession.stationId !== session.stationId) {
+        throw new NotFoundException("Queue entry not found");
+      }
       const fromHistory: string[] = [
         QueueStatus.MOVED_TO_HISTORY,
         QueueStatus.COMPLETED,
@@ -1009,10 +1021,15 @@ export class LiveSessionsService {
         throw new ConflictException("Only songs in history can be put back in the queue");
       }
 
+      let rank = entry.priorityRank;
+      if (entry.liveSessionId !== id) {
+        rank = (await adoptEntryIntoSession(tx, entry, id)) ?? rank;
+      }
+
       const group = await tx.queueEntry.findMany({
         where: {
           liveSessionId: id,
-          priorityRank: entry.priorityRank,
+          priorityRank: rank,
           status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT] },
         },
         orderBy: { sortOrder: "asc" },
@@ -1227,6 +1244,20 @@ export class LiveSessionsService {
         throw new ForbiddenException("Not authorized to modify queue entries for this live session");
       }
 
+      return this.applyTierChange(tx, userId, liveSessionId, entryId, dto);
+    });
+  }
+
+  /** The tier move itself; the caller holds the broadcast's row lock. */
+  private async applyTierChange(
+    tx: any,
+    userId: string,
+    liveSessionId: string,
+    entryId: string,
+    dto: import("@platform/types").HostTierChangeInput,
+    opts: { freeSkip?: boolean } = {},
+  ) {
+    {
       const entry = await tx.queueEntry.findFirst({
         where: { id: entryId, liveSessionId },
         include: { submission: true },
@@ -1289,7 +1320,9 @@ export class LiveSessionsService {
           priorityTierSnapshotId: toFree ? null : tier!.id,
           ...(toFree
             ? { priorityGrantedByHostAt: null, priorityGrantNote: null }
-            : dto.paidOutside
+            : opts.freeSkip
+              ? { priorityGrantedByHostAt: null, priorityGrantNote: FREE_SKIP_NOTE }
+              : dto.paidOutside
               ? { priorityGrantedByHostAt: new Date(), priorityGrantNote: note }
               : {}),
         },
@@ -1309,19 +1342,183 @@ export class LiveSessionsService {
         eventType: "TIER_CHANGED",
         previousState: entry.status,
         newState: entry.status,
-        reason: dto.paidOutside
+        reason: opts.freeSkip
+          ? `Free skip: ${move}`
+          : dto.paidOutside
           ? `${move}. Paid outside TheQueue${note ? `: ${note}` : ""}`
           : note
             ? `${move}. ${note}`
             : move,
       });
-      await tx.liveSession.update({
+      const bumped = await tx.liveSession.update({
         where: { id: liveSessionId },
         data: { queueRevision: { increment: 1 } },
+        select: { queueRevision: true },
       });
+      this.events.emit(liveSessionId, "queue.tierChanged", { queueRevision: bumped.queueRevision, entryId });
 
       return { success: true };
+    }
+  }
+
+  /**
+   * The host drags a waiting song to a new spot within its own tier (or
+   * within the free line). Songs can't be dragged across tiers; use Change
+   * priority for that.
+   */
+  async reorderEntry(
+    userId: string,
+    liveSessionId: string,
+    entryId: string,
+    dto: { intent: ReorderIntent; targetEntryId?: string; expectedQueueRevision: number },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<any[]>`
+        SELECT id, "hostId", status, "queueRevision" FROM "live_sessions" WHERE id = ${liveSessionId}::uuid FOR UPDATE
+      `;
+      if (!locked.length) throw new NotFoundException("Live session not found");
+      const session = locked[0];
+      if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+      if (session.status === LiveSessionStatus.ENDED) throw new ConflictException("This broadcast has ended");
+      if (session.queueRevision !== dto.expectedQueueRevision) {
+        throw new ConflictException("The queue changed. Try again.");
+      }
+
+      const waiting = [QueueStatus.QUEUED, QueueStatus.NEXT];
+      const entry = await tx.queueEntry.findFirst({ where: { id: entryId, liveSessionId } });
+      if (!entry || !waiting.includes(entry.status as QueueStatus)) {
+        throw new NotFoundException("That song isn't waiting in the queue");
+      }
+      if (dto.targetEntryId) {
+        const target = await tx.queueEntry.findFirst({ where: { id: dto.targetEntryId, liveSessionId } });
+        if (!target || !waiting.includes(target.status as QueueStatus)) {
+          throw new NotFoundException("That song isn't waiting in the queue");
+        }
+        if (target.priorityRank !== entry.priorityRank) {
+          throw new BadRequestException("Songs can only be dragged within their own tier. Use Change priority to move tiers.");
+        }
+      }
+
+      const fullGroup = await tx.queueEntry.findMany({
+        where: { liveSessionId, priorityRank: entry.priorityRank, status: { in: waiting } },
+        orderBy: { sortOrder: "asc" },
+      });
+      if (this.queueOrderingService.isNoOp(entryId, dto.intent, fullGroup as any, dto.targetEntryId)) {
+        return { success: true, queueRevision: session.queueRevision };
+      }
+
+      let group = fullGroup.filter((e) => e.id !== entryId);
+      let placement = this.queueOrderingService.calculateNewSortOrder(dto.intent, group as any, dto.targetEntryId);
+      if (placement.needsRebalance) {
+        // Spread the group out again, then place the song
+        for (const u of this.queueOrderingService.generateRebalanceUpdates(group)) {
+          await tx.queueEntry.update({ where: { id: u.id }, data: { sortOrder: u.sortOrder } });
+        }
+        group = await tx.queueEntry.findMany({
+          where: { liveSessionId, priorityRank: entry.priorityRank, status: { in: waiting }, id: { not: entryId } },
+          orderBy: { sortOrder: "asc" },
+        });
+        placement = this.queueOrderingService.calculateNewSortOrder(dto.intent, group as any, dto.targetEntryId);
+      }
+
+      await tx.queueEntry.update({ where: { id: entryId }, data: { sortOrder: placement.midpoint! } });
+      await appendQueueEvent(tx, {
+        queueEntryId: entryId,
+        liveSessionId,
+        actingUserId: userId,
+        eventType: "REORDERED",
+        previousState: entry.status,
+        newState: entry.status,
+        reason: dto.targetEntryId ? `Moved ${dto.intent.toLowerCase()} another song` : `Moved to the ${dto.intent.toLowerCase()} of its tier`,
+      });
+      const updated = await tx.liveSession.update({
+        where: { id: liveSessionId },
+        data: { queueRevision: { increment: 1 } },
+        select: { queueRevision: true },
+      });
+      this.events.emit(liveSessionId, "queue.reordered", { queueRevision: updated.queueRevision, entryId });
+      return { success: true, queueRevision: updated.queueRevision };
     });
+  }
+
+  /**
+   * Free skip: picks a random song waiting on the free line and boosts it to
+   * the tier the host chose in Settings. No payment is involved.
+   */
+  async freeSkip(userId: string, liveSessionId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<any[]>`
+        SELECT id, "hostId", "stationId", status FROM "live_sessions" WHERE id = ${liveSessionId}::uuid FOR UPDATE
+      `;
+      if (!locked.length) throw new NotFoundException("Live session not found");
+      const session = locked[0];
+      if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+      if (session.status === LiveSessionStatus.ENDED) throw new ConflictException("This broadcast has ended");
+
+      const setting = await tx.stationSetting.findUnique({
+        where: { stationId_key: { stationId: session.stationId, key: FREE_SKIP_TIER_KEY } },
+      });
+      if (!setting?.value) {
+        throw new BadRequestException("Choose a free skip tier in Settings → Queue first");
+      }
+      const tier = await tx.livePriorityTierSnapshot.findFirst({
+        where: { liveSessionId, priorityTierId: setting.value, isActive: true },
+      });
+      if (!tier) {
+        throw new BadRequestException(
+          "Your free skip tier isn't active in this broadcast. Pick another tier in Settings → Queue.",
+        );
+      }
+
+      const candidates = await tx.queueEntry.findMany({
+        where: { liveSessionId, status: QueueStatus.QUEUED, submission: { isPriority: false } },
+        select: { id: true },
+      });
+      if (!candidates.length) throw new ConflictException("No songs are waiting on the free line");
+      const pick = candidates[randomInt(candidates.length)];
+
+      await this.applyTierChange(
+        tx,
+        userId,
+        liveSessionId,
+        pick.id,
+        { destinationType: "PRIORITY_TIER", tierSnapshotId: tier.id },
+        { freeSkip: true },
+      );
+
+      const chosen = await tx.queueEntry.findUnique({
+        where: { id: pick.id },
+        include: { submission: { include: { trackSnapshot: true, submittingUser: { select: { displayName: true, username: true } } } } },
+      });
+      const snap = chosen?.submission.trackSnapshot;
+      return {
+        success: true,
+        entryId: pick.id,
+        tierName: tier.name,
+        songName: snap?.songName ?? "Untitled Track",
+        artistName: snap?.artistName ?? "Unknown Artist",
+        submitterName:
+          chosen?.submission.submittingUser?.displayName || chosen?.submission.submittingUser?.username || "Listener",
+      };
+    });
+  }
+
+  /** Empties the host's history (it otherwise carries across broadcasts). */
+  async clearHistory(userId: string, liveSessionId: string) {
+    const session = await this.prisma.liveSession.findUnique({ where: { id: liveSessionId } });
+    if (!session) throw new NotFoundException("Live session not found");
+    if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+    await this.prisma.station.update({
+      where: { id: session.stationId },
+      data: { historyClearedAt: new Date() },
+    });
+    const updated = await this.prisma.liveSession.update({
+      where: { id: liveSessionId },
+      data: { queueRevision: { increment: 1 } },
+      select: { queueRevision: true },
+    });
+    this.events.emit(liveSessionId, "queue.historyCleared", { queueRevision: updated.queueRevision });
+    return { success: true };
   }
 
   async updateConfiguration(

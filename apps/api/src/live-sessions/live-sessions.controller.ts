@@ -25,6 +25,7 @@ import {
   LoadQueueEntryDto,
   ClearPlayerDto,
   QueueEntryActionDto,
+  ReorderQueueEntryDto,
 } from "./dto/live-session.dto";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
@@ -186,6 +187,29 @@ export class LiveSessionsController {
     @Param("entryId", ParseUUIDPipe) entryId: string,
   ) {
     return this.liveSessionsService.requeueFromHistory(req.user.id, id, entryId);
+  }
+
+  /** Drag a waiting song to a new spot within its tier. */
+  @Post(":id/queue/entries/:entryId/reorder")
+  async reorderEntry(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("entryId", ParseUUIDPipe) entryId: string,
+    @Body() dto: ReorderQueueEntryDto,
+  ) {
+    return this.liveSessionsService.reorderEntry(req.user.id, id, entryId, dto);
+  }
+
+  /** Boost a random free-line song to the host's chosen free skip tier. */
+  @Post(":id/queue/free-skip")
+  async freeSkip(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.liveSessionsService.freeSkip(req.user.id, id);
+  }
+
+  /** Empty the host's history (otherwise it carries across broadcasts). */
+  @Post(":id/history/clear")
+  async clearHistory(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.liveSessionsService.clearHistory(req.user.id, id);
   }
 
   @Post(":id/queue/player/clear")

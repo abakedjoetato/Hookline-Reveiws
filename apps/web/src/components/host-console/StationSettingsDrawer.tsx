@@ -5,6 +5,7 @@ import {
   HostStationDetail,
   HostStationSettings,
   StationBlockedUserSummary,
+  StationPriorityTier,
   StreamingPlatform,
   UpdateStationDto,
 } from "@platform/types";
@@ -41,6 +42,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   freeTracksPerArtist: 1,
   paidCountsTowardLimits: false,
   liveTitle: null,
+  freeSkipTierId: null,
 };
 
 interface Props {
@@ -107,7 +109,10 @@ export function StationSettingsDrawer({ open, initialTab = "general", station, o
 
         <div className="flex-1 overflow-y-auto p-5">
           {tab === "tiers" ? (
-            <HostPriorityTierManager />
+            <div className="space-y-6">
+              <FreeSkipTierPicker station={station} onSaved={onSaved} />
+              <HostPriorityTierManager />
+            </div>
           ) : tab === "blocked" ? (
             <BlockedList />
           ) : (
@@ -639,5 +644,74 @@ function BlockedList() {
         </ul>
       )}
     </div>
+  );
+}
+
+/** Which tier the console's Free skip button boosts a random free-line song to. */
+function FreeSkipTierPicker({
+  station,
+  onSaved,
+}: {
+  station: HostStationDetail;
+  onSaved: (station: HostStationDetail) => void;
+}) {
+  const [tiers, setTiers] = React.useState<StationPriorityTier[] | null>(null);
+  const [value, setValue] = React.useState(station.hostSettings?.freeSkipTierId ?? "");
+  const [state, setState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [message, setMessage] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    api.host
+      .getPriorityTiers()
+      .then((t) => setTiers((t || []).filter((x) => x.isActive)))
+      .catch(() => setTiers([]));
+  }, []);
+
+  const save = async (next: string) => {
+    setValue(next);
+    setState("saving");
+    setMessage(null);
+    try {
+      onSaved(await api.host.updateStation({ freeSkipTierId: next || null }));
+      setState("saved");
+    } catch (err: any) {
+      setState("error");
+      setMessage(err?.message || "Couldn't save");
+    }
+  };
+
+  return (
+    <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-2">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold text-zinc-100">Free skip</h3>
+          <p className="text-xs text-zinc-500">
+            The Free skip button in your console picks a random song from the free line and moves it up to this tier.
+            Nobody is charged.
+          </p>
+        </div>
+        {state === "saving" && <Loader2 className="h-4 w-4 animate-spin text-zinc-500" />}
+        {state === "saved" && <Check className="h-4 w-4 text-emerald-400" />}
+      </div>
+      <label htmlFor="free-skip-tier" className="sr-only">
+        Free skip tier
+      </label>
+      <select
+        id="free-skip-tier"
+        value={value}
+        disabled={tiers === null || state === "saving"}
+        onChange={(e) => save(e.target.value)}
+        className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 focus:outline-none focus:border-violet-500"
+      >
+        <option value="">{tiers === null ? "Loading tiers…" : "Off: choose a tier"}</option>
+        {(tiers ?? []).map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name} (${(t.priceCents / 100).toFixed(2)})
+          </option>
+        ))}
+      </select>
+      {tiers?.length === 0 && <p className="text-xs text-amber-400">Add an active priority tier below first.</p>}
+      {message && <p className="text-xs text-rose-400">{message}</p>}
+    </section>
   );
 }
