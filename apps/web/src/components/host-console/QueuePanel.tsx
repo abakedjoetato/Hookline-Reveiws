@@ -19,6 +19,13 @@ import {
   ListMusic,
   Undo2,
   AudioLines,
+  Shuffle,
+  Gift,
+  ChevronDown,
+  ChevronUp,
+  ChevronsUp,
+  ChevronsDown,
+  GripVertical,
 } from "lucide-react";
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
@@ -32,7 +39,17 @@ interface QueuePanelProps {
   error: string | null;
   busyKey: string | null;
   onAction: (action: QueueAction, entry: HostQueueEntry) => void;
+  /** Boost a random free-line song to the host's free skip tier */
+  onFreeSkip?: () => void;
+  /** Whether a free skip tier is chosen in Settings */
+  freeSkipReady?: boolean;
+  onOpenFreeSkipSettings?: () => void;
+  onClearHistory?: () => void;
+  /** Move a waiting song within its tier (drag and drop, or the menu) */
+  onReorder?: (entry: HostQueueEntry, intent: ReorderIntent, target?: HostQueueEntry) => void;
 }
+
+export type ReorderIntent = "BEFORE" | "AFTER" | "TOP" | "BOTTOM";
 
 const HISTORY_LABEL: Record<string, { text: string; className: string }> = {
   MOVED_TO_HISTORY: { text: "Played", className: "text-emerald-400" },
@@ -42,7 +59,22 @@ const HISTORY_LABEL: Record<string, { text: string; className: string }> = {
   REJECTED: { text: "Rejected", className: "text-rose-400" },
 };
 
-export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: QueuePanelProps) {
+export function QueuePanel({
+  isLive,
+  data,
+  loading,
+  error,
+  busyKey,
+  onAction,
+  onFreeSkip,
+  freeSkipReady,
+  onOpenFreeSkipSettings,
+  onClearHistory,
+  onReorder,
+}: QueuePanelProps) {
+  // Drag and drop: songs move within their own tier only
+  const [dragId, setDragId] = React.useState<string | null>(null);
+  const [dropAt, setDropAt] = React.useState<{ id: string; pos: "before" | "after" } | null>(null);
   const [tab, setTab] = React.useState<"queue" | "history">("queue");
   const [filter, setFilter] = React.useState("");
 
@@ -54,6 +86,7 @@ export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: 
   );
   const playing = React.useMemo(() => (data?.active ?? []).find((e) => e.status === "PLAYING") ?? null, [data]);
   const history = data?.history ?? [];
+  const freeLineCount = waiting.filter((e) => !e.isPriority && e.status === "QUEUED").length;
   const source = tab === "queue" ? waiting : history;
 
   const q = filter.trim().toLowerCase();
@@ -78,6 +111,48 @@ export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: 
         </TabButton>
       </div>
 
+      {/* Tab actions */}
+      {isLive && tab === "queue" && onFreeSkip && (
+        <div className="px-3 pt-3 -mb-1">
+          {freeSkipReady ? (
+            <button
+              type="button"
+              onClick={onFreeSkip}
+              disabled={busyKey === "free-skip" || freeLineCount === 0}
+              title={freeLineCount === 0 ? "No songs waiting on the free line" : "Move a random free-line song up for free"}
+              className="w-full inline-flex items-center justify-center gap-2 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold hover:bg-emerald-500/25 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {busyKey === "free-skip" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Shuffle className="h-3.5 w-3.5" />}
+              Free skip
+              <span className="font-normal text-emerald-400/80">
+                · {freeLineCount} on free line
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenFreeSkipSettings}
+              className="w-full inline-flex items-center justify-center gap-2 h-9 rounded-lg border border-dashed border-zinc-700 text-zinc-400 text-xs font-semibold hover:text-zinc-200 hover:border-zinc-500"
+            >
+              <Shuffle className="h-3.5 w-3.5" /> Set up Free skip
+            </button>
+          )}
+        </div>
+      )}
+      {isLive && tab === "history" && onClearHistory && history.length > 0 && (
+        <div className="px-3 pt-3 -mb-1 flex justify-end">
+          <button
+            type="button"
+            onClick={onClearHistory}
+            disabled={busyKey === "clear-history"}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10 disabled:opacity-40"
+          >
+            {busyKey === "clear-history" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            Clear history
+          </button>
+        </div>
+      )}
+
       {/* Filter */}
       <div className="p-3">
         <label className="relative block">
@@ -98,7 +173,7 @@ export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: 
           <EmptyState
             icon={<Radio className="h-6 w-6" />}
             title="Queue opens when you go live"
-            body="Set up your priority tiers and station settings now. They're saved for your next broadcast."
+            body="Songs still waiting and your history carry over to your next broadcast."
           />
         ) : loading ? (
           <div className="flex items-center justify-center py-16 text-zinc-500">
@@ -129,6 +204,43 @@ export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: 
                 position={index + 1}
                 busyKey={busyKey}
                 onAction={onAction}
+                tierSiblings={rows.filter((e) => e.priorityRank === entry.priorityRank)}
+                onReorder={onReorder}
+                drag={
+                  onReorder && !q
+                    ? {
+                        dragging: dragId === entry.id,
+                        dropPos: dropAt?.id === entry.id ? dropAt.pos : null,
+                        blocked:
+                          dragId !== null &&
+                          dragId !== entry.id &&
+                          rows.find((e) => e.id === dragId)?.priorityRank !== entry.priorityRank,
+                        onStart: () => setDragId(entry.id),
+                        onEnd: () => {
+                          setDragId(null);
+                          setDropAt(null);
+                        },
+                        onOver: (pos) => {
+                          const dragged = rows.find((e) => e.id === dragId);
+                          if (!dragged || dragged.id === entry.id || dragged.priorityRank !== entry.priorityRank) {
+                            setDropAt(null);
+                            return false;
+                          }
+                          setDropAt((d) => (d?.id === entry.id && d.pos === pos ? d : { id: entry.id, pos }));
+                          return true;
+                        },
+                        onDrop: () => {
+                          const dragged = rows.find((e) => e.id === dragId);
+                          const pos = dropAt?.id === entry.id ? dropAt.pos : null;
+                          setDragId(null);
+                          setDropAt(null);
+                          if (dragged && pos && dragged.id !== entry.id && dragged.priorityRank === entry.priorityRank) {
+                            onReorder(dragged, pos === "before" ? "BEFORE" : "AFTER", entry);
+                          }
+                        },
+                      }
+                    : undefined
+                }
               />
             ) : (
               <HistoryRow key={entry.id} entry={entry} isLive={isLive} busyKey={busyKey} onAction={onAction} />
@@ -176,23 +288,99 @@ function EmptyState({ icon, title, body }: { icon: React.ReactNode; title: strin
   );
 }
 
+interface RowDrag {
+  dragging: boolean;
+  dropPos: "before" | "after" | null;
+  /** Something from another tier is being dragged */
+  blocked: boolean;
+  onStart: () => void;
+  onEnd: () => void;
+  /** Returns whether a drop is allowed here */
+  onOver: (pos: "before" | "after") => boolean;
+  onDrop: () => void;
+}
+
 function QueueRow({
   entry,
   position,
   busyKey,
   onAction,
+  tierSiblings,
+  onReorder,
+  drag,
 }: {
   entry: HostQueueEntry;
   position: number;
   busyKey: string | null;
   onAction: (action: QueueAction, entry: HostQueueEntry) => void;
+  tierSiblings: HostQueueEntry[];
+  onReorder?: (entry: HostQueueEntry, intent: ReorderIntent, target?: HostQueueEntry) => void;
+  drag?: RowDrag;
 }) {
   const isNext = entry.status === "NEXT";
-  const busy = (a: QueueAction) => busyKey === `${a}:${entry.id}`;
+  const idx = tierSiblings.findIndex((e) => e.id === entry.id);
+  const above = idx > 0 ? tierSiblings[idx - 1] : null;
+  const below = idx >= 0 && idx < tierSiblings.length - 1 ? tierSiblings[idx + 1] : null;
+  const moveItems: MenuItem[] =
+    onReorder && tierSiblings.length > 1
+      ? [
+          ...(above
+            ? [
+                { label: "Move up", hint: "Within its tier", icon: <ChevronUp className="h-3.5 w-3.5" />, onSelect: () => onReorder(entry, "BEFORE", above) },
+                { label: "Move to top of tier", icon: <ChevronsUp className="h-3.5 w-3.5" />, onSelect: () => onReorder(entry, "TOP") },
+              ]
+            : []),
+          ...(below
+            ? [
+                { label: "Move down", hint: "Within its tier", icon: <ChevronDown className="h-3.5 w-3.5" />, onSelect: () => onReorder(entry, "AFTER", below) },
+                { label: "Move to bottom of tier", icon: <ChevronsDown className="h-3.5 w-3.5" />, onSelect: () => onReorder(entry, "BOTTOM") },
+              ]
+            : []),
+          { divider: true } as MenuItem,
+        ]
+      : [];
 
   return (
     <article
-      className={`group relative rounded-lg border p-2.5 transition-colors ${
+      draggable={Boolean(drag)}
+      onDragStart={(e) => {
+        if (!drag) return;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", entry.id);
+        drag.onStart();
+      }}
+      onDragEnd={() => drag?.onEnd()}
+      onDragOver={(e) => {
+        if (!drag) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        const pos = e.clientY < r.top + r.height / 2 ? "before" : "after";
+        if (drag.onOver(pos)) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+        } else {
+          e.dataTransfer.dropEffect = "none";
+        }
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        drag?.onDrop();
+      }}
+      // Double-click a song to load it into the player straight away
+      onDoubleClick={(e) => {
+        if ((e.target as HTMLElement).closest("button, a, input")) return;
+        window.getSelection()?.removeAllRanges();
+        onAction("load", entry);
+      }}
+      title="Double-click to play now"
+      className={`group relative rounded-lg border p-2.5 transition-[colors,opacity] cursor-pointer select-none ${
+        drag?.dragging ? "opacity-40" : drag?.blocked ? "opacity-50" : ""
+      } ${
+        drag?.dropPos === "before"
+          ? "shadow-[0_-3px_0_0_rgb(139_92_246)]"
+          : drag?.dropPos === "after"
+            ? "shadow-[0_3px_0_0_rgb(139_92_246)]"
+            : ""
+      } ${
         isNext
           ? "border-violet-500/60 bg-violet-500/10"
           : "border-zinc-800/80 bg-zinc-900/60 hover:border-zinc-700"
@@ -206,6 +394,12 @@ function QueueRow({
         >
           {position}
         </span>
+        {drag && (
+          <GripVertical
+            className="hidden lg:block mt-1.5 -ml-1.5 h-4 w-4 shrink-0 text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing"
+            aria-hidden
+          />
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
@@ -228,6 +422,14 @@ function QueueRow({
             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
               {entry.tierName || (entry.isPriority ? "Priority" : "Free Line")}
             </span>
+            {entry.freeSkip && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
+                title="Moved up for free with Free skip"
+              >
+                <Gift className="h-3 w-3 shrink-0" /> Free skip
+              </span>
+            )}
             {entry.hostGrant && (
               <span
                 className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-emerald-600/40 bg-emerald-500/10 text-emerald-300 max-w-[12rem]"
@@ -246,65 +448,147 @@ function QueueRow({
         </span>
       </div>
 
-      {/* Actions: a row on touch screens; on desktop they float over the row on hover/focus */}
-      <div className="mt-2 flex flex-wrap items-center gap-1 lg:flex-nowrap lg:mt-0 lg:absolute lg:right-2 lg:bottom-2 lg:rounded-lg lg:bg-zinc-950/95 lg:p-1 lg:shadow-lg lg:ring-1 lg:ring-zinc-800 lg:opacity-0 lg:pointer-events-none lg:group-hover:opacity-100 lg:group-hover:pointer-events-auto lg:group-focus-within:opacity-100 lg:group-focus-within:pointer-events-auto transition-opacity">
-        <RowButton label="Play now" tone="primary" busy={busy("load")} onClick={() => onAction("load", entry)}>
-          <Play className="h-3 w-3 fill-current" />
-        </RowButton>
-        {!isNext && (
-          <RowButton label="Make next up" busy={busy("next")} onClick={() => onAction("next", entry)}>
-            <ArrowUpToLine className="h-3 w-3" />
-          </RowButton>
-        )}
-        <RowButton label="Change priority" busy={busy("priority")} onClick={() => onAction("priority", entry)}>
-          <ArrowUpDown className="h-3 w-3" />
-        </RowButton>
-        <RowButton label="Mark played" busy={busy("complete")} onClick={() => onAction("complete", entry)}>
-          <CheckCircle2 className="h-3 w-3" />
-        </RowButton>
-        <RowButton label="Skip" busy={busy("skip")} onClick={() => onAction("skip", entry)}>
-          <SkipForward className="h-3 w-3" />
-        </RowButton>
-        <RowButton label="Remove" tone="danger" busy={busy("remove")} onClick={() => onAction("remove", entry)}>
-          <Trash2 className="h-3 w-3" />
-        </RowButton>
-        <RowButton label={`Block ${entry.submitterName}`} tone="danger" busy={busy("block")} onClick={() => onAction("block", entry)}>
-          <Ban className="h-3 w-3" />
-        </RowButton>
+      {/* Actions: one menu with plain-text options */}
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className="text-[10px] text-zinc-600 hidden lg:inline">Double-click to play · drag to reorder</span>
+        <RowMenu
+          busy={Boolean(busyKey?.endsWith(`:${entry.id}`))}
+          items={[
+            { label: "Play now", hint: "Load into the player", icon: <Play className="h-3.5 w-3.5" />, onSelect: () => onAction("load", entry) },
+            ...(!isNext
+              ? [{ label: "Make next up", hint: "Play after the current song", icon: <ArrowUpToLine className="h-3.5 w-3.5" />, onSelect: () => onAction("next", entry) }]
+              : []),
+            ...moveItems,
+            { label: "Change priority", hint: "Move to another tier", icon: <ArrowUpDown className="h-3.5 w-3.5" />, onSelect: () => onAction("priority", entry) },
+            { label: "Mark played", hint: "Send to history as played", icon: <CheckCircle2 className="h-3.5 w-3.5" />, onSelect: () => onAction("complete", entry) },
+            { label: "Skip", hint: "Send to history as skipped", icon: <SkipForward className="h-3.5 w-3.5" />, onSelect: () => onAction("skip", entry) },
+            { divider: true },
+            { label: "Remove from queue", icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("remove", entry) },
+            { label: `Block ${entry.submitterName}`, hint: "Stop them submitting to you", icon: <Ban className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("block", entry) },
+          ]}
+        />
       </div>
     </article>
   );
 }
 
-function RowButton({
-  label,
-  tone = "default",
-  busy,
-  onClick,
-  children,
-}: {
-  label: string;
-  tone?: "default" | "primary" | "danger";
-  busy: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  const tones = {
-    default: "text-zinc-300 bg-zinc-800 hover:bg-zinc-700",
-    primary: "text-white bg-violet-600 hover:bg-violet-500",
-    danger: "text-zinc-400 bg-zinc-800 hover:bg-rose-950 hover:text-rose-300",
+type MenuItem =
+  | { divider: true }
+  | { divider?: false; label: string; hint?: string; icon: React.ReactNode; danger?: boolean; onSelect: () => void };
+
+/**
+ * A row's actions as a dropdown of plain-text options. The menu is fixed to
+ * the viewport so the scrolling queue never clips it.
+ */
+function RowMenu({ items, busy }: { items: MenuItem[]; busy: boolean }) {
+  const [open, setOpen] = React.useState(false);
+  const [pos, setPos] = React.useState<{ top: number; right: number; up: boolean }>({ top: 0, right: 0, up: false });
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+
+  const place = React.useCallback(() => {
+    const r = buttonRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const up = window.innerHeight - r.bottom < 320;
+    setPos({ top: up ? r.top - 4 : r.bottom + 4, right: window.innerWidth - r.right, up });
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    place();
+    const close = (e: Event) => {
+      if (menuRef.current?.contains(e.target as Node) || buttonRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    const onScroll = () => setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onScroll);
+    window.addEventListener("scroll", onScroll, true);
+    menuRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open, place]);
+
+  const moveFocus = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const options = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? []);
+    const i = options.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === "ArrowDown" ? (i + 1) % options.length : (i - 1 + options.length) % options.length;
+    options[next]?.focus();
   };
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={busy}
-      title={label}
-      className={`inline-flex shrink-0 items-center gap-1 h-8 lg:h-7 px-2 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors disabled:opacity-50 ${tones[tone]}`}
-    >
-      {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : children}
-      <span className="lg:sr-only">{label}</span>
-    </button>
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy}
+        onClick={() => setOpen((o) => !o)}
+        className={`inline-flex items-center gap-1.5 h-8 lg:h-7 pl-2.5 pr-2 rounded-md text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+          open ? "bg-violet-600 text-white" : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+        }`}
+      >
+        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+        Actions
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div
+          ref={menuRef}
+          role="menu"
+          onKeyDown={moveFocus}
+          style={{
+            position: "fixed",
+            right: pos.right,
+            ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
+          }}
+          className="z-50 w-60 rounded-xl border border-zinc-700 bg-zinc-900 p-1 shadow-2xl shadow-black/60"
+        >
+          {items.map((item, i) =>
+            item.divider ? (
+              <div key={`d${i}`} className="my-1 h-px bg-zinc-800" role="separator" />
+            ) : (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  item.onSelect();
+                }}
+                className={`w-full flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none transition-colors ${
+                  item.danger
+                    ? "text-rose-300 hover:bg-rose-500/10 focus:bg-rose-500/10"
+                    : "text-zinc-100 hover:bg-zinc-800 focus:bg-zinc-800"
+                }`}
+              >
+                <span className={`mt-0.5 shrink-0 ${item.danger ? "text-rose-400" : "text-zinc-400"}`}>{item.icon}</span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-semibold leading-tight truncate">{item.label}</span>
+                  {item.hint && <span className="block text-[11px] text-zinc-500 leading-tight mt-0.5">{item.hint}</span>}
+                </span>
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

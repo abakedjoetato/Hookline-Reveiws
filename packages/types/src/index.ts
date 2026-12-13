@@ -358,6 +358,8 @@ export interface HostQueueEntry extends PublicQueueEntry {
   hostGrant?: { at: string; note: string | null } | null;
   /** True when someone paid through TheQueue for this song. */
   paidOnPlatform?: boolean;
+  /** Boosted for free by the host's Free skip button */
+  freeSkip?: boolean;
 }
 
 /** A priority tier in this broadcast, for the host's "change priority" picker. */
@@ -920,6 +922,17 @@ export interface HostStationSettings {
   paidCountsTowardLimits: boolean;
   /** The current broadcast's title when live, else the saved title for the next one. */
   liveTitle: string | null;
+  /** Station priority tier a free skip boosts a random free-line song to. null = not set. */
+  freeSkipTierId: string | null;
+}
+
+export interface FreeSkipResponse {
+  success: boolean;
+  entryId: string;
+  tierName: string;
+  songName: string;
+  artistName: string;
+  submitterName: string;
 }
 
 export type HostStationDetail = StationSummary & {
@@ -1073,7 +1086,8 @@ export interface CreateStationPriorityTierDto {
   name: string;
   description?: string | null;
   priceCents: number;
-  priorityRank: number;
+  /** Ignored: rank is set from price */
+  priorityRank?: number;
   colorSlot: string;
   isActive?: boolean;
   isUpgradeEnabled?: boolean;

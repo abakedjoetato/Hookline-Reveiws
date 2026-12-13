@@ -11,7 +11,8 @@ describe("Putting a song from history back in the queue", () => {
     $transaction: vi.fn(async (cb: any) => cb(prisma)),
     $queryRaw: vi.fn(),
     queueEntry: { findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
-    submission: { update: vi.fn() },
+    submission: { update: vi.fn(), findUnique: vi.fn().mockResolvedValue({ priorityTierSnapshot: { priorityTierId: "tier_gold" } }) },
+    livePriorityTierSnapshot: { findMany: vi.fn().mockResolvedValue([{ id: "snap_new", priorityTierId: "tier_gold", priorityRank: 3 }]) },
     liveSession: { update: vi.fn().mockResolvedValue({ queueRevision: 8, lastEventSequence: 3 }) },
     queueEvent: { create: vi.fn() },
   };
@@ -19,7 +20,7 @@ describe("Putting a song from history back in the queue", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    prisma.$queryRaw.mockResolvedValue([{ id: "ls_1", status: "LIVE", hostId: "host_1" }]);
+    prisma.$queryRaw.mockResolvedValue([{ id: "ls_1", status: "LIVE", hostId: "host_1", stationId: "st_1" }]);
     prisma.liveSession.update.mockResolvedValue({ queueRevision: 8, lastEventSequence: 3 });
     const module = await Test.createTestingModule({
       providers: [
@@ -39,6 +40,7 @@ describe("Putting a song from history back in the queue", () => {
       submissionId: "sub_1",
       status: "MOVED_TO_HISTORY",
       priorityRank: 2,
+      liveSession: { stationId: "st_1" },
     });
     await service.requeueFromHistory("host_1", "ls_1", "qe_1");
     expect(prisma.queueEntry.findMany).toHaveBeenCalledWith(
@@ -52,16 +54,46 @@ describe("Putting a song from history back in the queue", () => {
     expect(prisma.queueEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ eventType: "REQUEUED" }) });
   });
 
+  it("brings back a song from an earlier broadcast into this one", async () => {
+    prisma.queueEntry.findUnique.mockResolvedValue({
+      id: "qe_old",
+      liveSessionId: "ls_old",
+      submissionId: "sub_old",
+      status: "SKIPPED",
+      priorityRank: 2,
+      liveSession: { stationId: "st_1" },
+    });
+    await service.requeueFromHistory("host_1", "ls_1", "qe_old");
+    expect(prisma.queueEntry.update).toHaveBeenCalledWith({
+      where: { id: "qe_old" },
+      data: { liveSessionId: "ls_1", carryoverFromSessionId: "ls_old", priorityRank: 3 },
+    });
+    expect(prisma.submission.update).toHaveBeenCalledWith({
+      where: { id: "sub_old" },
+      data: { liveSessionId: "ls_1", priorityTierSnapshotId: "snap_new" },
+    });
+  });
+
+  it("won't take a song from another station's history", async () => {
+    prisma.queueEntry.findUnique.mockResolvedValue({
+      id: "qe_x",
+      liveSessionId: "ls_x",
+      status: "MOVED_TO_HISTORY",
+      liveSession: { stationId: "st_other" },
+    });
+    await expect(service.requeueFromHistory("host_1", "ls_1", "qe_x")).rejects.toThrow("not found");
+  });
+
   it("refuses songs that aren't in history, other hosts, and ended broadcasts", async () => {
-    prisma.queueEntry.findUnique.mockResolvedValue({ id: "qe_1", liveSessionId: "ls_1", status: "QUEUED" });
+    prisma.queueEntry.findUnique.mockResolvedValue({ id: "qe_1", liveSessionId: "ls_1", status: "QUEUED", liveSession: { stationId: "st_1" } });
     await expect(service.requeueFromHistory("host_1", "ls_1", "qe_1")).rejects.toThrow("Only songs in history");
 
-    prisma.queueEntry.findUnique.mockResolvedValue({ id: "qe_1", liveSessionId: "ls_1", status: "REJECTED" });
+    prisma.queueEntry.findUnique.mockResolvedValue({ id: "qe_1", liveSessionId: "ls_1", status: "REJECTED", liveSession: { stationId: "st_1" } });
     await expect(service.requeueFromHistory("host_1", "ls_1", "qe_1")).rejects.toThrow("Only songs in history");
 
     await expect(service.requeueFromHistory("someone_else", "ls_1", "qe_1")).rejects.toThrow("do not own");
 
-    prisma.$queryRaw.mockResolvedValue([{ id: "ls_1", status: "ENDED", hostId: "host_1" }]);
+    prisma.$queryRaw.mockResolvedValue([{ id: "ls_1", status: "ENDED", hostId: "host_1", stationId: "st_1" }]);
     await expect(service.requeueFromHistory("host_1", "ls_1", "qe_1")).rejects.toThrow("has ended");
   });
 });

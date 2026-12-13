@@ -46,6 +46,8 @@ import { PlatformSettingsService } from "../platform/platform-settings.service";
 import { LiveSessionsService } from "../live-sessions/live-sessions.service";
 import { LiveSessionsEventService } from "../live-sessions/live-sessions-event.service";
 import { ImagesService } from "../storage/images.service";
+import { carryOverQueue } from "../live-sessions/carry-over";
+import { FREE_SKIP_TIER_KEY } from "../live-sessions/live-sessions.service";
 
 type Tx = Omit<PrismaClient, "$connect" | "$disconnect" | "$on" | "$transaction" | "$extends">;
 
@@ -845,7 +847,15 @@ export class HostService {
       ...(await this.goLiveDefaults(station.id)),
       ...(await this.artistLimits(station.id)),
       liveTitle: await this.liveTitle(station.id),
+      freeSkipTierId: await this.freeSkipTierId(station.id),
     };
+  }
+
+  private async freeSkipTierId(stationId: string): Promise<string | null> {
+    const row = await this.prisma.stationSetting.findUnique({
+      where: { stationId_key: { stationId, key: FREE_SKIP_TIER_KEY } },
+    });
+    return row?.value || null;
   }
 
   private async artistLimits(stationId: string) {
@@ -908,6 +918,22 @@ export class HostService {
       );
     }
     if (limitWrites.length) await this.prisma.$transaction(limitWrites);
+
+    // Free skip tier: must be one of this station's tiers
+    if (input.freeSkipTierId !== undefined) {
+      if (input.freeSkipTierId) {
+        const tier = await this.prisma.priorityTier.findFirst({
+          where: { id: input.freeSkipTierId, stationId: station.id, deletedAt: null },
+        });
+        if (!tier) throw new BadRequestException("That tier doesn't belong to your station");
+      }
+      const value = input.freeSkipTierId ?? "";
+      await this.prisma.stationSetting.upsert({
+        where: { stationId_key: { stationId: station.id, key: FREE_SKIP_TIER_KEY } },
+        create: { id: generateUuidV7(), stationId: station.id, key: FREE_SKIP_TIER_KEY, value },
+        update: { value },
+      });
+    }
 
     const visibility = (
       [
@@ -1059,6 +1085,7 @@ export class HostService {
     const freeLineOpen = input.freeLineOpen ?? saved.defaultFreeLineOpen;
     const paidSubmissionsOpen = input.paidSubmissionsOpen ?? saved.defaultPaidSubmissionsOpen;
 
+    await this.rerankTiersByPrice(station.id);
     const { sessionId, endedIds } = await this.prisma.$transaction(async (tx) => {
       // Serialize go-live per host
       await tx.$queryRaw`SELECT id FROM "host_profiles" WHERE id = ${hostProfile.id}::uuid FOR UPDATE`;
@@ -1155,6 +1182,8 @@ export class HostService {
           },
         });
       }
+      // Songs still waiting from earlier broadcasts carry into this one
+      await carryOverQueue(tx, station.id, id);
       return { sessionId: id, endedIds: stale.map((s) => s.id) };
     });
 
@@ -1274,7 +1303,7 @@ export class HostService {
         name: input.name.trim(),
         description: input.description?.trim() || null,
         priceCents: input.priceCents,
-        priorityRank: input.priorityRank,
+        priorityRank: 1, // set from price by rerankTiersByPrice below
         colorSlot: input.colorSlot,
         isActive: input.isActive ?? true,
         trackCount: input.trackCount ?? 1,
@@ -1283,7 +1312,8 @@ export class HostService {
         displayOrder: (last?.displayOrder ?? 0) + 1,
       },
     });
-    return this.toTier(tier);
+    await this.rerankTiersByPrice(station.id);
+    return this.toTier(await this.prisma.priorityTier.findUniqueOrThrow({ where: { id: tier.id } }));
   }
 
   private async ownedTier(stationId: string, tierId: string) {
@@ -1304,7 +1334,6 @@ export class HostService {
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
         ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
         ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
-        ...(input.priorityRank !== undefined ? { priorityRank: input.priorityRank } : {}),
         ...(input.colorSlot !== undefined ? { colorSlot: input.colorSlot } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.isUpgradeEnabled !== undefined ? { isUpgradeEnabled: input.isUpgradeEnabled } : {}),
@@ -1313,7 +1342,26 @@ export class HostService {
         ...(input.sortOrder !== undefined ? { displayOrder: input.sortOrder } : {}),
       },
     });
-    return this.toTier(updated);
+    if (input.priceCents !== undefined) await this.rerankTiersByPrice(station.id);
+    return this.toTier(await this.prisma.priorityTier.findUniqueOrThrow({ where: { id: updated.id } }));
+  }
+
+  /**
+   * Tier rank follows price: the cheapest tier is rank 1 and each higher price
+   * ranks higher. Tiers with the same price share a rank. Broadcasts already
+   * on air keep their snapshot; the next go-live picks up the new ranks.
+   */
+  private async rerankTiersByPrice(stationId: string) {
+    const tiers = await this.prisma.priorityTier.findMany({
+      where: { stationId, deletedAt: null },
+      select: { id: true, priceCents: true, priorityRank: true },
+    });
+    const prices = [...new Set(tiers.map((t) => t.priceCents))].sort((a, b) => a - b);
+    const writes = tiers
+      .map((t) => ({ id: t.id, rank: prices.indexOf(t.priceCents) + 1, old: t.priorityRank }))
+      .filter((t) => t.rank !== t.old)
+      .map((t) => this.prisma.priorityTier.update({ where: { id: t.id }, data: { priorityRank: t.rank } }));
+    if (writes.length) await this.prisma.$transaction(writes);
   }
 
   /** Soft delete: past sessions and payments still reference the tier. */
@@ -1324,6 +1372,7 @@ export class HostService {
       where: { id: tierId },
       data: { deletedAt: new Date(), isActive: false },
     });
+    await this.rerankTiersByPrice(station.id);
     return { success: true, message: "Tier removed. It stays on past broadcasts." };
   }
 

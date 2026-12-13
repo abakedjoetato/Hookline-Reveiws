@@ -113,6 +113,29 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     run(key, calls[action], "That didn't work. Try again.");
   };
 
+  const freeSkip = async () => {
+    if (!sessionId) return;
+    setBusyKey("free-skip");
+    try {
+      const r = await api.liveSessions.freeSkip(sessionId);
+      setNotice({
+        tone: "info",
+        text: `Free skip: "${r.songName}" by ${r.artistName} (from ${r.submitterName}) moved up to ${r.tierName}.`,
+      });
+    } catch (err: any) {
+      setNotice({ tone: "error", text: err?.message || "Free skip didn't work. Try again." });
+    } finally {
+      setBusyKey(null);
+      bump();
+    }
+  };
+
+  const clearHistory = () => {
+    if (!sessionId) return;
+    if (!window.confirm("Clear your history? Played and skipped songs will no longer be listed.")) return;
+    run("clear-history", () => api.liveSessions.clearHistory(sessionId), "Couldn't clear history");
+  };
+
   const currentEntryId = nowPlaying.data?.currentQueueEntryId ?? null;
   const waitingCount = (queue.data?.active ?? []).filter((e) => e.status !== "PLAYING").length;
 
@@ -148,7 +171,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   };
 
   const endBroadcast = async () => {
-    if (!window.confirm("End your broadcast? Submissions close and the queue is archived.")) return;
+    if (!window.confirm("End your broadcast? Submissions close. Songs still waiting and your history carry over to your next broadcast.")) return;
     setEnding(true);
     try {
       await api.host.goOffline();
@@ -234,6 +257,18 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             error={queue.error}
             busyKey={busyKey}
             onAction={onQueueAction}
+            onFreeSkip={freeSkip}
+            freeSkipReady={Boolean(station.hostSettings?.freeSkipTierId)}
+            onOpenFreeSkipSettings={() => setSettingsTab("tiers")}
+            onClearHistory={clearHistory}
+            onReorder={(entry, intent, target) => {
+              if (!sessionId || revision === undefined) return;
+              run(
+                `reorder:${entry.id}`,
+                () => api.liveSessions.reorderEntry(sessionId, entry.id, { intent, targetEntryId: target?.id, expectedQueueRevision: revision }),
+                "Couldn't move that song",
+              );
+            }}
           />
         </div>
         <div className="order-1 lg:order-2 min-h-0">

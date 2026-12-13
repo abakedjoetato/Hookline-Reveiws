@@ -202,6 +202,15 @@ export class ApiClient {
     /** Put a song from history back in the queue (end of its group). */
     requeueEntry: (id: string, entryId: string) =>
       this.post<{ success: boolean }>(`/live-sessions/${id}/queue/entries/${entryId}/requeue`, {}),
+    reorderEntry: (
+      id: string,
+      entryId: string,
+      data: { intent: "BEFORE" | "AFTER" | "TOP" | "BOTTOM"; targetEntryId?: string; expectedQueueRevision: number },
+    ) => this.post<{ success: boolean; queueRevision: number }>(`/live-sessions/${id}/queue/entries/${entryId}/reorder`, data),
+    freeSkip: (id: string) =>
+      this.post<import("@platform/types").FreeSkipResponse>(`/live-sessions/${id}/queue/free-skip`, {}),
+    clearHistory: (id: string) =>
+      this.post<{ success: boolean }>(`/live-sessions/${id}/history/clear`, {}),
 
     clearPlayer: (id: string, expectedQueueRevision?: number) =>
       this.post<{ success: boolean }>(

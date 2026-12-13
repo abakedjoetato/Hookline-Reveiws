@@ -831,6 +831,8 @@ export const updateStationSchema = z.object({
   maxTotalPerArtist: perArtistLimitSchema,
   freeTracksPerArtist: perArtistLimitSchema,
   paidCountsTowardLimits: z.boolean().optional(),
+  // Station priority tier for the Free skip button; null clears it
+  freeSkipTierId: z.string().uuid().nullable().optional(),
 });
 
 export type UpdateStationInput = z.infer<typeof updateStationSchema>;
@@ -968,7 +970,8 @@ export const createStationPriorityTierSchema = z.object({
   description: z.string().max(300).optional().nullable(),
   // $2.00 floor: Stripe fees come out of the platform's 15%, so cheaper tiers lose money
   priceCents: z.number().int().min(200, "Price must be at least $2.00").max(50000, "Price cannot exceed $500.00"),
-  priorityRank: z.number().int().min(1).max(100),
+  // Ignored: rank is set from price (higher price = higher rank)
+  priorityRank: z.number().int().min(1).max(100).optional(),
   colorSlot: tierColorSlotSchema,
   isActive: z.boolean().optional().default(true),
   isUpgradeEnabled: z.boolean().optional().default(true),
