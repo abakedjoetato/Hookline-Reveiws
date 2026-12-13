@@ -10,6 +10,7 @@ describe("WebhooksService", () => {
   let service: WebhooksService;
 
   const mockPrisma = {
+    tip: { findUnique: vi.fn().mockResolvedValue(null), update: vi.fn() },
     $transaction: vi.fn(async (cb) => cb(mockPrisma)),
     paymentProviderEvent: {
       findUnique: vi.fn(),
@@ -418,6 +419,42 @@ describe("WebhooksService", () => {
         expect.objectContaining({ where: { id: "pay_c" }, data: expect.objectContaining({ status: "FAILED" }) }),
       );
       expect(mockPrisma.queueEntry.update).toHaveBeenCalledWith({ where: { id: "qe_c" }, data: { status: QueueStatus.REMOVED } });
+    });
+  });
+
+  describe("tips", () => {
+    const tip = { id: "tip_1", status: "PENDING", amountCents: 1000 };
+    const fire = (type: string, object: any) =>
+      service.processEvent({ id: `evt_${type}`, type, data: { object } } as any, "{}");
+
+    beforeEach(() => {
+      mockPrisma.paymentProviderEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.paymentProviderEvent.upsert.mockResolvedValue({ id: "event_t" });
+    });
+
+    it("marks a paid tip succeeded without touching submission payments", async () => {
+      mockPrisma.tip.findUnique.mockResolvedValue(tip);
+      await fire("payment_intent.succeeded", { id: "pi_t", metadata: { kind: "tip", tipId: "tip_1", checkout: "1" } });
+      expect(mockPrisma.tip.update).toHaveBeenCalledWith({
+        where: { id: "tip_1" },
+        data: expect.objectContaining({ status: "SUCCEEDED", providerPaymentId: "pi_t" }),
+      });
+      expect(mockPrisma.payment.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("marks a tip failed when its checkout page expires", async () => {
+      mockPrisma.tip.findUnique.mockResolvedValue(tip);
+      await fire("checkout.session.expired", { id: "cs_t", metadata: { kind: "tip", tipId: "tip_1" } });
+      expect(mockPrisma.tip.update).toHaveBeenCalledWith({ where: { id: "tip_1" }, data: { status: "FAILED" } });
+    });
+
+    it("records a full refund of a tip", async () => {
+      mockPrisma.tip.findUnique.mockResolvedValue({ ...tip, status: "SUCCEEDED" });
+      await fire("charge.refunded", { id: "ch_t", payment_intent: "pi_t", amount_refunded: 1000, refunds: { data: [] } });
+      expect(mockPrisma.tip.update).toHaveBeenCalledWith({
+        where: { id: "tip_1" },
+        data: { refundedCents: 1000, status: "REFUNDED" },
+      });
     });
   });
 });

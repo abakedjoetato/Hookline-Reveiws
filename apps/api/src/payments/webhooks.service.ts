@@ -57,7 +57,11 @@ export class WebhooksService {
     });
 
     try {
-      if (event.type === "payment_intent.succeeded") {
+      const kind = (event.data.object as any)?.metadata?.kind;
+      if (kind === "tip") {
+        // Tips are kept apart from submission payments
+        await this.handleTipEvent(event);
+      } else if (event.type === "payment_intent.succeeded") {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         await this.handlePaymentIntentSucceeded(paymentIntent);
       } else if (
@@ -69,7 +73,8 @@ export class WebhooksService {
       } else if (event.type === "checkout.session.expired") {
         await this.handleCheckoutExpired(event.data.object as Stripe.Checkout.Session);
       } else if (event.type === "charge.refunded") {
-        await this.handleChargeRefunded(event.data.object as Stripe.Charge);
+        const charge = event.data.object as Stripe.Charge;
+        if (!(await this.handleTipRefund(charge))) await this.handleChargeRefunded(charge);
       } else if (event.type === "charge.dispute.created") {
         await this.handleDispute(event.data.object as Stripe.Dispute, "OPENED");
       } else if (event.type === "charge.dispute.closed") {
@@ -412,6 +417,45 @@ export class WebhooksService {
         });
       }
     });
+  }
+
+  /** A tip was paid, or its checkout page expired unpaid. */
+  private async handleTipEvent(event: Stripe.Event) {
+    const object = event.data.object as any;
+    const tipId = object?.metadata?.tipId as string | undefined;
+    if (!tipId) return;
+    const tip = await this.prisma.tip.findUnique({ where: { id: tipId } });
+    if (!tip) throw new Error(`Tip not found: ${tipId}`);
+
+    if (event.type === "payment_intent.succeeded") {
+      if (tip.status === "SUCCEEDED") return;
+      await this.prisma.tip.update({
+        where: { id: tipId },
+        data: { status: "SUCCEEDED", providerPaymentId: object.id, succeededAt: new Date() },
+      });
+    } else if (event.type === "checkout.session.expired") {
+      if (tip.status !== "PENDING") return;
+      await this.prisma.tip.update({ where: { id: tipId }, data: { status: "FAILED" } });
+    }
+    // A declined card can be retried on Stripe's page, so failed attempts don't end the tip
+  }
+
+  /** Refunds of tips (from the Stripe dashboard). Returns false if the charge wasn't a tip. */
+  private async handleTipRefund(charge: Stripe.Charge): Promise<boolean> {
+    const paymentIntentId =
+      typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+    if (!paymentIntentId) return false;
+    const tip = await this.prisma.tip.findUnique({ where: { providerPaymentId: paymentIntentId } });
+    if (!tip) return false;
+    const refunded = Math.min(charge.amount_refunded ?? 0, tip.amountCents);
+    await this.prisma.tip.update({
+      where: { id: tip.id },
+      data: {
+        refundedCents: refunded,
+        ...(refunded >= tip.amountCents ? { status: "REFUNDED" as const } : {}),
+      },
+    });
+    return true;
   }
 
   /**

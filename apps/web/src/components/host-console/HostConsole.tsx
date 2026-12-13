@@ -319,7 +319,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           <ExternalLink className="h-4 w-4" /> Public page
         </Link>
         <Link
-          href="/host/income"
+          href="/host/payments"
           className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
         >
           <DollarSign className="h-4 w-4" /> Income

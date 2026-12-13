@@ -19,11 +19,15 @@ import {
   ShieldCheck,
   Users,
   Headphones,
+  Heart,
+  CheckCircle2,
+  X,
 } from "lucide-react";
 import { PublicQueueView } from "@/components/PublicQueueView";
 import { SubmissionModal } from "@/components/SubmissionModal";
 import { WeeklyTop3Card } from "@/components/WeeklyTop3Card";
 import { imageUrlForKey } from "@/components/ImageUpload";
+import { TipDialog } from "@/components/TipDialog";
 
 const QUEUE_REFRESH_MS = 8_000;
 const STATION_REFRESH_MS = 30_000;
@@ -59,6 +63,22 @@ export default function StationVanityPage() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmissionModalOpen, setIsSubmissionModalOpen] = React.useState(false);
+  const [isTipOpen, setIsTipOpen] = React.useState(false);
+  const [tipNotice, setTipNotice] = React.useState<"success" | "cancelled" | null>(null);
+
+  // Back from Stripe's checkout page (?tip=success / ?tip=cancelled&tip_id=…)
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tip = params.get("tip");
+    if (tip !== "success" && tip !== "cancelled") return;
+    setTipNotice(tip);
+    const tipId = params.get("tip_id");
+    if (tip === "cancelled" && tipId) api.tips.cancel(tipId).catch(() => {});
+    params.delete("tip");
+    params.delete("tip_id");
+    const rest = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+  }, []);
 
   const liveSession = station?.currentSession ?? null;
   // A paused broadcast is still on air: keep showing its queue
@@ -155,6 +175,31 @@ export default function StationVanityPage() {
         <ArrowLeft className="h-3.5 w-3.5" /> All stations
       </Link>
 
+      {tipNotice && (
+        <div
+          role="status"
+          className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
+            tipNotice === "success"
+              ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
+              : "border-zinc-700 bg-zinc-900 text-zinc-300"
+          }`}
+        >
+          {tipNotice === "success" ? (
+            <Heart className="h-4 w-4 shrink-0 fill-current text-rose-400" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-zinc-500" />
+          )}
+          <span className="flex-1">
+            {tipNotice === "success"
+              ? `Thanks for the tip! ${station.hostName} will see it in their payments.`
+              : "Tip cancelled. You weren't charged."}
+          </span>
+          <button type="button" onClick={() => setTipNotice(null)} aria-label="Dismiss" className="text-zinc-400 hover:text-zinc-100">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-6 items-start">
         {/* ── Station info + how to take part ── */}
         <div className="space-y-6">
@@ -242,6 +287,17 @@ export default function StationVanityPage() {
               )}
             </div>
 
+            {/* Tips work whether or not the host is live */}
+            {station.tipsEnabled && (
+              <button
+                type="button"
+                onClick={() => setIsTipOpen(true)}
+                className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-200 text-sm font-bold hover:bg-rose-500/20 transition-colors"
+              >
+                <Heart className="h-4 w-4 fill-current text-rose-400" /> Tip {station.hostName}
+              </button>
+            )}
+
             {/* How it works: the music plays on the host's stream, not here */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
@@ -327,6 +383,16 @@ export default function StationVanityPage() {
       </div>
 
       <WeeklyTop3Card data={weeklyTop3} isLoading={false} onRefresh={() => fetchStation(true)} />
+
+      {station.tipsEnabled && (
+        <TipDialog
+          open={isTipOpen}
+          onClose={() => setIsTipOpen(false)}
+          hostname={station.slug}
+          stationName={station.stationName}
+          hostName={station.hostName}
+        />
+      )}
 
       {isLive && liveSession && (
         <SubmissionModal

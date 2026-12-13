@@ -962,6 +962,8 @@ export interface PublicStationDetail {
   currentSession: PublicLiveSessionDetail | null;
   /** HIDE_PUBLIC_QUEUE means the host keeps the queue private. */
   publicQueueVisibilityMode?: string;
+  /** The host can receive tips (Stripe connected). Tips work live or offline. */
+  tipsEnabled?: boolean;
 }
 
 export interface HostApplicationSummary {
@@ -1702,3 +1704,61 @@ export type AdminExportType = "submissions" | "payments" | "ledger" | "hosts" | 
 
 
 
+
+// ============================================================================
+// Tips & host payments
+// ============================================================================
+
+export interface CreateTipInput {
+  amountCents: number;
+  /** Optional note to the host (up to 200 characters) */
+  message?: string;
+}
+
+export interface CreateTipResponse {
+  tipId: string;
+  /** Stripe's checkout page; send the person there to pay. */
+  checkoutUrl: string;
+}
+
+export interface HostTipSummary {
+  id: string;
+  tipperName: string;
+  message: string | null;
+  amountCents: number;
+  /** What the host receives after the platform fee (and any refund). */
+  netCents: number;
+  stationName: string;
+  createdAt: string;
+  refunded: boolean;
+}
+
+/** Totals for one period (all time, this year, this month). Amounts are the host's share, net of refunds. */
+export interface HostPaymentsPeriod {
+  tips: { count: number; netCents: number };
+  /** Paid priority submissions */
+  priority: { count: number; netCents: number };
+  /** Every song submitted to the host (free and paid) */
+  submissions: number;
+  totalNetCents: number;
+}
+
+export interface HostPaymentsOverview {
+  currency: "USD";
+  platformFeePercent: number;
+  /** Time zone used for "this year" and "this month" */
+  timeZone: string;
+  periods: { allTime: HostPaymentsPeriod; thisYear: HostPaymentsPeriod; thisMonth: HostPaymentsPeriod };
+  tips: { count: number; grossCents: number; netCents: number };
+  priority: { count: number; grossCents: number; netCents: number };
+  totalNetCents: number;
+  recentTips: HostTipSummary[];
+  stripe: {
+    connected: boolean;
+    onboardingComplete: boolean;
+    chargesEnabled: boolean;
+    payoutsEnabled: boolean;
+    country: string | null;
+    accountType: string | null;
+  };
+}

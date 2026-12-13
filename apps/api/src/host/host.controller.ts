@@ -174,6 +174,13 @@ export class HostController {
     return this.earnings.summary(hostProfile.id, tz || undefined);
   }
 
+  /** Payments page: tips and priority income, recent tips, Stripe status. */
+  @Get("payments")
+  async payments(@Req() req: RequestWithUser, @Query("tz") tz?: string) {
+    const { hostProfile } = await this.host.requireApprovedHost(req.user.id);
+    return this.earnings.paymentsOverview(hostProfile.id, tz || undefined);
+  }
+
   /** Income for one broadcast (the live dashboard polls this). */
   @Get("earnings/live/:liveSessionId")
   async liveEarnings(
