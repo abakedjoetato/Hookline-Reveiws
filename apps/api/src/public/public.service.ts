@@ -169,6 +169,11 @@ export class PublicService {
     const station = await this.resolveStation(hostname);
     const live = await this.onAirSession(station.id);
     const currentSession = live ? await this.liveSessions.getPublicLiveSession(live.id) : null;
+    // Tips go straight to the host's Stripe account, so they need one that can take charges
+    const payout = await this.prisma.hostPayoutAccount.findFirst({
+      where: { hostId: station.hostId, isPrimary: true, provider: "STRIPE" },
+      select: { chargesEnabled: true },
+    });
 
     return {
       id: station.id,
@@ -189,6 +194,7 @@ export class PublicService {
       isLive: Boolean(currentSession),
       currentSession,
       publicQueueVisibilityMode: station.publicQueueVisibilityMode,
+      tipsEnabled: Boolean(payout?.chargesEnabled),
     };
   }
 

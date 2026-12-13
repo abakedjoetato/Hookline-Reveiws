@@ -85,6 +85,9 @@ model User {
   slugChangesAsActor        HostSlugHistory[]     @relation("SlugChangesByUser")
   apiIdempotencyRecords     ApiIdempotencyRecord[]
 
+  tipsSent                Tip[]                    @relation("TipsSent")
+  tipsReceived            Tip[]                    @relation("TipsReceived")
+
   @@map("users")
   @@index([normalizedEmail])
   @@index([normalizedUsername])
@@ -877,6 +880,8 @@ model Station {
   liveSessions              LiveSession[]
   priorityTiers             PriorityTier[]
   batchOperations           QueueBatchOperation[]
+
+  tips                      Tip[]
 
   @@map("stations")
   @@index([isPublicVisible, deletedAt])
@@ -2226,4 +2231,44 @@ model SiteCustomization {
   updatedAt             DateTime  @updatedAt
 
   @@map("site_customizations")
+}
+
+// ============================================================================
+// Tips: money a viewer gives a host directly, kept separate from submission
+// payments. Paid on Stripe's checkout page to the host's connected account
+// (platform fee taken the same way as priority payments).
+// ============================================================================
+
+enum TipStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+model Tip {
+  id                      String    @id @db.Uuid
+  stationId               String    @db.Uuid
+  hostUserId              String    @db.Uuid
+  tipperUserId            String?   @db.Uuid
+  tipperName              String    @db.VarChar(80)  // as shown to the host
+  message                 String?   @db.VarChar(200)
+  amountCents             Int
+  hostAllocationCents     Int
+  platformAllocationCents Int
+  refundedCents           Int       @default(0)
+  currency                String    @default("USD") @db.VarChar(3)
+  status                  TipStatus @default(PENDING)
+  providerCheckoutId      String?   @unique  // Stripe checkout session
+  providerPaymentId       String?   @unique  // Stripe payment intent, once paid
+  liveSessionId           String?   @db.Uuid  // the broadcast it came in during, if any
+  createdAt               DateTime  @default(now())
+  succeededAt             DateTime?
+
+  station                 Station   @relation(fields: [stationId], references: [id], onDelete: Restrict)
+  hostUser                User      @relation("TipsReceived", fields: [hostUserId], references: [id], onDelete: Restrict)
+  tipperUser              User?     @relation("TipsSent", fields: [tipperUserId], references: [id], onDelete: SetNull)
+
+  @@index([hostUserId, status, createdAt])
+  @@map("tips")
 }

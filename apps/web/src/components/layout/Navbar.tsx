@@ -228,7 +228,7 @@ export function Navbar() {
                           <span>Host Studio & Broadcast</span>
                         </Link>
                         <Link
-                          href="/host/income"
+                          href="/host/payments"
                           onClick={() => setUserDropdownOpen(false)}
                           className="flex items-center gap-2.5 px-4 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100 transition-colors"
                         >
@@ -364,7 +364,7 @@ export function Navbar() {
                     Host Studio & Broadcast
                   </Link>
                   <Link
-                    href="/host/income"
+                    href="/host/payments"
                     className="block px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900 rounded-lg"
                   >
                     Income
