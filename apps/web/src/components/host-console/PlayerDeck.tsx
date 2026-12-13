@@ -313,6 +313,11 @@ export function PlayerDeck({
                       <Download className="h-4 w-4" />
                     )}
                     Load next
+                    {waitingCount > 0 && (
+                      <span className="ml-0.5 rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
+                        {waitingCount}
+                      </span>
+                    )}
                   </button>
                   <button
                     type="button"

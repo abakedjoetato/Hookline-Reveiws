@@ -199,6 +199,10 @@ export class ApiClient {
         { expectedQueueRevision },
       ),
 
+    /** Put a song from history back in the queue (end of its group). */
+    requeueEntry: (id: string, entryId: string) =>
+      this.post<{ success: boolean }>(`/live-sessions/${id}/queue/entries/${entryId}/requeue`, {}),
+
     clearPlayer: (id: string, expectedQueueRevision?: number) =>
       this.post<{ success: boolean }>(
         `/live-sessions/${id}/queue/player/clear`,

@@ -800,80 +800,36 @@ export class LiveSessionsService {
     }
 
     const now = new Date();
-    // A track loaded for 120s+ of continuous playback is a qualifying play.
+    // The host moved on from this song (Load next / Play now), so it goes to
+    // history either way. It only counts as a play (stats, weekly top 3) after
+    // 120s+ of continuous playback. Putting a song back in the queue on
+    // purpose is the player's separate "Back to queue" action (clearPlayer).
     const played = hasQualifyingDuration(currentEntry.loadedIntoPlayerAt, now);
 
-    if (played) {
-      // Move to history
-      await tx.queueEntry.update({
-        where: { id: currentEntryId },
-        data: {
-          status: QueueStatus.MOVED_TO_HISTORY,
-          completedAt: now,
-          movedToHistoryAt: now,
-          wasPlayed: true,
-          playbackCompleted: true,
-          loadedIntoPlayerAt: null,
-          originPriorityRank: null,
-          originSortOrder: null,
-        },
-      });
-      await tx.submission.update({
-        where: { id: currentEntry.submissionId },
-        data: {
-          currentQueueStatus: QueueStatus.MOVED_TO_HISTORY,
-        },
-      });
+    await tx.queueEntry.update({
+      where: { id: currentEntryId },
+      data: {
+        status: QueueStatus.MOVED_TO_HISTORY,
+        completedAt: now,
+        movedToHistoryAt: now,
+        wasPlayed: played,
+        playbackCompleted: played,
+        loadedIntoPlayerAt: null,
+        originPriorityRank: null,
+        originSortOrder: null,
+      },
+    });
+    await tx.submission.update({
+      where: { id: currentEntry.submissionId },
+      data: { currentQueueStatus: QueueStatus.MOVED_TO_HISTORY },
+    });
 
+    if (played) {
       await recordQualifyingPlay(tx, {
         queueEntryId: currentEntryId,
         liveSessionId,
         hostUserId,
         now,
-      });
-    } else {
-      // Restore near origin
-      const originRank =
-        currentEntry.originPriorityRank ?? currentEntry.priorityRank;
-
-      const groupEntries = await tx.queueEntry.findMany({
-        where: {
-          liveSessionId,
-          status: QueueStatus.QUEUED,
-          priorityRank: originRank,
-        },
-        orderBy: { sortOrder: "asc" },
-      });
-
-      // Calculate placement
-      let newSortOrder = currentEntry.originSortOrder ?? currentEntry.sortOrder;
-
-      // If no reasonable placement found, put at bottom of priority group
-      if (groupEntries.length > 0) {
-        // Just find the nearest surviving position in the priority group.
-        // For simplicity and resilience, if we can't find original neighbors, we use the original sort order.
-        // This implicitly places it where it belongs since fractional ordering represents absolute space.
-      } else {
-        newSortOrder = 1000;
-      }
-
-      await tx.queueEntry.update({
-        where: { id: currentEntryId },
-        data: {
-          status: QueueStatus.QUEUED,
-          sortOrder: newSortOrder,
-          priorityRank: originRank,
-          loadedIntoPlayerAt: null,
-          originPriorityRank: null,
-          originSortOrder: null,
-        },
-      });
-
-      await tx.submission.update({
-        where: { id: currentEntry.submissionId },
-        data: {
-          currentQueueStatus: QueueStatus.QUEUED,
-        },
       });
     }
   }
@@ -1020,6 +976,84 @@ export class LiveSessionsService {
       });
 
       this.events.emit(id, "player.loaded", { queueRevision: expectedQueueRevision + 1, currentQueueEntryId: entryToLoad.id });
+      return { success: true };
+    });
+  }
+
+  /**
+   * Puts a song from this broadcast's history back in the queue, at the end
+   * of its group (its tier, or the free line). Played, skipped and removed
+   * songs can come back; rejected ones (failed payments) can't.
+   */
+  async requeueFromHistory(userId: string, id: string, entryId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<any[]>`
+        SELECT id, status, "hostId" FROM "live_sessions" WHERE id = ${id}::uuid FOR UPDATE
+      `;
+      if (!locked.length) throw new NotFoundException("Live session not found");
+      const session = locked[0];
+      if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+      if (session.status === LiveSessionStatus.ENDED) {
+        throw new ConflictException("This broadcast has ended");
+      }
+
+      const entry = await tx.queueEntry.findUnique({ where: { id: entryId } });
+      if (!entry || entry.liveSessionId !== id) throw new NotFoundException("Queue entry not found");
+      const fromHistory: string[] = [
+        QueueStatus.MOVED_TO_HISTORY,
+        QueueStatus.COMPLETED,
+        QueueStatus.SKIPPED,
+        QueueStatus.REMOVED,
+      ];
+      if (!fromHistory.includes(entry.status)) {
+        throw new ConflictException("Only songs in history can be put back in the queue");
+      }
+
+      const group = await tx.queueEntry.findMany({
+        where: {
+          liveSessionId: id,
+          priorityRank: entry.priorityRank,
+          status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT] },
+        },
+        orderBy: { sortOrder: "asc" },
+      });
+      const { midpoint } = this.queueOrderingService.calculateNewSortOrder(
+        ReorderIntent.BOTTOM,
+        group as any,
+      );
+
+      await tx.queueEntry.update({
+        where: { id: entryId },
+        data: {
+          status: QueueStatus.QUEUED,
+          sortOrder: midpoint!,
+          completedAt: null,
+          movedToHistoryAt: null,
+          skippedAt: null,
+          removedAt: null,
+          loadedIntoPlayerAt: null,
+        },
+      });
+      await tx.submission.update({
+        where: { id: entry.submissionId },
+        data: { currentQueueStatus: QueueStatus.QUEUED },
+      });
+
+      await appendQueueEvent(tx, {
+        queueEntryId: entryId,
+        liveSessionId: id,
+        actingUserId: userId,
+        eventType: "REQUEUED",
+        previousState: entry.status,
+        newState: QueueStatus.QUEUED,
+        reason: "Put back in the queue from history",
+      });
+      const updated = await tx.liveSession.update({
+        where: { id },
+        data: { queueRevision: { increment: 1 } },
+        select: { queueRevision: true },
+      });
+      this.events.emit(id, "queue.entryRequeued", { queueRevision: updated.queueRevision, entryId });
       return { success: true };
     });
   }

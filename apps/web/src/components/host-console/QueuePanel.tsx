@@ -17,11 +17,13 @@ import {
   Radio,
   History,
   ListMusic,
+  Undo2,
+  AudioLines,
 } from "lucide-react";
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
 
-export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority";
+export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority" | "requeue";
 
 interface QueuePanelProps {
   isLive: boolean;
@@ -44,11 +46,13 @@ export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: 
   const [tab, setTab] = React.useState<"queue" | "history">("queue");
   const [filter, setFilter] = React.useState("");
 
-  // Waiting tracks only; the playing one lives in the player
+  // The loaded song stays at the top of the queue (marked "Now playing")
+  // until the next one is loaded; it then moves to history
   const waiting = React.useMemo(
     () => (data?.active ?? []).filter((e) => e.status !== "PLAYING"),
     [data],
   );
+  const playing = React.useMemo(() => (data?.active ?? []).find((e) => e.status === "PLAYING") ?? null, [data]);
   const history = data?.history ?? [];
   const source = tab === "queue" ? waiting : history;
 
@@ -102,7 +106,7 @@ export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: 
           </div>
         ) : error && !data ? (
           <EmptyState icon={<Music className="h-6 w-6" />} title="Couldn't load the queue" body={error} />
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && !(tab === "queue" && playing && !q) ? (
           <EmptyState
             icon={<Music className="h-6 w-6" />}
             title={q ? "No matches" : tab === "queue" ? "Queue empty" : "Nothing played yet"}
@@ -115,7 +119,9 @@ export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: 
             }
           />
         ) : (
-          rows.map((entry, index) =>
+          <>
+          {tab === "queue" && playing && !q && <NowPlayingRow entry={playing} />}
+          {rows.map((entry, index) =>
             tab === "queue" ? (
               <QueueRow
                 key={entry.id}
@@ -125,9 +131,10 @@ export function QueuePanel({ isLive, data, loading, error, busyKey, onAction }: 
                 onAction={onAction}
               />
             ) : (
-              <HistoryRow key={entry.id} entry={entry} />
+              <HistoryRow key={entry.id} entry={entry} isLive={isLive} busyKey={busyKey} onAction={onAction} />
             ),
-          )
+          )}
+          </>
         )}
       </div>
     </section>
@@ -301,8 +308,49 @@ function RowButton({
   );
 }
 
-function HistoryRow({ entry }: { entry: HostQueueEntry }) {
+/** The song loaded in the player, pinned at the top of the queue. */
+function NowPlayingRow({ entry }: { entry: HostQueueEntry }) {
+  return (
+    <article className="rounded-lg border border-violet-500/50 bg-violet-950/25 p-2.5 flex items-start gap-2.5" aria-label="Now playing">
+      <span className="mt-0.5 h-7 w-7 shrink-0 rounded-md bg-violet-600/30 text-violet-200 flex items-center justify-center">
+        <AudioLines className="h-4 w-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
+        <p className="text-xs text-zinc-400 truncate">
+          {entry.artistName}
+          <span className="text-zinc-600"> · from {entry.submitterName}</span>
+        </p>
+        <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-600 text-white">NOW PLAYING</span>
+          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
+            {entry.tierName || (entry.isPriority ? "Priority" : "Free Line")}
+          </span>
+        </div>
+      </div>
+      <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0 mt-0.5">
+        {formatDuration(entry.durationSeconds)}
+      </span>
+    </article>
+  );
+}
+
+const REQUEUEABLE = ["MOVED_TO_HISTORY", "COMPLETED", "SKIPPED", "REMOVED"];
+
+function HistoryRow({
+  entry,
+  isLive,
+  busyKey,
+  onAction,
+}: {
+  entry: HostQueueEntry;
+  isLive: boolean;
+  busyKey: string | null;
+  onAction: (action: QueueAction, entry: HostQueueEntry) => void;
+}) {
   const label = HISTORY_LABEL[entry.status] ?? { text: entry.status, className: "text-zinc-400" };
+  const canRequeue = isLive && REQUEUEABLE.includes(entry.status);
+  const busy = busyKey === `requeue:${entry.id}`;
   return (
     <article className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 p-2.5 flex items-start gap-2.5">
       <div className="min-w-0 flex-1">
@@ -318,6 +366,17 @@ function HistoryRow({ entry }: { entry: HostQueueEntry }) {
       <div className="text-right shrink-0">
         <p className={`text-[11px] font-semibold ${label.className}`}>{label.text}</p>
         <p className="text-[10px] text-zinc-500">{timeAgo(entry.endedAt)}</p>
+        {canRequeue && (
+          <button
+            type="button"
+            onClick={() => onAction("requeue", entry)}
+            disabled={busy}
+            className="mt-1.5 inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-semibold text-zinc-200 bg-zinc-800 hover:bg-violet-600 hover:text-white transition-colors disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Undo2 className="h-3 w-3" />}
+            Back to queue
+          </button>
+        )}
       </div>
     </article>
   );

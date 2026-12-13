@@ -108,6 +108,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       complete: () => api.liveSessions.completeQueueEntry(sessionId, entry.id, revision),
       skip: () => api.liveSessions.skipQueueEntry(sessionId, entry.id, revision),
       remove: () => api.liveSessions.removeQueueEntry(sessionId, entry.id, revision),
+      requeue: () => api.liveSessions.requeueEntry(sessionId, entry.id),
     };
     run(key, calls[action], "That didn't work. Try again.");
   };

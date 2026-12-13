@@ -178,6 +178,16 @@ export class LiveSessionsController {
     );
   }
 
+  /** Put a song from history back in the queue. */
+  @Post(":id/queue/entries/:entryId/requeue")
+  async requeueFromHistory(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("entryId", ParseUUIDPipe) entryId: string,
+  ) {
+    return this.liveSessionsService.requeueFromHistory(req.user.id, id, entryId);
+  }
+
   @Post(":id/queue/player/clear")
   async clearPlayer(
     @Req() req: RequestWithUser,

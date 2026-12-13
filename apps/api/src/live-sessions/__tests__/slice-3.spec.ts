@@ -48,7 +48,7 @@ describe("LiveSessionsService - Slice 3", () => {
   });
 
   describe("Play Next", () => {
-    it("should displace current unplayed track to restore and load next highest priority QUEUED track", async () => {
+    it("moves a briefly played track to history (not counted as a play) and loads the next one", async () => {
       const mockSession = {
         id: "sess-1",
         hostId: "host-1",
@@ -85,13 +85,13 @@ describe("LiveSessionsService - Slice 3", () => {
 
       expect(result.success).toBe(true);
 
-      // Verify displacement (restore)
+      // The host moved on, so it goes to history, but it wasn't played long enough to count
       expect(txMock.queueEntry.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "entry-current" },
           data: expect.objectContaining({
-            status: QueueStatus.QUEUED,
-            sortOrder: 1000,
+            status: QueueStatus.MOVED_TO_HISTORY,
+            wasPlayed: false,
           }),
         }),
       );
