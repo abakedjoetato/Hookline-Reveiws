@@ -332,4 +332,92 @@ describe("WebhooksService", () => {
       expect(mockPrisma.userLiveSubmissionUsage.update).not.toHaveBeenCalled();
     });
   });
+
+  describe("Stripe checkout page", () => {
+    const unpaid = {
+      id: "pay_c",
+      status: "CREATED",
+      providerPaymentId: "cs_1",
+      payingUserId: "user_1",
+      grossAmountCents: 700,
+      hostAllocationCents: 595,
+      platformAllocationCents: 105,
+      currency: "USD",
+      submissionId: "sub_c",
+      submission: {
+        id: "sub_c",
+        bundleId: null,
+        liveSessionId: "ls_1",
+        sourceTrackId: "track_c",
+        currentQueueStatus: "AWAITING_PAYMENT",
+        queueEntry: { id: "qe_c", priorityRank: 5, status: "AWAITING_PAYMENT" },
+        liveSession: { id: "ls_1", station: { hostId: "host_profile_1" } },
+      },
+    };
+
+    it("links the payment to Stripe's payment id when it's paid, then queues the song", async () => {
+      mockPrisma.paymentProviderEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.paymentProviderEvent.upsert.mockResolvedValue({ id: "event_c" });
+      let linked = false;
+      mockPrisma.payment.update.mockImplementation(async ({ data }: any) => {
+        if (data.providerPaymentId === "pi_c") linked = true;
+      });
+      mockPrisma.payment.findUnique.mockImplementation(async ({ where }: any) => {
+        if (where.id === "pay_c") return unpaid;
+        if (where.providerPaymentId === "pi_c") return linked ? { ...unpaid, providerPaymentId: "pi_c" } : null;
+        return null;
+      });
+
+      await service.processEvent(
+        {
+          id: "evt_c",
+          type: "payment_intent.succeeded",
+          data: { object: { id: "pi_c", metadata: { paymentId: "pay_c", checkout: "1" } } },
+        } as any,
+        "{}",
+      );
+
+      expect(mockPrisma.payment.update).toHaveBeenCalledWith({ where: { id: "pay_c" }, data: { providerPaymentId: "pi_c" } });
+      expect(mockPrisma.queueEntry.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: "qe_c" }, data: expect.objectContaining({ status: QueueStatus.QUEUED }) }),
+      );
+    });
+
+    it("a declined card doesn't end the purchase (they can retry on Stripe's page)", async () => {
+      mockPrisma.paymentProviderEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.paymentProviderEvent.upsert.mockResolvedValue({ id: "event_d" });
+      mockPrisma.payment.findUnique.mockResolvedValue({ ...unpaid, providerPaymentId: "pi_c" });
+
+      await service.processEvent(
+        {
+          id: "evt_d",
+          type: "payment_intent.payment_failed",
+          data: { object: { id: "pi_c", metadata: { paymentId: "pay_c", checkout: "1" } } },
+        } as any,
+        "{}",
+      );
+      expect(mockPrisma.queueEntry.update).not.toHaveBeenCalled();
+    });
+
+    it("removes the songs when the checkout page expires unpaid", async () => {
+      mockPrisma.paymentProviderEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.paymentProviderEvent.upsert.mockResolvedValue({ id: "event_e" });
+      mockPrisma.payment.findUnique.mockImplementation(async ({ where }: any) =>
+        where.providerPaymentId === "cs_1" ? unpaid : null,
+      );
+
+      await service.processEvent(
+        {
+          id: "evt_e",
+          type: "checkout.session.expired",
+          data: { object: { id: "cs_1", metadata: { paymentId: "pay_c" } } },
+        } as any,
+        "{}",
+      );
+      expect(mockPrisma.payment.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: "pay_c" }, data: expect.objectContaining({ status: "FAILED" }) }),
+      );
+      expect(mockPrisma.queueEntry.update).toHaveBeenCalledWith({ where: { id: "qe_c" }, data: { status: QueueStatus.REMOVED } });
+    });
+  });
 });

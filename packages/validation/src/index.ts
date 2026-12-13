@@ -792,7 +792,15 @@ export const updateStationSchema = z.object({
     .enum(["KICK", "YOUTUBE", "TIKTOK", "FACEBOOK", "TWITCH"])
     .optional(),
   streamUrl: z.string().url().optional().nullable().or(z.literal("")),
-  acceptedContentRules: z.string().max(1000).optional().nullable(),
+  // "More information" on the submission page: rules, what the host wants, etc.
+  acceptedContentRules: z.string().max(2000, "Keep it under 2,000 characters").optional().nullable(),
+  // Live title: changes the current broadcast's title, and is the default for the next one
+  liveTitle: z
+    .string()
+    .trim()
+    .min(3, "The live title must be at least 3 characters")
+    .max(120, "The live title cannot exceed 120 characters")
+    .optional(),
   explicitContentAllowed: z.boolean().optional(),
   maxTrackDurationSeconds: z.number().int().min(30).max(1800).optional(),
   maxQueueSize: z.number().int().min(1).max(200).optional(),

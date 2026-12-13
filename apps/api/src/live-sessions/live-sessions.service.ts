@@ -682,6 +682,7 @@ export class LiveSessionsService {
       hostName: session.station.host.publicHostName,
       hostBio: session.station.host.biography,
       liveTitle: session.liveTitle,
+      moreInfo: session.station.acceptedContentRules ?? null,
       status: session.status as LiveSessionStatus,
       startedAt: session.startedAt,
       primaryStreamingPlatform: session.primaryStreamingPlatform as StreamingPlatform,

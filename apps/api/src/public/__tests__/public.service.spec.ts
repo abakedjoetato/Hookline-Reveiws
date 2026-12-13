@@ -145,8 +145,8 @@ describe("PublicService", () => {
     );
   });
 
-  it("masks overlay fields the station hides publicly", async () => {
-    prisma.station.findFirst.mockResolvedValueOnce(station);
+  it("always shows the loaded track in full, whatever the public-page settings", async () => {
+    prisma.station.findFirst.mockResolvedValueOnce({ ...station, showCurrentTrackPublicly: false });
     prisma.liveSession.findFirst.mockResolvedValue({
       id: "live-1",
       currentQueueEntryId: "entry-1",
@@ -175,10 +175,32 @@ describe("PublicService", () => {
     expect(overlay.theme.accentColor).toBe(DEFAULT_THEME_TOKENS.accentColor);
     expect(overlay.nowPlaying).toMatchObject({
       songName: "Song",
-      artistName: "Hidden",
-      spotifyUrl: null,
+      artistName: "Secret Artist",
       tierName: "Free Line",
     });
+  });
+
+  it("shows a loaded track even before the host presses play", async () => {
+    prisma.station.findFirst.mockResolvedValueOnce(station);
+    prisma.liveSession.findFirst.mockResolvedValue({ id: "live-1", currentQueueEntryId: "entry-2" });
+    prisma.queueEntry.findUnique.mockResolvedValue({
+      id: "entry-2",
+      liveSessionId: "live-1",
+      status: QueueStatus.NEXT,
+      sortOrder: 1,
+      priorityRank: 0,
+      submission: {
+        isPriority: false,
+        submittedAt: now,
+        artistIdentityId: null,
+        artistIdentity: null,
+        trackSnapshot: { songName: "Loaded", artistName: "Someone", durationSeconds: 100 },
+        sourceTrack: null,
+        priorityTierSnapshot: null,
+      },
+    });
+    const overlay = await service.getOverlay("nightshift");
+    expect(overlay.nowPlaying?.songName).toBe("Loaded");
   });
 
   describe("overlay artwork", () => {

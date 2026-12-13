@@ -13,10 +13,11 @@ import { api } from "@/lib/api";
 import { HostPriorityTierManager } from "@/components/HostPriorityTierManager";
 import { ImageUpload, imageUrlForKey, pictureTarget } from "@/components/ImageUpload";
 
-export type SettingsTab = "general" | "tiers" | "limits" | "visibility" | "golive" | "blocked";
+export type SettingsTab = "general" | "submission" | "tiers" | "limits" | "visibility" | "golive" | "blocked";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
+  { id: "submission", label: "Submission page" },
   { id: "tiers", label: "Priority tiers" },
   { id: "limits", label: "Limits" },
   { id: "visibility", label: "Public queue" },
@@ -39,6 +40,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   maxTotalPerArtist: null,
   freeTracksPerArtist: 1,
   paidCountsTowardLimits: false,
+  liveTitle: null,
 };
 
 interface Props {
@@ -136,6 +138,7 @@ function SettingsForm({
     maxTrackDurationSeconds: station.maxTrackDurationSeconds || 600,
     maxQueueSize: Math.min(station.maxQueueSize || 100, 200),
     ...initial,
+    liveTitle: initial.liveTitle ?? "",
   });
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
@@ -156,12 +159,16 @@ function SettingsForm({
         description: form.description.trim() || null,
         primaryStreamingPlatform: form.primaryStreamingPlatform,
         streamUrl: form.streamUrl.trim() || null,
-        acceptedContentRules: form.acceptedContentRules.trim() || null,
         explicitContentAllowed: form.explicitContentAllowed,
         maxTrackDurationSeconds: Number(form.maxTrackDurationSeconds),
         maxQueueSize: Number(form.maxQueueSize),
         repeatsAllowed: form.repeatsAllowed,
         duplicateTracksAllowed: form.duplicateTracksAllowed,
+      };
+    } else if (tab === "submission") {
+      payload = {
+        acceptedContentRules: form.acceptedContentRules.trim() || null,
+        ...(form.liveTitle.trim() ? { liveTitle: form.liveTitle.trim() } : {}),
       };
     } else if (tab === "visibility") {
       payload = {
@@ -250,14 +257,6 @@ function SettingsForm({
               onChange={(e) => set("description", e.target.value)}
               placeholder="Your schedule and the music you're looking for…"
               className={`${inputClass} h-auto py-2.5 resize-none`}
-            />
-          </Field>
-          <Field label="Submission rules" hint="Shown on your station page.">
-            <input
-              value={form.acceptedContentRules}
-              onChange={(e) => set("acceptedContentRules", e.target.value)}
-              placeholder="e.g. Originals only, no unmixed vocals"
-              className={inputClass}
             />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -352,6 +351,38 @@ function SettingsForm({
               hint="Also used by your stream overlay."
             />
           </div>
+        </>
+      )}
+
+      {tab === "submission" && (
+        <>
+          <p className="text-sm text-zinc-400">
+            Shown at the top of the submit window and on your station page, so people know what you're
+            looking for before they send a song.
+          </p>
+          <Field
+            label="Live title"
+            hint="If you're live, this changes the current broadcast's title straight away. It's also used next time you go live."
+          >
+            <input
+              value={form.liveTitle}
+              onChange={(e) => set("liveTitle", e.target.value)}
+              maxLength={120}
+              placeholder="e.g. Friday night indie reviews"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="More information" hint="Rules, what you're looking for, how reviews work… Line breaks are kept.">
+            <textarea
+              rows={8}
+              value={form.acceptedContentRules}
+              onChange={(e) => set("acceptedContentRules", e.target.value)}
+              maxLength={2000}
+              placeholder={"e.g.\nOriginals only, no covers\nMixed and mastered tracks please\nRock, alt and indie this week\nBe in the chat when your song plays!"}
+              className={`${inputClass} h-auto py-2.5 resize-y`}
+            />
+          </Field>
+          <p className="text-[11px] text-zinc-500 text-right">{form.acceptedContentRules.length}/2000</p>
         </>
       )}
 

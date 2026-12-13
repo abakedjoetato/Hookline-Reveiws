@@ -32,13 +32,6 @@ import {
   Plus,
   ExternalLink,
 } from "lucide-react";
-import { loadStripe, Stripe } from "@stripe/stripe-js";
-import {
-  Elements,
-  CardElement,
-  useStripe,
-  useElements,
-} from "@stripe/react-stripe-js";
 import { api } from "../lib/api";
 import { TrackItem } from "./TrackItem";
 import { TrackUploader } from "./TrackUploader";
@@ -63,142 +56,16 @@ function reasonText(reason: string): string {
   return map[reason] ?? reason.replace(/_/g, " ").toLowerCase();
 }
 
-// Paid tiers are unavailable (and the Elements form never renders) without a key
-const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
-  : null;
-
 interface SubmissionModalProps {
   isOpen: boolean;
   onClose: () => void;
   sessionId: string;
   sessionTitle: string;
   onSubmissionSuccess: () => void;
+  /** The host's live title and "More information", shown above the picker. */
+  liveTitle?: string | null;
+  moreInfo?: string | null;
 }
-
-// Inner Stripe Payment Form Component
-const StripePaymentForm: React.FC<{
-  clientSecret: string;
-  priceCents: number;
-  tierName: string;
-  onSuccess: () => void;
-  onError: (msg: string) => void;
-  onCancel: () => void;
-}> = ({ clientSecret, priceCents, tierName, onSuccess, onError, onCancel }) => {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [isProcessing, setIsProcessing] = React.useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stripe || !elements) return;
-
-    setIsProcessing(true);
-    const cardElement = elements.getElement(CardElement);
-    if (!cardElement) {
-      setIsProcessing(false);
-      return;
-    }
-
-    try {
-      const { error, paymentIntent } = await stripe.confirmCardPayment(
-        clientSecret,
-        {
-          payment_method: {
-            card: cardElement,
-          },
-        },
-      );
-
-      if (error) {
-        onError(error.message || "Payment failed");
-        setIsProcessing(false);
-      } else if (paymentIntent && paymentIntent.status === "succeeded") {
-        onSuccess();
-      } else {
-        // Processing or requires action
-        onSuccess();
-      }
-    } catch (err: any) {
-      onError(err?.message || "Payment error occurred");
-      setIsProcessing(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="p-4 rounded-lg bg-zinc-900 border border-zinc-800 space-y-3">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-zinc-400">Upgrading to:</span>
-          <span className="font-semibold text-violet-400">{tierName}</span>
-        </div>
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-zinc-400">Total Due:</span>
-          <span className="text-lg font-bold text-zinc-100">
-            ${(priceCents / 100).toFixed(2)}
-          </span>
-        </div>
-        <div className="pt-2 border-t border-zinc-800">
-          <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
-            Card Details
-          </label>
-          <div className="p-3 bg-zinc-950 border border-zinc-700 rounded-md">
-            <CardElement
-              options={{
-                style: {
-                  base: {
-                    fontSize: "14px",
-                    color: "#f4f4f5",
-                    "::placeholder": {
-                      color: "#71717a",
-                    },
-                  },
-                  invalid: {
-                    color: "#ef4444",
-                  },
-                },
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="p-2.5 rounded-md bg-zinc-950/80 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
-          <div className="flex items-center gap-1.5 text-zinc-300 font-medium">
-            <Info className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-            <span>Priority Queue Notice</span>
-          </div>
-          <p className="leading-normal">
-            Priority does not guarantee airplay, review, acceptance, or a specific broadcast outcome. Hosts control their own broadcasts and may skip, decline, or remove submissions. Payments are non-refundable except where required by applicable law. See{" "}
-            <Link href="/terms#section-4" target="_blank" className="text-violet-400 hover:underline">
-              Terms of Service
-            </Link>.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-end gap-3 pt-2">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={onCancel}
-          disabled={isProcessing}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          isLoading={isProcessing}
-          disabled={!stripe || isProcessing}
-          className="gap-2"
-        >
-          <ShieldCheck className="h-4 w-4" />
-          Pay ${(priceCents / 100).toFixed(2)} & Submit
-        </Button>
-      </div>
-    </form>
-  );
-};
 
 export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   isOpen,
@@ -206,6 +73,8 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   sessionId,
   sessionTitle,
   onSubmissionSuccess,
+  liveTitle,
+  moreInfo,
 }) => {
   const [step, setStep] = React.useState<
     "SELECT_TRACK" | "SELECT_TIER" | "PAYMENT" | "SUCCESS"
@@ -221,7 +90,6 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   // Extra songs for a priority tier that includes several (one payment)
   const [extraTrackIds, setExtraTrackIds] = React.useState<string[]>([]);
   const [isFreeSubmission, setIsFreeSubmission] = React.useState(true);
-  const [clientSecret, setClientSecret] = React.useState<string | null>(null);
 
   // Artist Identity State
   const [identities, setIdentities] = React.useState<ArtistIdentitySummary[]>([]);
@@ -246,7 +114,6 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setSelectedTier(null);
       setExtraTrackIds([]);
       setIsFreeSubmission(true);
-      setClientSecret(null);
       setError(null);
       setShowUploader(false);
       setShowAddArtist(false);
@@ -412,9 +279,11 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
           idempotencyKey,
         );
 
-        if (res.clientSecret) {
-          setClientSecret(res.clientSecret);
+        if (res.checkoutUrl) {
+          // Pay on Stripe's own page; it sends them back to "My submissions"
           setStep("PAYMENT");
+          window.location.assign(res.checkoutUrl);
+          return;
         } else {
           // If no payment was required
           setStep("SUCCESS");
@@ -469,7 +338,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       onClose={onClose}
       title={
         step === "PAYMENT"
-          ? "Complete Priority Payment"
+          ? "Secure Payment"
           : step === "SUCCESS"
             ? "Submission Received!"
             : `Submit Track to ${sessionTitle}`
@@ -481,6 +350,10 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
+        )}
+
+        {(step === "SELECT_TRACK" || step === "SELECT_TIER") && (liveTitle || moreInfo) && (
+          <HostInfo liveTitle={liveTitle} moreInfo={moreInfo} />
         )}
 
         {isLoading ? (
@@ -517,20 +390,14 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
               </Button>
             </div>
           </div>
-        ) : step === "PAYMENT" && clientSecret && selectedTier ? (
-          <Elements stripe={stripePromise} options={{ clientSecret }}>
-            <StripePaymentForm
-              clientSecret={clientSecret}
-              priceCents={selectedTier.priceCents}
-              tierName={selectedTier.name}
-              onSuccess={() => {
-                setStep("SUCCESS");
-                onSubmissionSuccess();
-              }}
-              onError={(msg) => setError(msg)}
-              onCancel={() => setStep("SELECT_TIER")}
-            />
-          </Elements>
+        ) : step === "PAYMENT" ? (
+          <div className="flex flex-col items-center justify-center py-12 space-y-3 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
+            <p className="text-sm font-semibold text-zinc-200">Taking you to Stripe to pay…</p>
+            <p className="text-xs text-zinc-400 max-w-xs">
+              Your song is held in the queue while you pay. If you back out, it's released.
+            </p>
+          </div>
         ) : step === "SELECT_TIER" ? (
           <div className="space-y-5">
             {/* Selected Track Summary */}
@@ -1058,3 +925,36 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     </Dialog>
   );
 };
+
+/** The host's live title and notes (rules, what they want), above the picker. */
+function HostInfo({ liveTitle, moreInfo }: { liveTitle?: string | null; moreInfo?: string | null }) {
+  const long = (moreInfo?.length ?? 0) > 280 || (moreInfo?.split("\n").length ?? 0) > 5;
+  const [open, setOpen] = React.useState(!long);
+  return (
+    <section className="rounded-lg border border-violet-500/30 bg-violet-950/15 p-3.5 space-y-2">
+      {liveTitle && (
+        <p className="flex items-center gap-2 text-sm font-bold text-zinc-100">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-red-500 animate-pulse" aria-hidden />
+          {liveTitle}
+        </p>
+      )}
+      {moreInfo && (
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-300">From the host</p>
+          <p className={`mt-1 whitespace-pre-line text-xs leading-relaxed text-zinc-300 ${open ? "" : "line-clamp-4"}`}>
+            {moreInfo}
+          </p>
+          {long && (
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              className="mt-1 text-[11px] font-semibold text-violet-300 hover:text-violet-200"
+            >
+              {open ? "Show less" : "Read all"}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

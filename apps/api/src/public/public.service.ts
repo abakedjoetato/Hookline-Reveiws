@@ -49,6 +49,9 @@ const PUBLIC_STATION_WHERE = {
   host: PUBLIC_HOST_WHERE,
 };
 
+/** The overlay always shows the loaded track in full (it's the host's own stream graphic). */
+const OVERLAY_VISIBILITY = { showSongNamePublicly: true, showArtistNamePublicly: true, showTierPublicly: true };
+
 export interface OverlayResponse {
   stationName: string;
   hostname: string;
@@ -212,9 +215,12 @@ export class PublicService {
       this.customization.getPublic(),
     ]);
 
+    // The overlay is the host's own stream graphic, so it always shows the
+    // track loaded in their player (playing or paused) with its real title and
+    // artist. The station page's "show publicly" settings don't apply here.
     let nowPlaying: OverlayResponse["nowPlaying"] = null;
-    if (live?.currentQueueEntryId && station.showCurrentTrackPublicly) {
-      const entry = await this.currentEntry(live.currentQueueEntryId, station);
+    if (live?.currentQueueEntryId) {
+      const entry = await this.currentEntry(live.currentQueueEntryId, OVERLAY_VISIBILITY, true);
       if (entry) {
         const key = await this.artworkKeyFor(entry.id);
         nowPlaying = {
@@ -261,13 +267,11 @@ export class PublicService {
   }
 
   /**
-   * Short-lived link to the artwork of the song playing on this station right
-   * now. Only the currently playing song's art is served, and only when the
-   * station shows its current track publicly, so private artwork isn't exposed.
+   * Short-lived link to the artwork of the track loaded on this station right
+   * now. Only that track's art is served, so other private artwork isn't exposed.
    */
   async resolveOverlayArtwork(hostname: string, entryId: string): Promise<string | null> {
     const station = await this.resolveStation(hostname);
-    if (!station.showCurrentTrackPublicly) return null;
     const live = await this.onAirSession(station.id);
     if (!live || live.currentQueueEntryId !== entryId) return null;
     const key = await this.artworkKeyFor(entryId);
@@ -275,7 +279,10 @@ export class PublicService {
     return this.storage.createPresignedDownload(key, 60 * 60);
   }
 
-  /** The playing entry, masked by the station's public visibility settings. */
+  /**
+   * The loaded entry, masked by the given visibility settings. `anyLoaded`
+   * accepts whatever is loaded in the host's player, not only PLAYING.
+   */
   private async currentEntry(
     entryId: string,
     station: {
@@ -283,6 +290,7 @@ export class PublicService {
       showArtistNamePublicly: boolean;
       showTierPublicly: boolean;
     },
+    anyLoaded = false,
   ): Promise<PublicQueueEntry | null> {
     const entry = await this.prisma.queueEntry.findUnique({
       where: { id: entryId },
@@ -297,7 +305,8 @@ export class PublicService {
         },
       },
     });
-    if (!entry || entry.status !== QueueStatus.PLAYING) return null;
+    const loaded: string[] = [QueueStatus.PLAYING, QueueStatus.NEXT, QueueStatus.QUEUED];
+    if (!entry || (anyLoaded ? !loaded.includes(entry.status) : entry.status !== QueueStatus.PLAYING)) return null;
 
     const sub = entry.submission;
     const snap = sub.trackSnapshot;

@@ -450,7 +450,7 @@ function GoLiveDialog({
   onLive: () => Promise<void>;
 }) {
   const s = station.hostSettings;
-  const [title, setTitle] = React.useState(`${station.stationName} — music reviews`);
+  const [title, setTitle] = React.useState(s?.liveTitle || `${station.stationName} — music reviews`);
   const [streamUrl, setStreamUrl] = React.useState(station.streamUrl || "");
   const [submissionsOpen, setSubmissionsOpen] = React.useState(s?.defaultSubmissionsOpen ?? true);
   const [freeLineOpen, setFreeLineOpen] = React.useState(s?.defaultFreeLineOpen ?? true);

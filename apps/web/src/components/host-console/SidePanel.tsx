@@ -134,7 +134,7 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
       </div>
       <p className="text-xs text-zinc-500 leading-relaxed">
         A card with the playing song's artwork, title and artist, on a see-through background. Add it as a
-        browser source in OBS or TikTok Live Studio. It hides itself when nothing's playing.
+        browser source in OBS or TikTok Live Studio. Shows &quot;Waiting for tracks&quot; when nothing's loaded.
       </p>
       <div className="inline-flex rounded-lg border border-zinc-800 p-0.5" role="group" aria-label="Overlay shape">
         {(["wide", "square"] as const).map((l) => (

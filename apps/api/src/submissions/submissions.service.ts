@@ -324,11 +324,16 @@ export class SubmissionsService {
         const paymentId = generateUuidV7();
         const reservationId = generateUuidV7();
 
-        // Create PaymentIntent with authoritative reconciliation metadata (Requirement 8)
-        const paymentIntent = await this.stripeService.createPaymentIntent(
-          tier.priceCents,
+        // Stripe's checkout page, with authoritative reconciliation metadata (Requirement 8)
+        const checkout = await this.stripeService.createCheckoutSession({
+          amountCents: tier.priceCents,
           connectedAccountId,
-          {
+          productName: `${tier.name} · ${liveSession.station.stationName}`,
+          description: songs.map((s) => `"${s.snapshot.songName}" by ${s.snapshot.artistName}`).join(", "),
+          ...this.checkoutUrls(paymentId),
+          customerEmail: await this.emailOf(userId),
+          metadata: {
+            paymentId,
             submissionId: leadSubmissionId,
             liveSessionId,
             stationId: liveSession.stationId,
@@ -339,7 +344,7 @@ export class SubmissionsService {
             trackCount: String(songs.length),
             ...(bundleId ? { bundleId } : {}),
           },
-        );
+        });
 
         const responseData = await this.prisma.$transaction(async (tx) => {
           const created: { submission: any; queueEntry: any }[] = [];
@@ -395,7 +400,9 @@ export class SubmissionsService {
           await tx.payment.create({
             data: {
               id: paymentId,
-              providerPaymentId: paymentIntent.id,
+              // The checkout session until the person pays; the webhook then
+              // switches it to the payment intent
+              providerPaymentId: checkout.id,
               payingUserId: userId,
               hostUserId: liveSession.hostId,
               submissionId: leadSubmissionId,
@@ -410,7 +417,8 @@ export class SubmissionsService {
             submission: created[0].submission,
             queueEntry: created[0].queueEntry,
             submissions: created.map((c) => c.submission),
-            clientSecret: paymentIntent.client_secret,
+            paymentId,
+            checkoutUrl: checkout.url,
           };
         });
 
@@ -669,10 +677,18 @@ export class SubmissionsService {
         throw new NotFoundException("Priority tier snapshot not found");
       }
 
-      const paymentIntent = await this.stripeService.createPaymentIntent(
+      const paymentId = generateUuidV7();
+      const checkout = await this.stripeService.createCheckoutSession({
         amountCents,
         connectedAccountId,
-        {
+        productName: `${option.name} · ${submission.liveSession.station.stationName}`,
+        description: quote.current
+          ? `Move up from ${quote.current.name} (you pay the difference)`
+          : "Priority placement for a song already in the queue",
+        ...this.checkoutUrls(paymentId),
+        customerEmail: await this.emailOf(userId),
+        metadata: {
+          paymentId,
           submissionId,
           liveSessionId,
           stationId: submission.liveSession.stationId,
@@ -685,10 +701,10 @@ export class SubmissionsService {
           creditCents: String(quote.valueCents),
           ...(quote.current ? { previousTierSnapshotId: quote.current.id } : {}),
         },
-      );
+      });
 
       const responseData = await this.prisma.$transaction(async (tx) => {
-        // Reserve tier allocation for 15 minutes during checkout
+        // Hold the tier while the checkout page is open
         await tx.priorityTierReservation.create({
           data: {
             id: generateUuidV7(),
@@ -697,15 +713,14 @@ export class SubmissionsService {
             userId,
             trackId: submission.sourceTrackId,
             status: "ACTIVE",
-            expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+            expiresAt: new Date(Date.now() + CHECKOUT_HOLD_MS),
           },
         });
 
-        const paymentId = generateUuidV7();
         const payment = await tx.payment.create({
           data: {
             id: paymentId,
-            providerPaymentId: paymentIntent.id,
+            providerPaymentId: checkout.id,
             payingUserId: userId,
             hostUserId: submission.liveSession.hostId,
             submissionId: submissionId,
@@ -716,7 +731,7 @@ export class SubmissionsService {
           },
         });
 
-        return { payment, clientSecret: paymentIntent.client_secret, amountCents };
+        return { payment, paymentId, checkoutUrl: checkout.url, amountCents };
       });
 
       await this.idempotencyService.releaseLock(
@@ -731,6 +746,40 @@ export class SubmissionsService {
         ApiIdempotencyStatus.FAILED,
       );
       throw error;
+    }
+  }
+
+  /** Where Stripe's checkout page sends people back to. */
+  private checkoutUrls(paymentId: string) {
+    const web = (process.env.NEXT_PUBLIC_WEB_URL || "http://localhost:3000").replace(/\/+$/, "");
+    return {
+      successUrl: `${web}/submissions?payment=success&payment_id=${paymentId}`,
+      cancelUrl: `${web}/submissions?payment=cancelled&payment_id=${paymentId}`,
+    };
+  }
+
+  private async emailOf(userId: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    return user?.email ?? null;
+  }
+
+  /**
+   * The person backed out of Stripe's checkout page: close it now so their
+   * unpaid songs leave the queue straight away (via the expiry webhook)
+   * rather than after 30 minutes. Paid or already-closed payments are left alone.
+   */
+  async cancelCheckout(userId: string, paymentId: string): Promise<{ cancelled: boolean }> {
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || payment.payingUserId !== userId) throw new NotFoundException("Payment not found");
+    if (payment.status !== PaymentStatus.CREATED || !payment.providerPaymentId.startsWith("cs_")) {
+      return { cancelled: false };
+    }
+    try {
+      await this.stripeService.expireCheckoutSession(payment.providerPaymentId);
+      return { cancelled: true };
+    } catch {
+      // Already paid or expired; the webhook has it
+      return { cancelled: false };
     }
   }
 

@@ -54,6 +54,41 @@ export default function UserSubmissionsPage() {
     fetchSubmissions();
   }, []);
 
+  // Back from Stripe's checkout page (?payment=success|cancelled&payment_id=…)
+  const [paymentNotice, setPaymentNotice] = React.useState<{ tone: "success" | "info"; text: string } | null>(null);
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get("payment");
+    const paymentId = params.get("payment_id");
+    if (!outcome) return;
+    // Tidy the address bar so a refresh doesn't repeat this
+    window.history.replaceState(null, "", window.location.pathname);
+
+    if (outcome === "success") {
+      setPaymentNotice({
+        tone: "success",
+        text: "Payment received. Your song moves into the priority line as soon as Stripe confirms it, usually within a few seconds.",
+      });
+      // Stripe confirms in the background; refresh a couple of times to pick it up
+      const t1 = setTimeout(() => fetchSubmissions(true), 3000);
+      const t2 = setTimeout(() => fetchSubmissions(true), 10000);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    }
+    if (outcome === "cancelled") {
+      setPaymentNotice({ tone: "info", text: "Payment cancelled. You weren't charged." });
+      if (paymentId) {
+        api.submissions
+          .cancelCheckout(paymentId)
+          .catch(() => undefined)
+          .finally(() => setTimeout(() => fetchSubmissions(true), 2000));
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const filteredSubmissions = React.useMemo(() => {
     return submissions.filter((sub) => {
       if (activeFilter === "IN_QUEUE") {
@@ -146,6 +181,26 @@ export default function UserSubmissionsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+          {paymentNotice && (
+            <div
+              role="status"
+              className={`mb-4 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+                paymentNotice.tone === "success"
+                  ? "border-emerald-700/60 bg-emerald-950/40 text-emerald-200"
+                  : "border-zinc-700 bg-zinc-900 text-zinc-200"
+              }`}
+            >
+              <span>{paymentNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setPaymentNotice(null)}
+                className="text-xs font-semibold opacity-70 hover:opacity-100"
+                aria-label="Dismiss"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-50 flex items-center gap-3">
             <Send className="h-6 w-6 sm:h-7 sm:w-7 text-violet-500" />
             My Submissions

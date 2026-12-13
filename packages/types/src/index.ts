@@ -315,6 +315,8 @@ export interface PublicLiveSessionDetail {
   hostName: string;
   hostBio: string | null;
   liveTitle: string;
+  /** The host's "More information" (rules, what they're looking for). */
+  moreInfo?: string | null;
   status: LiveSessionStatus;
   startedAt: Date | string | null;
   primaryStreamingPlatform: StreamingPlatform;
@@ -629,6 +631,9 @@ export interface CreateSubmissionResponse {
     priorityRank: number;
     sortOrder: number;
   };
+  /** Stripe's checkout page; send the person there to pay. */
+  checkoutUrl?: string | null;
+  paymentId?: string;
   clientSecret?: string;
 }
 
@@ -656,7 +661,11 @@ export interface UpgradeSubmissionResponse {
     priorityRank: number;
     sortOrder: number;
   };
-  clientSecret: string;
+  /** Stripe's checkout page; send the person there to pay. */
+  checkoutUrl?: string | null;
+  paymentId?: string;
+  /** @deprecated card-form payments; checkout pages are used now */
+  clientSecret?: string;
   /** What this upgrade charges: the full price from the free line, or the difference. */
   amountCents?: number;
 }
@@ -909,6 +918,8 @@ export interface HostStationSettings {
   freeTracksPerArtist: number | null;
   /** Whether paid priority songs count toward (and are held back by) the two limits above. */
   paidCountsTowardLimits: boolean;
+  /** The current broadcast's title when live, else the saved title for the next one. */
+  liveTitle: string | null;
 }
 
 export type HostStationDetail = StationSummary & {

@@ -26,7 +26,8 @@ export const PAID_COUNTS_KEY = "limits.paid_counts";
 export const DEFAULT_FREE_TRACKS_PER_ARTIST = 1;
 
 /** Checkout window: an unpaid priority song holds its place this long. */
-export const CHECKOUT_HOLD_MS = 15 * 60 * 1000;
+// Stripe's checkout page stays open 30 minutes; hold the place a little longer
+export const CHECKOUT_HOLD_MS = 31 * 60 * 1000;
 
 type SettingRow = { key: string; value: string };
 
