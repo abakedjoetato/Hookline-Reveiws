@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Navbar } from "./Navbar";
+import { RouteProgress } from "./RouteProgress";
 
 /**
  * The site's menu, page frame and footer. Stream overlays are loaded into OBS
@@ -16,6 +17,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <RouteProgress />
       {/* Top Navigation Bar */}
       <Navbar />
 
