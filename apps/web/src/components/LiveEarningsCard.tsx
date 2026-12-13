@@ -58,7 +58,7 @@ export function LiveEarningsCard({ liveSessionId }: { liveSessionId: string }) {
         <p className="text-xs text-zinc-400 tabular-nums">
           {data ? `${data.paidSubmissions} paid submission${data.paidSubmissions === 1 ? "" : "s"}` : ""}
         </p>
-        <Link href="/host/income" className="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+        <Link href="/host/payments" className="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
           All income →
         </Link>
       </div>

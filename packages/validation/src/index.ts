@@ -769,6 +769,18 @@ export const hostTierChangeSchema = z
   });
 export type HostTierChangeSchemaInput = z.infer<typeof hostTierChangeSchema>;
 
+/** A viewer tipping a host. Amounts in cents: $1 to $500. */
+export const MIN_TIP_CENTS = 100;
+export const MAX_TIP_CENTS = 50000;
+export const createTipSchema = z.object({
+  amountCents: z
+    .number()
+    .int()
+    .min(MIN_TIP_CENTS, "The smallest tip is $1")
+    .max(MAX_TIP_CENTS, "The largest tip is $500"),
+  message: z.string().trim().max(200, "Keep your message under 200 characters").optional(),
+});
+
 /** Songs one priority-tier purchase covers (e.g. "2 songs for $15"). */
 export const MAX_TRACKS_PER_TIER = 10;
 export const trackCountSchema = z

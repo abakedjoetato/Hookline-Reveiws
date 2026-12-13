@@ -370,6 +370,13 @@ export class ApiClient {
       ),
   };
 
+  // Tips: anyone can tip a host (signing in is optional), live or not
+  public tips = {
+    create: (hostname: string, data: import("@platform/types").CreateTipInput) =>
+      this.post<import("@platform/types").CreateTipResponse>(`/stations/${encodeURIComponent(hostname)}/tips`, data),
+    cancel: (tipId: string) => this.post<{ cancelled: boolean }>(`/tips/${tipId}/cancel`, {}),
+  };
+
   // Auth API
   public auth = {
     getMe: () => this.get<{ user: import("@platform/types").UserProfile | null }>("/auth/me"),
@@ -576,6 +583,10 @@ export class ApiClient {
       this.post<import("@platform/types").StationPriorityTier[]>("/host/station/tiers/reorder", data),
 
     /** Income totals, per year and per broadcast. `timeZone` sets year boundaries. */
+    getPayments: (timeZone?: string) =>
+      this.get<import("@platform/types").HostPaymentsOverview>(
+        `/host/payments${timeZone ? `?tz=${encodeURIComponent(timeZone)}` : ""}`,
+      ),
     getEarnings: (timeZone?: string) =>
       this.get<import("@platform/types").HostEarningsSummary>(
         `/host/earnings${timeZone ? `?tz=${encodeURIComponent(timeZone)}` : ""}`,
