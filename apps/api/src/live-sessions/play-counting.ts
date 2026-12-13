@@ -101,17 +101,24 @@ export async function recordQualifyingPlay(
     select: { id: true },
   });
 
-  const counted = !recentCounted;
+  // A song put back in the queue from history is the same entry played
+  // again: its own earlier counted play is within the window too.
+  const countedItselfRecently =
+    entry.countedAsPlay && entry.countedPlayAt && new Date(entry.countedPlayAt) > windowStart;
+  const counted = !recentCounted && !countedItselfRecently;
 
-  await tx.queueEntry.update({
-    where: { id: params.queueEntryId },
-    data: {
-      playTrackKey,
-      countedHostUserId: params.hostUserId,
-      countedAsPlay: counted,
-      countedPlayAt: counted ? params.now : null,
-    },
-  });
+  // Never erase an earlier counted play of this entry with a later uncounted one
+  if (counted || !entry.countedAsPlay) {
+    await tx.queueEntry.update({
+      where: { id: params.queueEntryId },
+      data: {
+        playTrackKey,
+        countedHostUserId: params.hostUserId,
+        countedAsPlay: counted,
+        countedPlayAt: counted ? params.now : null,
+      },
+    });
+  }
 
   await tx.playbackEvent.create({
     data: {
