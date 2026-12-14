@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button, Badge, Card } from "@platform/ui";
 import { PublicUserProfile, TrackSummary } from "@platform/types";
 import { api } from "@/lib/api";
+import { BadgeChip, StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
 import {
   User,
   Music,
@@ -23,6 +24,7 @@ import {
   AlertCircle,
   Loader2,
   Disc,
+  Award,
 } from "lucide-react";
 
 export default function PublicUserProfilePage() {
@@ -274,62 +276,30 @@ export default function PublicUserProfilePage() {
         </div>
       </div>
 
-      {/* Grid: Left = Artist Identities & Stats, Right = Public Music Releases */}
+      {/* Grid: Left = Badges (and host standing), Right = songs set to public */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column */}
         <div className="space-y-6">
-          {/* Creator Stats */}
-          <Card className="p-5 border-zinc-800 space-y-4">
-            <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-violet-400" /> Creator Highlights
-            </h3>
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80 text-center">
-                <p className="text-2xl font-black text-zinc-100">{profile.stats.publicTracksCount}</p>
-                <p className="text-[11px] text-zinc-400 mt-0.5">Public Tracks</p>
+          {profile.host && (
+            <Card className={`p-5 space-y-3 ${profile.host.trusted ? "border-amber-400/60 bg-amber-400/[0.03]" : "border-zinc-800"}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">Host</h3>
+                  <Link href={`/${profile.host.stationSlug}`} className="text-base font-bold text-violet-300 hover:text-violet-200">
+                    {profile.host.stationName}
+                  </Link>
+                </div>
+                {profile.host.trusted && <TopHostPlaque />}
               </div>
-              <div className="p-3 bg-zinc-950/60 rounded-xl border border-zinc-800/80 text-center">
-                <p className="text-2xl font-black text-zinc-100">{profile.stats.artistIdentitiesCount}</p>
-                <p className="text-[11px] text-zinc-400 mt-0.5">Artist Identities</p>
-              </div>
-            </div>
-          </Card>
+              <StarsDisplay rating={profile.host.rating} />
+              <BadgeListColumn badges={profile.host.badges} />
+            </Card>
+          )}
 
-          {/* Artist Identities Section */}
           <Card className="p-5 border-zinc-800 space-y-4">
             <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
-              <Disc className="h-4 w-4 text-emerald-400" /> Artist Identities
+              <Award className="h-4 w-4 text-amber-400" /> Badges
             </h3>
-            {profile.artistIdentities.length === 0 ? (
-              <p className="text-xs text-zinc-500 italic">No public artist profiles configured.</p>
-            ) : (
-              <div className="space-y-2.5">
-                {profile.artistIdentities.map((artist) => (
-                  <div
-                    key={artist.id}
-                    className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-bold text-zinc-100">{artist.artistName}</p>
-                      {artist.spotifyUrl && (
-                        <a
-                          href={artist.spotifyUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
-                        >
-                          <Disc className="h-3 w-3" /> Spotify
-                          <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                      )}
-                    </div>
-                    {artist.biography && (
-                      <p className="text-xs text-zinc-400 line-clamp-2">{artist.biography}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+            <BadgeListColumn badges={profile.badges} empty="No badges yet. They're earned by submitting, getting played and more." />
           </Card>
         </div>
 
@@ -423,5 +393,17 @@ export default function PublicUserProfilePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Badges stacked in one column (the profile's side panel is narrow) */
+function BadgeListColumn({ badges, empty }: { badges: import("@platform/types").Badge[] | undefined; empty?: string }) {
+  if (!badges?.length) return empty ? <p className="text-xs text-zinc-500">{empty}</p> : null;
+  return (
+    <ul className="space-y-2" aria-label="Badges">
+      {badges.map((b) => (
+        <BadgeChip key={b.id} badge={b} />
+      ))}
+    </ul>
   );
 }

@@ -4,6 +4,11 @@ import { PrismaClient, generateUuidV7 } from "@platform/database";
 import { LiveSessionStatus } from "@platform/types";
 import { LiveSessionsEventService } from "./live-sessions-event.service";
 import { IDLE_END_MINUTES, IDLE_END_MS } from "./idle-end";
+import { getCurrentWeeklyPeriod } from "@platform/config";
+import { LiveSessionsService } from "./live-sessions.service";
+
+/** How many finished weeks to look back over when saving the Weekly Top 3 */
+const CHART_BACKFILL_WEEKS = 12;
 
 const ACTIVE = [LiveSessionStatus.PREPARING, LiveSessionStatus.LIVE, LiveSessionStatus.PAUSED];
 
@@ -14,7 +19,49 @@ export class LiveSessionsCronService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly eventsService: LiveSessionsEventService,
+    private readonly liveSessions: LiveSessionsService,
   ) {}
+
+  /**
+   * Hourly: save the site-wide Weekly Top 3 for each finished week that isn't
+   * saved yet (the last 12), so "Weekly Top 3" badges have a history to count.
+   */
+  @Cron(CronExpression.EVERY_HOUR)
+  async recordFinishedWeeks(now: Date = new Date()) {
+    try {
+      let period = getCurrentWeeklyPeriod(now);
+      for (let k = 0; k < CHART_BACKFILL_WEEKS; k++) {
+        period = getCurrentWeeklyPeriod(new Date(period.startDate.getTime() - 1));
+        const saved = await this.prisma.weeklyChartEntry.count({ where: { periodKey: period.periodKey } });
+        if (saved > 0) continue;
+        const items = await this.liveSessions.rankWeeklyPlays(period);
+        if (!items.length) continue;
+        const owners = await this.prisma.track.findMany({
+          where: { id: { in: items.map((i) => i.trackId) } },
+          select: { id: true, userId: true },
+        });
+        const ownerOf = new Map(owners.map((t) => [t.id, t.userId]));
+        await this.prisma.weeklyChartEntry.createMany({
+          data: items.map((i) => ({
+            id: generateUuidV7(),
+            periodKey: period.periodKey,
+            periodStart: period.startDate,
+            rank: i.rank,
+            trackId: i.trackId,
+            ownerUserId: ownerOf.get(i.trackId) ?? null,
+            artistIdentityId: i.artistIdentityId ?? null,
+            songName: i.songName,
+            artistName: i.artistName,
+            qualifyingPlayCount: i.qualifyingPlayCount,
+          })),
+          skipDuplicates: true,
+        });
+        this.logger.log(`Saved Weekly Top 3 for the week of ${period.periodKey}`);
+      }
+    } catch (error) {
+      this.logger.error("Error saving the Weekly Top 3", error);
+    }
+  }
 
   /**
    * Every 5 minutes: end any live that has been on for at least 90 minutes

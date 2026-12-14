@@ -139,6 +139,7 @@ function SettingsForm({
     description: station.description || "",
     primaryStreamingPlatform: station.primaryStreamingPlatform || StreamingPlatform.TWITCH,
     streamUrl: station.streamUrl || "",
+    discordUrl: station.discordUrl || "",
     acceptedContentRules: station.acceptedContentRules || "",
     explicitContentAllowed: station.explicitContentAllowed ?? true,
     maxTrackDurationSeconds: station.maxTrackDurationSeconds || 600,
@@ -165,6 +166,7 @@ function SettingsForm({
         description: form.description.trim() || null,
         primaryStreamingPlatform: form.primaryStreamingPlatform,
         streamUrl: form.streamUrl.trim() || null,
+        discordUrl: form.discordUrl.trim() || null,
         explicitContentAllowed: form.explicitContentAllowed,
         maxTrackDurationSeconds: Number(form.maxTrackDurationSeconds),
         maxQueueSize: Number(form.maxQueueSize),
@@ -256,6 +258,18 @@ function SettingsForm({
               />
             </Field>
           </div>
+          <Field
+            label="Discord invite (optional)"
+            hint="Adds a Join Discord button to your station page. Leave empty to hide it."
+          >
+            <input
+              type="url"
+              value={form.discordUrl}
+              onChange={(e) => set("discordUrl", e.target.value)}
+              placeholder="https://discord.gg/yourserver"
+              className={inputClass}
+            />
+          </Field>
           <Field label="Station description">
             <textarea
               rows={3}

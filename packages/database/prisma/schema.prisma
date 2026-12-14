@@ -88,6 +88,8 @@ model User {
   tipsSent                Tip[]                    @relation("TipsSent")
   tipsReceived            Tip[]                    @relation("TipsReceived")
 
+  hostRatings           HostRating[]
+
   @@map("users")
   @@index([normalizedEmail])
   @@index([normalizedUsername])
@@ -726,6 +728,11 @@ model HostProfile {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
+  // Trusted ("Top Host"): earned automatically, or set permanently by an admin
+  trustOverride       HostTrustOverride @default(AUTO)
+  trustOverrideSetAt  DateTime?
+  trustOverrideSetById String?   @db.Uuid
+
   // Public host page slug support
   hostSlug            String
   normalizedHostSlug  String    @unique
@@ -741,6 +748,7 @@ model HostProfile {
   payoutHolds     PayoutHold[]
   overlaySets     OverlaySet[]
   slugHistory     HostSlugHistory[]
+  ratings         HostRating[]
 
   @@map("host_profiles")
   @@index([normalizedHostName])
@@ -846,6 +854,7 @@ model Station {
   explicitContentAllowed    Boolean             @default(true)
   primaryStreamingPlatform  StreamingPlatform   @default(TWITCH)
   streamUrl                 String?
+  discordUrl                String?             // Invite link; the station page shows a Join Discord button when set
   maxTrackDurationSeconds   Int                 @default(600) // Default 10 min
   maxQueueSize              Int                 @default(100)
   repeatsAllowed            Boolean             @default(false)
@@ -2272,4 +2281,48 @@ model Tip {
 
   @@index([hostUserId, status, createdAt])
   @@map("tips")
+}
+
+
+/// Admin setting for a host's Trusted ("Top Host") status
+enum HostTrustOverride {
+  AUTO    // Earned: 3+ months, 1000+ songs played, 3.5+ star average
+  ALWAYS  // Admin made them Trusted permanently (overrides every requirement)
+  NEVER   // Admin removed Trusted permanently
+}
+
+/// A listener's rating of a host, in half stars (1 = 0.5 stars … 10 = 5 stars)
+model HostRating {
+  id            String      @id @db.Uuid
+  hostProfileId String      @db.Uuid
+  userId        String      @db.Uuid
+  halfStars     Int
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  host          HostProfile @relation(fields: [hostProfileId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([hostProfileId, userId])
+  @@index([hostProfileId])
+  @@map("host_ratings")
+}
+
+/// The site-wide Weekly Top 3, saved when each week ends (for badges)
+model WeeklyChartEntry {
+  id                  String   @id @db.Uuid
+  periodKey           String
+  periodStart         DateTime
+  rank                Int
+  trackId             String   @db.Uuid
+  ownerUserId         String?  @db.Uuid
+  artistIdentityId    String?  @db.Uuid
+  songName            String
+  artistName          String
+  qualifyingPlayCount Int
+  recordedAt          DateTime @default(now())
+
+  @@unique([periodKey, rank])
+  @@index([ownerUserId])
+  @@map("weekly_chart_entries")
 }

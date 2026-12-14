@@ -21,7 +21,7 @@ describe("Lives end by themselves after 90 minutes without a song played", () =>
       $transaction: vi.fn(async (cb: any) => cb(prisma)),
     };
     events = { emit: vi.fn() };
-    cron = new LiveSessionsCronService(prisma, events);
+    cron = new LiveSessionsCronService(prisma, events, {} as any);
   });
 
   it("is 90 minutes", () => {
@@ -73,5 +73,29 @@ describe("Lives end by themselves after 90 minutes without a song played", () =>
     await cron.handleInactivitySweep(NOW);
     expect(prisma.liveSessionStatusHistory.create).not.toHaveBeenCalled();
     expect(events.emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("Saving the Weekly Top 3 for badges", () => {
+  it("saves each finished week once, with the song's owner, and skips weeks already saved", async () => {
+    const prisma: any = {
+      weeklyChartEntry: {
+        count: vi.fn().mockResolvedValueOnce(0).mockResolvedValue(1),
+        createMany: vi.fn(),
+      },
+      track: { findMany: vi.fn().mockResolvedValue([{ id: "t1", userId: "artist_1" }]) },
+    };
+    const live: any = {
+      rankWeeklyPlays: vi.fn().mockResolvedValue([
+        { rank: 1, trackId: "t1", songName: "Kings and Queens", artistName: "Havenwell", qualifyingPlayCount: 9 },
+      ]),
+    };
+    const cron = new LiveSessionsCronService(prisma, { emit: vi.fn() } as any, live);
+    await cron.recordFinishedWeeks(new Date("2026-12-14T12:00:00Z"));
+    expect(live.rankWeeklyPlays).toHaveBeenCalledTimes(1); // only the unsaved week
+    expect(prisma.weeklyChartEntry.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ rank: 1, trackId: "t1", ownerUserId: "artist_1", periodKey: expect.any(String) })],
+      skipDuplicates: true,
+    });
   });
 });

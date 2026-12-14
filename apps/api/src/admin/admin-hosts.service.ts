@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
 import {
   AdminHostFilterDto,
   AdminHostSummary,
   HostApplicationStatus,
 } from "@platform/types";
+import { BadgesService } from "../badges/badges.service";
 import { AdminAuditLogsService } from "./admin-audit-logs.service";
 
 @Injectable()
@@ -12,6 +13,7 @@ export class AdminHostsService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly auditLogsService: AdminAuditLogsService,
+    @Optional() private readonly badges?: BadgesService,
   ) {}
 
   async getHosts(filter: AdminHostFilterDto = {}): Promise<{
@@ -93,6 +95,15 @@ export class AdminHostsService {
         createdAt: u.createdAt.toISOString(),
       };
     });
+
+    // Trusted status for every host in the list
+    const trust = (await this.badges?.trustForHosts(
+      hosts.map((u: any) => u.hostProfile?.id).filter((id: string | undefined): id is string => Boolean(id)),
+    )) ?? new Map();
+    for (const item of items) {
+      const t = trust.get(item.id);
+      if (t) item.trust = t;
+    }
 
     return { items, total: items.length };
   }
@@ -222,5 +233,35 @@ export class AdminHostsService {
     });
 
     return { success: true, message: "Host reinstated successfully" };
+  }
+
+  /**
+   * Admin Trusted setting: AUTO (earned by meeting the requirements), ALWAYS
+   * (Trusted permanently, overriding every requirement) or NEVER.
+   */
+  async setTrust(hostProfileId: string, adminUserId: string, override: string, reason?: string) {
+    if (!["AUTO", "ALWAYS", "NEVER"].includes(override)) {
+      throw new BadRequestException("Choose Automatic, Always trusted or Never trusted");
+    }
+    const profile = await this.prisma.hostProfile.findUnique({ where: { id: hostProfileId } });
+    if (!profile) throw new NotFoundException("Host profile not found");
+    await this.prisma.$transaction(async (tx) => {
+      await tx.hostProfile.update({
+        where: { id: hostProfileId },
+        data: {
+          trustOverride: override as any,
+          trustOverrideSetAt: new Date(),
+          trustOverrideSetById: adminUserId,
+        },
+      });
+      await this.auditLogsService.logAction({
+        actingAdminUserId: adminUserId,
+        actionType: "HOST_TRUST_SET",
+        targetEntityType: "HostProfile",
+        targetEntityId: hostProfileId,
+        reason: reason || `Trusted set to ${override}`,
+      });
+    });
+    return { success: true, trust: await this.badges?.trustForHost(hostProfileId) };
   }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
 import { PrismaClient } from "@platform/database";
 import {
@@ -22,6 +22,7 @@ import { HostService } from "../host/host.service";
 import { LiveSessionsService } from "../live-sessions/live-sessions.service";
 import { SiteCustomizationService } from "./site-customization.service";
 import { waitingCountsByStation } from "../live-sessions/queue-counts";
+import { BadgesService } from "../badges/badges.service";
 import { supportersShownPublicly, topSupportersForHost } from "../host/top-supporters";
 
 /** Slugs and usernames are lowercase letters, digits, dashes and underscores. */
@@ -78,6 +79,7 @@ export class PublicService {
     private readonly liveSessions: LiveSessionsService,
     private readonly customization: SiteCustomizationService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
+    @Optional() private readonly badges?: BadgesService,
   ) {}
 
   private normalizeHandle(raw: string, what: string): string {
@@ -164,13 +166,21 @@ export class PublicService {
     }
 
     const waiting = await waitingCountsByStation(this.prisma, stations.map((s) => s.id));
+    const trust = (await this.badges?.trustForHosts(stations.map((s) => s.hostId))) ?? new Map();
 
+    // Live first, and Trusted hosts first within each group
     return stations
       .map((s) => ({
         ...this.host.toStationSummary(s, s.host, liveByStation.get(s.id) ?? null),
         queueCount: waiting.get(s.id) ?? 0,
+        trusted: Boolean(trust.get(s.hostId)?.trusted),
+        rating: trust.get(s.hostId)?.rating ?? { average: null, count: 0 },
       }))
-      .sort((a, b) => Number(Boolean(b.isLive)) - Number(Boolean(a.isLive)));
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.isLive)) - Number(Boolean(a.isLive)) ||
+          Number(Boolean(b.trusted)) - Number(Boolean(a.trusted)),
+      );
   }
 
   async getStation(hostname: string): Promise<PublicStationDetail> {
@@ -188,6 +198,7 @@ export class PublicService {
       stationName: station.stationName,
       hostname: station.slug,
       slug: station.slug,
+      discordUrl: station.discordUrl ?? null,
       description: station.description,
       profileImageKey: station.profileImageKey,
       bannerImageKey: station.bannerImageKey,
@@ -203,6 +214,7 @@ export class PublicService {
       currentSession,
       publicQueueVisibilityMode: station.publicQueueVisibilityMode,
       tipsEnabled: Boolean(payout?.chargesEnabled),
+      ...(await this.hostStanding(station.hostId)),
       queueCount: (await waitingCountsByStation(this.prisma, [station.id])).get(station.id) ?? 0,
     };
   }
@@ -364,6 +376,13 @@ export class PublicService {
   // Public user profiles
   // ==========================================================================
 
+  /** Trusted, rating and badges for a host's public pages */
+  private async hostStanding(hostProfileId: string) {
+    if (!this.badges) return {};
+    const trust = await this.badges.trustForHost(hostProfileId);
+    return { trusted: trust.trusted, rating: trust.rating, hostBadges: this.badges.hostBadges(trust) };
+  }
+
   async getProfile(username: string): Promise<PublicUserProfile> {
     const normalizedUsername = this.normalizeHandle(username, "User");
     const user = await this.prisma.user.findFirst({
@@ -442,11 +461,36 @@ export class PublicService {
         biography: a.biography,
       })),
       publicTracks,
+      badges: this.badges ? await this.badges.artistBadges(user.id) : [],
+      host: await this.profileHost(user.id),
       stats: {
         publicTracksCount: publicTracks.length,
         artistIdentitiesCount: user.artistIdentities.length,
         joinedDate: user.createdAt.toISOString(),
       },
+    };
+  }
+
+  /** The host section of a profile: their station, Trusted, rating and host badges */
+  private async profileHost(userId: string): Promise<PublicUserProfile["host"]> {
+    if (!this.badges) return null;
+    const host = await this.prisma.hostProfile.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        isApproved: true,
+        stations: { where: { deletedAt: null, isPublicVisible: true }, select: { stationName: true, slug: true }, take: 1 },
+      },
+    });
+    const station = host?.stations[0];
+    if (!host || !host.isApproved || !station) return null;
+    const trust = await this.badges.trustForHost(host.id);
+    return {
+      stationName: station.stationName,
+      stationSlug: station.slug,
+      trusted: trust.trusted,
+      rating: trust.rating,
+      badges: this.badges.hostBadges(trust),
     };
   }
 }

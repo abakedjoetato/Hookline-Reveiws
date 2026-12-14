@@ -524,6 +524,17 @@ export class ApiClient {
         `/stations/${hostname}/weekly-top3${date ? `?date=${encodeURIComponent(date)}` : ""}`,
       ),
 
+    /** Your rating of this host, and whether you can rate yet */
+    getMyRating: (hostname: string) =>
+      this.get<import("@platform/types").MyHostRating>(`/stations/${hostname}/my-rating`),
+
+    /** Rate a host in half stars: 1 = 0.5 stars … 10 = 5 stars */
+    rateHost: (hostname: string, halfStars: number) =>
+      this.put<import("@platform/types").MyHostRating>(`/stations/${hostname}/rating`, { halfStars }),
+
+    removeRating: (hostname: string) =>
+      this.delete<import("@platform/types").MyHostRating>(`/stations/${hostname}/rating`),
+
     /** Names only; enabled=false when the host hid the list */
     getTopSupporters: (hostname: string) =>
       this.get<import("@platform/types").TopSupportersResponse>(`/stations/${hostname}/top-supporters`),
@@ -629,6 +640,13 @@ export class ApiClient {
 
   // Admin Customization & Management API
   public admin = {
+    /** Trusted ("Top Host"): AUTO = earned, ALWAYS = permanent, NEVER */
+    setHostTrust: (hostProfileId: string, override: import("@platform/types").HostTrustOverride, reason?: string) =>
+      this.put<{ success: boolean; trust?: import("@platform/types").HostTrustStatus }>(
+        `/admin/hosts/${hostProfileId}/trust`,
+        { override, reason },
+      ),
+
     getCustomization: () =>
       this.get<import("@platform/types").AdminCustomizationConfig>(
         "/admin/customization",

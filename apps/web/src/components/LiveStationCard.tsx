@@ -14,6 +14,7 @@ import {
   ListMusic,
 } from "lucide-react";
 import Link from "next/link";
+import { GOLD_RING, StarsDisplay, TopHostPlaque } from "./badges/Badges";
 
 export interface StationCardData {
   id: string;
@@ -33,6 +34,9 @@ export interface StationCardData {
   explicitContentAllowed?: boolean;
   /** Songs waiting in the station's queue */
   queueCount?: number;
+  /** Trusted host: gold ring and Top Host plaque */
+  trusted?: boolean;
+  rating?: import("@platform/types").HostRatingSummary;
 }
 
 interface LiveStationCardProps {
@@ -80,7 +84,11 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
   const isLive = station.isLive;
 
   return (
-    <Card className="flex flex-col justify-between border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 transition-all p-4 sm:p-6 space-y-4">
+    <Card
+      className={`flex flex-col justify-between bg-zinc-900/60 transition-all p-4 sm:p-6 space-y-4 ${
+        station.trusted ? `border-amber-400/70 ${GOLD_RING}` : "border-zinc-800 hover:border-zinc-700"
+      }`}
+    >
       <div className="space-y-3">
         {/* Header Badges */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -113,12 +121,18 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
 
         {/* Station Info */}
         <div>
+          {station.trusted && <TopHostPlaque size="xs" className="mb-1.5" />}
           <h3 className="text-base sm:text-lg font-bold text-zinc-100 line-clamp-1">
             {station.stationName}
           </h3>
           <p className="text-xs sm:text-sm font-medium text-violet-400">
             Hosted by {station.hostName}
           </p>
+          {station.rating && station.rating.count > 0 && (
+            <div className="mt-1">
+              <StarsDisplay rating={station.rating} size="xs" />
+            </div>
+          )}
           <p className="text-xs text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
             {isLive && station.liveTitle
               ? station.liveTitle

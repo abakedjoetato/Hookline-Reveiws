@@ -69,6 +69,8 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
         id: "session-1",
         stationId: "station-1",
         queueCount: 0,
+        trusted: false,
+        rating: { average: null, count: 0 },
         stationName: "The Beat Station",
         stationSlug: "the-beat-station",
         hostName: "DJ Host",

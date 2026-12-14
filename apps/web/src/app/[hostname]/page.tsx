@@ -4,7 +4,7 @@ import * as React from "react";
 import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
 import { Button, Badge, Card } from "@platform/ui";
-import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse } from "@platform/types";
+import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse, HostRatingSummary } from "@platform/types";
 import { RESERVED_SLUGS } from "@platform/validation";
 import { api } from "@/lib/api";
 import {
@@ -26,6 +26,8 @@ import {
 import { PublicQueueView } from "@/components/PublicQueueView";
 import { SubmissionModal } from "@/components/SubmissionModal";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
+import { RateHostCard } from "@/components/RateHostCard";
+import { BadgeList, GOLD_RING, StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
 import { imageUrlForKey } from "@/components/ImageUpload";
 import { TipDialog } from "@/components/TipDialog";
 
@@ -60,6 +62,7 @@ export default function StationVanityPage() {
   const [station, setStation] = React.useState<PublicStationDetail | null>(null);
   const [queueEntries, setQueueEntries] = React.useState<PublicQueueEntry[]>([]);
   const [supporters, setSupporters] = React.useState<TopSupportersResponse | null>(null);
+  const [rating, setRating] = React.useState<HostRatingSummary | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmissionModalOpen, setIsSubmissionModalOpen] = React.useState(false);
@@ -238,14 +241,18 @@ export default function StationVanityPage() {
                 <img
                   src={imageUrlForKey(station.profileImageKey)!}
                   alt=""
-                  className="h-16 w-16 shrink-0 rounded-full object-cover border border-zinc-700"
+                  className={`h-16 w-16 shrink-0 rounded-full object-cover border border-zinc-700 ${station.trusted ? GOLD_RING : ""}`}
                 />
               )}
               <div className="min-w-0">
+              {station.trusted && <TopHostPlaque className="mb-1.5" />}
               <h1 className="text-3xl sm:text-4xl font-black text-zinc-50 tracking-tight break-words">
                 {station.stationName}
               </h1>
               <p className="text-sm font-semibold text-violet-400 mt-1">Hosted by {station.hostName}</p>
+              <div className="mt-1.5">
+                <StarsDisplay rating={rating ?? station.rating} />
+              </div>
               </div>
             </div>
 
@@ -286,6 +293,18 @@ export default function StationVanityPage() {
                 </Button>
               )}
             </div>
+
+            {/* Discord: only when the host has added an invite */}
+            {station.discordUrl && (
+              <a
+                href={station.discordUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-lg bg-[#5865F2] text-white text-sm font-bold hover:bg-[#4752C4] transition-colors"
+              >
+                <DiscordIcon className="h-5 w-5" /> Join {station.hostName}&apos;s Discord
+              </a>
+            )}
 
             {/* Tips work whether or not the host is live */}
             {station.tipsEnabled && (
@@ -386,6 +405,15 @@ export default function StationVanityPage() {
         </div>
       </div>
 
+      {station.hostBadges && station.hostBadges.length > 0 && (
+        <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 space-y-3">
+          <h2 className="text-base font-black text-zinc-100">Host badges</h2>
+          <BadgeList badges={station.hostBadges} />
+        </section>
+      )}
+
+      <RateHostCard hostname={station.slug} hostName={station.hostName} onRated={(r) => setRating(r.summary)} />
+
       <TopSupportersCard data={supporters} hostName={station.hostName} />
 
       {station.tipsEnabled && (
@@ -413,5 +441,14 @@ export default function StationVanityPage() {
         />
       )}
     </div>
+  );
+}
+
+/** Discord's logo mark (Clyde), for the Join Discord button */
+function DiscordIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>
+      <path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.88 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.05 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-1.99a.08.08 0 0 0-.04-.1 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.12l.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.07 0a.07.07 0 0 1 .08.01l.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.89a.08.08 0 0 0-.04.11c.36.7.78 1.36 1.23 1.99a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.05c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.09-2.16-2.42 0-1.34.96-2.42 2.16-2.42 1.21 0 2.18 1.09 2.16 2.42 0 1.33-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.15-1.09-2.15-2.42 0-1.34.95-2.42 2.15-2.42 1.21 0 2.18 1.09 2.16 2.42 0 1.33-.95 2.42-2.16 2.42z" />
+    </svg>
   );
 }

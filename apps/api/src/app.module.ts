@@ -5,6 +5,7 @@ import {
   RequestMethod,
 } from "@nestjs/common";
 import { ScheduleModule } from "@nestjs/schedule";
+import { BadgesModule } from "./badges/badges.service";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { HealthController } from "./health.controller";
 import { createLogger } from "@platform/logger";
@@ -35,6 +36,7 @@ import { PublicModule } from "./public/public.module";
   imports: [
     PrismaModule,
     ScheduleModule.forRoot(),
+    BadgesModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ".env",
