@@ -1,0 +1,154 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowUpToLine, Loader2, Radio, ShieldCheck, Trash2 } from "lucide-react";
+import type { ModQueueEntry, ModQueueResponse } from "@platform/types";
+import { api } from "@/lib/api";
+import { useAuth } from "@/providers/AuthProvider";
+import { tierHex } from "@/lib/overlay-styles";
+
+const POLL_MS = 5000;
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+/** Moderator view of a host's live queue: remove songs or move one up next */
+export default function ModQueuePage() {
+  const slug = (useParams()?.slug as string)?.toLowerCase();
+  const router = useRouter();
+  const { isAuthenticated, isLoading } = useAuth();
+  const [data, setData] = React.useState<ModQueueResponse | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState<string | null>(null);
+
+  const load = React.useCallback(() => {
+    api.mod
+      .queue(slug)
+      .then((d) => {
+        setData(d);
+        setError(null);
+      })
+      .catch((e: any) => setError(e?.status === 403 ? "You're not a moderator for this station." : e?.message || "Couldn't load the queue"));
+  }, [slug]);
+
+  React.useEffect(() => {
+    if (isLoading) return;
+    if (!isAuthenticated) {
+      router.push(`/login?redirect=/mod/${slug}`);
+      return;
+    }
+    load();
+    const t = setInterval(() => document.visibilityState === "visible" && load(), POLL_MS);
+    return () => clearInterval(t);
+  }, [isLoading, isAuthenticated, load, router, slug]);
+
+  const act = async (e: ModQueueEntry, kind: "remove" | "next") => {
+    if (kind === "remove" && !window.confirm(`Remove "${e.songName}" by ${e.artistName} from the queue?`)) return;
+    setBusy(`${e.id}:${kind}`);
+    setNotice(null);
+    try {
+      if (kind === "remove") await api.mod.remove(slug, e.id);
+      else await api.mod.playNext(slug, e.id);
+      setNotice(kind === "remove" ? `Removed "${e.songName}".` : `"${e.songName}" is up next.`);
+    } catch (err: any) {
+      setNotice(err?.status === 409 ? "The queue just changed. Try again." : err?.message || "That didn't work");
+    } finally {
+      setBusy(null);
+      load();
+    }
+  };
+
+  const Row = (e: ModQueueEntry, i: number | null) => (
+    <li key={e.id} className="flex items-center gap-3 px-3 py-2.5">
+      {i !== null && <span className="w-6 text-right text-xs text-zinc-500 tabular-nums">{i + 1}</span>}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate text-sm font-semibold text-zinc-100">{e.songName}</span>
+          {e.isPriority && (
+            <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-950" style={{ background: tierHex(e.colorSlot) }}>
+              {e.tierName}
+            </span>
+          )}
+        </span>
+        <span className="block truncate text-xs text-zinc-400">
+          {e.artistName} · sent by {e.submitterName} · {mmss(e.durationSeconds)}
+        </span>
+        {e.artistNote && <span className="mt-0.5 block truncate text-[11px] italic text-zinc-500">“{e.artistNote}”</span>}
+      </span>
+      {i !== null && (
+        <span className="flex shrink-0 gap-1.5">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => act(e, "next")}
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-zinc-700 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+          >
+            {busy === `${e.id}:next` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowUpToLine className="h-3.5 w-3.5" />}
+            <span className="hidden sm:inline">Up next</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => act(e, "remove")}
+            aria-label={`Remove ${e.songName}`}
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-rose-600/50 text-xs font-semibold text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
+          >
+            {busy === `${e.id}:remove` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            <span className="hidden sm:inline">Remove</span>
+          </button>
+        </span>
+      )}
+    </li>
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-5 pb-12">
+      <div>
+        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-400">
+          <ShieldCheck className="h-3.5 w-3.5" /> Moderator
+        </p>
+        <h1 className="text-2xl font-black text-zinc-50">{data?.stationName ?? "Queue"}</h1>
+        {data && (
+          <p className="text-sm text-zinc-400">
+            {data.isLive ? (
+              <>
+                <span className="font-semibold text-emerald-400">● Live</span>
+                {data.liveTitle ? ` · ${data.liveTitle}` : ""}
+              </>
+            ) : (
+              `${data.hostName} isn't live right now.`
+            )}{" "}
+            · <Link href={`/${slug}`} className="text-violet-300 hover:underline">Station page</Link>
+          </p>
+        )}
+      </div>
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+      {notice && <p className="text-sm text-zinc-200" role="status">{notice}</p>}
+      {!data ? (
+        !error && <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
+      ) : data.isLive ? (
+        <>
+          <section aria-label="In the player">
+            <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+              <Radio className="h-3.5 w-3.5 text-rose-400" /> In the player
+            </h2>
+            <ul className="rounded-xl border border-zinc-800 bg-zinc-900/40">
+              {data.current ? Row(data.current, null) : <li className="px-3 py-3 text-sm text-zinc-500">Nothing loaded.</li>}
+            </ul>
+          </section>
+          <section aria-label="Waiting">
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-400">Waiting ({data.waiting.length})</h2>
+            {data.waiting.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-sm text-zinc-500">The queue is empty.</p>
+            ) : (
+              <ol className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900/40">
+                {data.waiting.map((e, i) => Row(e, i))}
+              </ol>
+            )}
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}

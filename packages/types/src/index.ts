@@ -2176,3 +2176,45 @@ export interface LiveRecap {
     playedAt: string | null;
   }[];
 }
+
+// ============================================================================
+// Station moderators
+// ============================================================================
+
+export interface StationModeratorSummary {
+  userId: string;
+  username: string;
+  displayName: string;
+  addedAt: string;
+}
+
+/** A station you help moderate */
+export interface ModeratedStation {
+  slug: string;
+  stationName: string;
+  hostName: string;
+  isLive: boolean;
+}
+
+export interface ModQueueEntry {
+  id: string;
+  songName: string;
+  artistName: string;
+  submitterName: string;
+  isPriority: boolean;
+  tierName: string | null;
+  colorSlot: string;
+  status: string;
+  durationSeconds: number;
+  artistNote: string | null;
+}
+
+export interface ModQueueResponse {
+  stationName: string;
+  hostName: string;
+  isLive: boolean;
+  liveTitle: string | null;
+  /** The song in the host's player */
+  current: ModQueueEntry | null;
+  waiting: ModQueueEntry[];
+}

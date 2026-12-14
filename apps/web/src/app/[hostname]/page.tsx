@@ -117,6 +117,11 @@ export default function StationVanityPage() {
   );
 
   const { user } = useAuth();
+  const [isModerator, setIsModerator] = React.useState(false);
+  React.useEffect(() => {
+    if (!user || !hostname) return setIsModerator(false);
+    api.mod.check(hostname).then((r) => setIsModerator(r.moderator)).catch(() => setIsModerator(false));
+  }, [user, hostname]);
   const [myPositions, setMyPositions] = React.useState<MyQueuePosition[]>([]);
 
   const fetchQueue = React.useCallback(async () => {
@@ -268,6 +273,14 @@ export default function StationVanityPage() {
             </div>
 
             <FollowButton hostname={station.slug} hostName={station.hostName} />
+            {isModerator && (
+              <Link
+                href={`/mod/${station.slug}`}
+                className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-500/10 px-3 h-8 text-xs font-bold text-emerald-200 hover:bg-emerald-500/20"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" /> Moderate the queue
+              </Link>
+            )}
 
             {isLive && liveSession?.liveTitle && (
               <p className="text-sm text-zinc-200">

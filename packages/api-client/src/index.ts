@@ -568,6 +568,15 @@ export class ApiClient {
     unfollow: (hostname: string) => this.delete<import("@platform/types").FollowStatus>(`/stations/${hostname}/follow`),
   };
 
+  // Moderating someone's station
+  public mod = {
+    stations: () => this.get<import("@platform/types").ModeratedStation[]>("/mod/stations"),
+    check: (slug: string) => this.get<{ moderator: boolean }>(`/mod/stations/${slug}/check`),
+    queue: (slug: string) => this.get<import("@platform/types").ModQueueResponse>(`/mod/stations/${slug}/queue`),
+    remove: (slug: string, entryId: string) => this.post<unknown>(`/mod/stations/${slug}/queue/${entryId}/remove`, {}),
+    playNext: (slug: string, entryId: string) => this.post<unknown>(`/mod/stations/${slug}/queue/${entryId}/play-next`, {}),
+  };
+
   // Your follows and notifications
   public me = {
     following: () => this.get<import("@platform/types").FollowedStation[]>("/me/following"),
@@ -589,6 +598,12 @@ export class ApiClient {
   public host = {
     /** Pops a test alert on the host's alerts overlay */
     sendOverlayTestAlert: () => this.post<{ success: boolean }>("/host/station/overlay-test-alert", {}),
+    /** People who help run your queue */
+    getModerators: () => this.get<import("@platform/types").StationModeratorSummary[]>("/host/station/moderators"),
+    addModerator: (username: string) =>
+      this.post<import("@platform/types").StationModeratorSummary[]>("/host/station/moderators", { username }),
+    removeModerator: (userId: string) =>
+      this.delete<import("@platform/types").StationModeratorSummary[]>(`/host/station/moderators/${userId}`),
     /** Your recent finished lives, and how each went */
     getLives: () => this.get<import("@platform/types").LiveRecapListItem[]>("/host/lives"),
     getLiveRecap: (id: string) => this.get<import("@platform/types").LiveRecap>(`/host/lives/${id}/recap`),
