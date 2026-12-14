@@ -367,6 +367,8 @@ export interface HostQueueEntry extends PublicQueueEntry {
   freeSkip?: boolean;
   /** The artist swapped the song or artwork while it waited */
   songChangedAt?: Date | string | null;
+  /** The artist's note to the host (host-only) */
+  artistNote?: string | null;
 }
 
 /** A priority tier in this broadcast, for the host's "change priority" picker. */
@@ -632,6 +634,8 @@ export interface CreateSubmissionDto {
   additionalTrackIds?: string[];
   artistIdentityId?: string | null;
   tierSnapshotId?: string;
+  /** Optional note to the host (up to 300 characters), shown under the song in their player */
+  noteToHost?: string;
 }
 
 export interface CreateSubmissionResponse {

@@ -114,3 +114,14 @@ describe("Artists changing a waiting song", () => {
     await expect(service.changeArtwork("intruder", "sub_1", null)).rejects.toThrow("Only the artist");
   });
 });
+
+import { cleanHostNote } from "../submissions.service";
+describe("Artist's note to the host", () => {
+  it("trims, keeps it short, and drops empty notes", () => {
+    expect(cleanHostNote("  Listen for the drop at 1:20!  ")).toBe("Listen for the drop at 1:20!");
+    expect(cleanHostNote("   ")).toBeNull();
+    expect(cleanHostNote(undefined)).toBeNull();
+    expect(cleanHostNote("a\n\n\n\n\nb")).toBe("a\n\nb");
+    expect(cleanHostNote("x".repeat(400))!.length).toBe(300);
+  });
+});

@@ -17,6 +17,7 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  MessageSquareQuote,
 } from "lucide-react";
 import { ArtistLinkChip, PlatformIcon } from "@/components/MusicLink";
 import { formatDuration, tierTint } from "./useConsoleData";
@@ -52,6 +53,8 @@ interface PlayerDeckProps {
   onSkip: () => void;
   onClear: () => void;
   onGoLive: () => void;
+  /** The artist's note for the loaded song (host-only) */
+  artistNote?: string | null;
 }
 
 /**
@@ -73,6 +76,7 @@ export function PlayerDeck({
   onSkip,
   onClear,
   onGoLive,
+  artistNote,
 }: PlayerDeckProps) {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const loadedKeyRef = React.useRef<string | null>(null);
@@ -247,6 +251,14 @@ export function PlayerDeck({
                   )}
                   <ArtistLinkChip url={track.spotifyUrl} artistName={track.artistName} size="xs" />
                 </div>
+                {artistNote && (
+                  <figure className="mx-auto mt-3 max-w-md rounded-xl border border-violet-500/25 bg-violet-500/[0.07] px-4 py-2.5 text-left">
+                    <figcaption className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-300">
+                      <MessageSquareQuote className="h-3 w-3" /> Note from the artist
+                    </figcaption>
+                    <blockquote className="mt-1 text-sm text-zinc-200 whitespace-pre-line break-words">{artistNote}</blockquote>
+                  </figure>
+                )}
               </>
             ) : (
               <p className="text-sm text-zinc-500">
