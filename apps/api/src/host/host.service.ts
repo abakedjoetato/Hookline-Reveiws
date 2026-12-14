@@ -1,3 +1,4 @@
+import { FollowsService } from "../follows/follows.service";
 import { ARTIST_LIMIT_KEYS, ArtistLimitKey, PAID_COUNTS_KEY, encodeArtistLimit, readArtistLimits } from "../submissions/artist-limits";
 import {
   BadRequestException,
@@ -5,6 +6,7 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  Optional,
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
@@ -127,6 +129,7 @@ export class HostService {
     private readonly liveSessions: LiveSessionsService,
     private readonly events: LiveSessionsEventService,
     private readonly images: ImagesService,
+    @Optional() private readonly follows?: FollowsService,
   ) {}
 
   /** Local development only: lets onboarding complete without real Stripe keys. */
@@ -1229,6 +1232,10 @@ export class HostService {
       })
       .catch((e) => this.logger.warn(`Could not record go-live acceptance: ${e}`));
     this.events.emit(sessionId, "session.started", { status: LiveSessionStatus.LIVE, startedAt: now });
+    // Tell followers (in the background: going live never waits on emails)
+    this.follows
+      ?.notifyWentLive(station.id, input.liveTitle.trim(), now)
+      .catch((e) => this.logger.warn(`Went-live alerts failed: ${e}`));
     return this.liveSessions.getPublicLiveSession(sessionId);
   }
 

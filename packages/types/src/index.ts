@@ -1020,6 +1020,9 @@ export interface PublicStationDetail {
   hostBadges?: Badge[];
   /** Discord invite; shown as a Join Discord button when set */
   discordUrl?: string | null;
+  /** Weekly schedule (empty when the host hasn't set one) */
+  schedule?: ScheduleSlot[];
+  followerCount?: number;
 }
 
 export interface HostApplicationSummary {
@@ -2059,4 +2062,65 @@ export interface MyQueuePosition {
   position: number;
   songsAhead: number;
   etaSeconds: number;
+}
+
+// ============================================================================
+// Follows, notifications, schedules
+// ============================================================================
+
+/** A weekly slot when a host plans to be live (times in the host's time zone) */
+export interface ScheduleSlot {
+  id: string;
+  /** 0 = Sunday … 6 = Saturday */
+  dayOfWeek: number;
+  /** Minutes after midnight */
+  startMinute: number;
+  durationMinutes: number;
+  /** IANA time zone, e.g. America/Halifax */
+  timeZone: string;
+  title: string | null;
+  /** The next time this slot starts (ISO) */
+  nextStartsAt: string;
+}
+
+export interface ScheduleSlotInput {
+  dayOfWeek: number;
+  startMinute: number;
+  durationMinutes: number;
+  title?: string | null;
+}
+
+export interface FollowStatus {
+  following: boolean;
+  emailAlerts: boolean;
+  followerCount: number;
+}
+
+export type NotificationKind = "WENT_LIVE" | "SCHEDULE_REMINDER";
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  url: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  items: AppNotification[];
+  unread: number;
+}
+
+export interface FollowedStation {
+  stationId: string;
+  slug: string;
+  stationName: string;
+  hostName: string;
+  avatarUrl: string | null;
+  isLive: boolean;
+  emailAlerts: boolean;
+  /** Next scheduled live, if the host has a schedule */
+  nextStartsAt: string | null;
 }

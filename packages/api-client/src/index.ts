@@ -559,6 +559,21 @@ export class ApiClient {
     /** Names only; enabled=false when the host hid the list */
     getTopSupporters: (hostname: string) =>
       this.get<import("@platform/types").TopSupportersResponse>(`/stations/${hostname}/top-supporters`),
+
+    /** Follower count, and whether you follow */
+    getFollow: (hostname: string) => this.get<import("@platform/types").FollowStatus>(`/stations/${hostname}/follow`),
+    /** Follow (or change email alerts when already following) */
+    follow: (hostname: string, emailAlerts?: boolean) =>
+      this.post<import("@platform/types").FollowStatus>(`/stations/${hostname}/follow`, emailAlerts === undefined ? {} : { emailAlerts }),
+    unfollow: (hostname: string) => this.delete<import("@platform/types").FollowStatus>(`/stations/${hostname}/follow`),
+  };
+
+  // Your follows and notifications
+  public me = {
+    following: () => this.get<import("@platform/types").FollowedStation[]>("/me/following"),
+    notifications: () => this.get<import("@platform/types").NotificationsResponse>("/me/notifications"),
+    /** Mark one notification read, or all of them */
+    readNotifications: (id?: string) => this.post<{ success: boolean }>("/me/notifications/read", id ? { id } : {}),
   };
 
   // Site-wide charts
@@ -574,6 +589,10 @@ export class ApiClient {
   public host = {
     /** Pops a test alert on the host's alerts overlay */
     sendOverlayTestAlert: () => this.post<{ success: boolean }>("/host/station/overlay-test-alert", {}),
+    /** Weekly schedule shown on your station page */
+    getSchedule: () => this.get<import("@platform/types").ScheduleSlot[]>("/host/station/schedule"),
+    setSchedule: (timeZone: string, slots: import("@platform/types").ScheduleSlotInput[]) =>
+      this.put<import("@platform/types").ScheduleSlot[]>("/host/station/schedule", { timeZone, slots }),
 
     /** Top 3 supporters with amounts (host only) */
     getTopSupporters: () =>

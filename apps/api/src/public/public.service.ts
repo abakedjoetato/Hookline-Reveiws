@@ -25,6 +25,7 @@ import { waitingCountsByStation } from "../live-sessions/queue-counts";
 import { BadgesService } from "../badges/badges.service";
 import { supportersShownPublicly, topSupportersForHost } from "../host/top-supporters";
 import { alertsSince, alertWindowStart, upNext } from "./overlay-feeds";
+import { FollowsService } from "../follows/follows.service";
 import type { OverlayAlertsResponse, OverlayUpNextResponse } from "@platform/types";
 
 /** Slugs and usernames are lowercase letters, digits, dashes and underscores. */
@@ -82,6 +83,7 @@ export class PublicService {
     private readonly customization: SiteCustomizationService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     @Optional() private readonly badges?: BadgesService,
+    @Optional() private readonly follows?: FollowsService,
   ) {}
 
   private normalizeHandle(raw: string, what: string): string {
@@ -218,6 +220,8 @@ export class PublicService {
       tipsEnabled: Boolean(payout?.chargesEnabled),
       ...(await this.hostStanding(station.hostId)),
       queueCount: (await waitingCountsByStation(this.prisma, [station.id])).get(station.id) ?? 0,
+      schedule: (await this.follows?.schedule(station.id)) ?? [],
+      followerCount: await this.prisma.stationFollow.count({ where: { stationId: station.id } }),
     };
   }
 

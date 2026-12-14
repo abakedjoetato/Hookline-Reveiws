@@ -30,6 +30,8 @@ import { QueuePositionPill } from "@/components/QueuePositionPill";
 import { useAuth } from "@/providers/AuthProvider";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
 import { RateHostCard } from "@/components/RateHostCard";
+import { FollowButton } from "@/components/follows/FollowButton";
+import { ScheduleCard } from "@/components/follows/ScheduleCard";
 import { ReportDialog } from "@/components/ReportDialog";
 import { BadgeList, GOLD_RING, StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
 import { imageUrlForKey } from "@/components/ImageUpload";
@@ -265,6 +267,8 @@ export default function StationVanityPage() {
               </div>
             </div>
 
+            <FollowButton hostname={station.slug} hostName={station.hostName} />
+
             {isLive && liveSession?.liveTitle && (
               <p className="text-sm text-zinc-200">
                 <span className="text-zinc-500">On stream now: </span>
@@ -275,6 +279,8 @@ export default function StationVanityPage() {
             {station.description && (
               <p className="text-sm text-zinc-300 leading-relaxed">{station.description}</p>
             )}
+
+            <ScheduleCard schedule={station.schedule ?? []} isLive={isLive} />
 
             {/* Primary actions */}
             <div className="flex flex-col sm:flex-row gap-3">

@@ -55,6 +55,14 @@ export class NodemailerMailDeliveryService implements MailDeliveryService {
     await this.sendMail(email, "Admin Invitation - TheQueue", text, html);
   }
 
+  async sendNotice(email: string, subject: string, message: string, linkPath: string, linkLabel: string): Promise<void> {
+    const url = `${this.configService.get<string>("NEXT_PUBLIC_WEB_URL")}${linkPath}`;
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const text = `${message}\n\n${linkLabel}: ${url}\n\nYou get this because you follow this host on TheQueue. Turn off email alerts on their station page.`;
+    const html = `<p>${esc(message)}</p><p><a href="${url}">${esc(linkLabel)}</a></p><p style="color:#71717a;font-size:12px">You get this because you follow this host on TheQueue. Turn off email alerts on their station page.</p>`;
+    await this.sendMail(email, subject, text, html);
+  }
+
   private async sendMail(
     to: string,
     subject: string,
@@ -120,6 +128,11 @@ export class InMemoryMailDeliveryService implements MailDeliveryService {
     this.logger.debug(
       `[MOCK EMAIL] Admin invitation (${role}) sent to ${email}`,
     );
+  }
+
+  async sendNotice(email: string, subject: string, _message: string, linkPath: string): Promise<void> {
+    this.sentEmails.push({ to: email, subject, token: linkPath });
+    this.logger.debug(`[MOCK EMAIL] Notice "${subject}" sent to ${email}`);
   }
 
   clear() {

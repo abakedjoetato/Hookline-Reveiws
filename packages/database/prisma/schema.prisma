@@ -91,6 +91,8 @@ model User {
   hostRatings           HostRating[]
   customBadgeAwards     CustomBadgeAward[]
 
+  stationFollows        StationFollow[]
+  notifications         UserNotification[]
   @@map("users")
   @@index([normalizedEmail])
   @@index([normalizedUsername])
@@ -894,6 +896,8 @@ model Station {
   overlayTestAlertAt        DateTime? // Host pressed "Send test alert" for their stream overlay
 
   tips                      Tip[]
+  followers                 StationFollow[]
+  scheduleSlots             StationScheduleSlot[]
 
   @@map("stations")
   @@index([isPublicVisible, deletedAt])
@@ -2378,4 +2382,61 @@ model CustomBadgeAward {
   @@unique([badgeId, userId])
   @@index([userId])
   @@map("custom_badge_awards")
+}
+
+/// Someone following a host's station (went-live alerts, schedule reminders)
+model StationFollow {
+  id          String   @id @db.Uuid
+  userId      String   @db.Uuid
+  stationId   String   @db.Uuid
+  emailAlerts Boolean  @default(false) // also email when they go live
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  station     Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, stationId])
+  @@index([stationId])
+  @@map("station_follows")
+}
+
+enum NotificationKind {
+  WENT_LIVE
+  SCHEDULE_REMINDER
+}
+
+/// In-app notifications (the bell in the top bar)
+model UserNotification {
+  id        String           @id @db.Uuid
+  userId    String           @db.Uuid
+  kind      NotificationKind
+  stationId String?          @db.Uuid
+  title     String           @db.VarChar(120)
+  body      String           @db.VarChar(240)
+  url       String           @db.VarChar(240)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("user_notifications")
+}
+
+/// A weekly time slot when a host plans to go live
+model StationScheduleSlot {
+  id              String   @id @db.Uuid
+  stationId       String   @db.Uuid
+  dayOfWeek       Int      // 0 = Sunday … 6 = Saturday, in the host's time zone
+  startMinute     Int      // minutes after midnight, host's time zone
+  durationMinutes Int
+  timeZone        String   @db.VarChar(64) // IANA, e.g. America/Halifax
+  title           String?  @db.VarChar(60)
+  createdAt       DateTime @default(now())
+  lastReminderFor DateTime? // the occurrence followers were last reminded about
+
+  station         Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@index([stationId])
+  @@map("station_schedule_slots")
 }

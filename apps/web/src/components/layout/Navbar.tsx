@@ -6,9 +6,11 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { LiveDropdown } from "./LiveDropdown";
+import { NotificationBell } from "./NotificationBell";
 import {
   LayoutDashboard,
   Radio,
+  Bell,
   User,
   Music,
   ListMusic,
@@ -115,6 +117,7 @@ export function Navbar() {
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Live Stations Dropdown Widget */}
           <LiveDropdown />
+          {isAuthenticated && user && <NotificationBell />}
 
           {/* Hosts: straight to their console (phones use the menu's Host Studio link) */}
           {isAuthenticated && isHost && (
@@ -232,6 +235,14 @@ export function Navbar() {
                     >
                       <ListMusic className="h-4 w-4 text-zinc-400" />
                       <span>My Submissions</span>
+                    </Link>
+                    <Link
+                      href="/following"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 hover:bg-zinc-800/70 hover:text-violet-300 transition-colors"
+                    >
+                      <Bell className="h-4 w-4 text-zinc-400" />
+                      <span>Hosts you follow</span>
                     </Link>
                   </div>
 
