@@ -48,6 +48,12 @@ export class LiveSessionsController {
     return this.liveSessionsService.getPublicLiveSession(id, req.user?.id);
   }
 
+  /** The signed-in person's songs waiting in this live, with place in line and rough wait */
+  @Get(":id/my-positions")
+  async myPositions(@Param("id", ParseUUIDPipe) id: string, @Req() req: RequestWithUser) {
+    return this.liveSessionsService.getMyPositions(id, req.user.id);
+  }
+
   @PublicRoute()
   @Get(":id/queue/public")
   async getPublicQueue(@Param("id") id: string) {

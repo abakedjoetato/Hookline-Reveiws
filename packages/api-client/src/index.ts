@@ -112,6 +112,8 @@ export class ApiClient {
 
   // Live Session API
   public liveSessions = {
+    /** Your songs waiting in this live, with place in line and rough wait */
+    getMyPositions: (id: string) => this.get<import("@platform/types").MyQueuePosition[]>(`/live-sessions/${id}/my-positions`),
     getPublic: () =>
       this.get<import("@platform/types").PublicLiveSessionSummary[]>(
         "/live-sessions/public",

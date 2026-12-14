@@ -68,7 +68,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand & Desktop Navigation */}
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-8 min-w-0">
           <Link
             href="/"
             className="flex items-center gap-2.5 font-bold text-lg text-violet-400 hover:text-violet-300 font-sans tracking-wide transition-colors group"
@@ -85,7 +85,8 @@ export function Navbar() {
                 <Radio className="h-4.5 w-4.5" />
               </div>
             )}
-            <span className="text-zinc-100 font-bold tracking-tight text-base sm:text-lg">
+            {/* Just the logo on narrow phones, so the menu button stays on screen */}
+            <span className="hidden min-[430px]:inline text-zinc-100 font-bold tracking-tight text-base sm:text-lg">
               {siteName || "TheQueue"}
             </span>
           </Link>
@@ -111,7 +112,7 @@ export function Navbar() {
         </div>
 
         {/* Right Section: LIVE Dropdown & Auth Controls */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Live Stations Dropdown Widget */}
           <LiveDropdown />
 
@@ -299,13 +300,13 @@ export function Navbar() {
             <div className="flex items-center gap-2">
               <Link
                 href="/login"
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-zinc-100 hover:bg-zinc-900 transition-colors"
+                className="whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-zinc-100 hover:bg-zinc-900 transition-colors"
               >
                 Log In
               </Link>
               <Link
                 href="/register"
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-sm shadow-violet-600/30 transition-colors"
+                className="whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-sm shadow-violet-600/30 transition-colors"
               >
                 Sign Up
               </Link>

@@ -1,3 +1,4 @@
+import { queuePositions } from "../live-sessions/queue-position";
 import { appendQueueEvent } from "../live-sessions/queue-events";
 import {
   Injectable,
@@ -975,6 +976,17 @@ export class SubmissionsService {
       }
     }
 
+    // Place in line and rough wait for songs still waiting in a live
+    const onAir = ["LIVE", "PAUSED", "PREPARING"];
+    const liveIds = [
+      ...new Set(
+        submissions
+          .filter((s) => s.queueEntry && ["QUEUED", "NEXT", "PLAYING"].includes(s.queueEntry.status) && onAir.includes(s.liveSession.status))
+          .map((s) => s.liveSessionId),
+      ),
+    ];
+    const positions = await queuePositions(this.prisma, liveIds);
+
     return submissions.map((sub) => {
       const snap = sub.trackSnapshot;
       const owner =
@@ -1006,6 +1018,7 @@ export class SubmissionsService {
         customArtwork: Boolean(snap?.artworkS3Key?.includes("/submission-artwork/")),
         canChangeSong: owner === userId && waiting,
         songChangedAt: sub.songChangedAt,
+        queuePosition: (sub.queueEntry && positions.get(sub.queueEntry.id)) || null,
         queueEntry: sub.queueEntry
           ? {
               id: sub.queueEntry.id,
