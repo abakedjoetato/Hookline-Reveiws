@@ -589,6 +589,9 @@ export class ApiClient {
   public host = {
     /** Pops a test alert on the host's alerts overlay */
     sendOverlayTestAlert: () => this.post<{ success: boolean }>("/host/station/overlay-test-alert", {}),
+    /** Your recent finished lives, and how each went */
+    getLives: () => this.get<import("@platform/types").LiveRecapListItem[]>("/host/lives"),
+    getLiveRecap: (id: string) => this.get<import("@platform/types").LiveRecap>(`/host/lives/${id}/recap`),
     /** Weekly schedule shown on your station page */
     getSchedule: () => this.get<import("@platform/types").ScheduleSlot[]>("/host/station/schedule"),
     setSchedule: (timeZone: string, slots: import("@platform/types").ScheduleSlotInput[]) =>

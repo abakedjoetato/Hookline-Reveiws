@@ -55,7 +55,12 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const { isConnected } = useLiveSocket(sessionId, { onReconcile: bump });
 
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<{ tone: "error" | "info"; text: string; sticky?: boolean } | null>(null);
+  const [notice, setNotice] = React.useState<{
+    tone: "error" | "info";
+    text: string;
+    sticky?: boolean;
+    link?: { href: string; label: string };
+  } | null>(null);
   const [settingsTab, setSettingsTab] = React.useState<SettingsTab | null>(null);
   const [showGoLive, setShowGoLive] = React.useState(false);
   const [ending, setEnding] = React.useState(false);
@@ -76,6 +81,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         tone: "info",
         text: "Your live has ended. A live ends by itself once it has been on for 90 minutes with no song played in the last 90. Your queue and history are kept.",
         sticky: true,
+        link: { href: `/host/recaps?live=${sessionId}`, label: "See how it went" },
       });
       reloadStation();
     }
@@ -197,10 +203,16 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const endBroadcast = async () => {
     if (!window.confirm("End your broadcast? Submissions close. Songs still waiting and your history carry over to your next broadcast.")) return;
     setEnding(true);
+    const endedId = sessionId;
     try {
       await api.host.goOffline();
       await reloadStation();
-      setNotice({ tone: "info", text: "Broadcast ended. Your settings are saved for next time." });
+      setNotice({
+        tone: "info",
+        text: "Broadcast ended. Your settings are saved for next time.",
+        sticky: true,
+        ...(endedId ? { link: { href: `/host/recaps?live=${endedId}`, label: "See your recap" } } : {}),
+      });
     } catch (err: any) {
       setNotice({ tone: "error", text: err?.message || "Couldn't end the broadcast" });
     } finally {
@@ -264,7 +276,14 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             notice.tone === "error" ? "bg-rose-950/60 text-rose-200 border-rose-900" : "bg-violet-950/60 text-violet-200 border-violet-900"
           }`}
         >
-          <span className="flex-1">{notice.text}</span>
+          <span className="flex-1">
+            {notice.text}
+            {notice.link && (
+              <Link href={notice.link.href} className="ml-2 font-bold underline underline-offset-2 hover:text-white">
+                {notice.link.label}
+              </Link>
+            )}
+          </span>
           <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss">
             <X className="h-3.5 w-3.5" />
           </button>

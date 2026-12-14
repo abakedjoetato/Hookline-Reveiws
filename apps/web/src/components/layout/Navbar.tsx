@@ -265,6 +265,14 @@ export function Navbar() {
                           <DollarSign className="h-4 w-4 text-emerald-400" />
                           <span>Income</span>
                         </Link>
+                        <Link
+                          href="/host/recaps"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100 transition-colors"
+                        >
+                          <ListMusic className="h-4 w-4 text-violet-400" />
+                          <span>Live recaps</span>
+                        </Link>
                       </>
                     ) : (
                       <Link
