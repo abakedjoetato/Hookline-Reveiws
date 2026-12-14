@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Square,
   X,
+  AlertTriangle,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useLiveSocket } from "@/hooks/useLiveSocket";
@@ -53,7 +54,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const { isConnected } = useLiveSocket(sessionId, { onReconcile: bump });
 
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const [notice, setNotice] = React.useState<{ tone: "error" | "info"; text: string; sticky?: boolean } | null>(null);
   const [settingsTab, setSettingsTab] = React.useState<SettingsTab | null>(null);
   const [showGoLive, setShowGoLive] = React.useState(false);
   const [ending, setEnding] = React.useState(false);
@@ -64,6 +65,20 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const [blockTarget, setBlockTarget] = React.useState<HostQueueEntry | null>(null);
   const [priorityTarget, setPriorityTarget] = React.useState<HostQueueEntry | null>(null);
 
+  // The live can end without the host pressing End (90 minutes without a
+  // song played, or another window): switch the console to offline.
+  const sessionStatus = nowPlaying.data?.status;
+  React.useEffect(() => {
+    if (sessionId && sessionStatus === "ENDED" && !ending) {
+      setNotice({
+        tone: "info",
+        text: "Your live has ended. Lives end by themselves after 90 minutes without a song played. Your queue and history are kept.",
+        sticky: true,
+      });
+      reloadStation();
+    }
+  }, [sessionId, sessionStatus, ending, reloadStation]);
+
   // Supporters change when paid songs come in, so refresh with the queue
   const queueRevision = queue.data?.queueRevision ?? 0;
   React.useEffect(() => {
@@ -71,7 +86,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   }, [isLive, queueRevision, loadSupporters]);
 
   React.useEffect(() => {
-    if (!notice) return;
+    if (!notice || notice.sticky) return;
     const t = setTimeout(() => setNotice(null), 5000);
     return () => clearTimeout(t);
   }, [notice]);
@@ -249,6 +264,8 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           </button>
         </div>
       )}
+
+      {isLive && <IdleEndWarning autoEndsAt={queue.data?.autoEndsAt} />}
 
       {/* ── Three columns ───────────────────────────────────────────── */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_minmax(420px,1.5fr)_minmax(280px,0.95fr)]">
@@ -806,6 +823,36 @@ function PriorityDialog({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+/** Shown in the last 15 minutes before a live ends by itself (90 minutes without playing a song). */
+const IDLE_WARN_MS = 15 * 60 * 1000;
+
+function IdleEndWarning({ autoEndsAt }: { autoEndsAt?: string }) {
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  if (!autoEndsAt) return null;
+  const endsAt = new Date(autoEndsAt).getTime();
+  const left = endsAt - now;
+  if (left > IDLE_WARN_MS) return null;
+  const mins = Math.max(0, Math.ceil(left / 60000));
+  const at = new Date(endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return (
+    <div
+      role="alert"
+      className="flex items-center gap-2 px-4 py-2 text-xs border-b bg-amber-950/60 text-amber-100 border-amber-900"
+    >
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+      <span>
+        No song played for a while. Your live ends by itself{" "}
+        <strong>{mins <= 1 ? "in about a minute" : `in ${mins} minutes`}</strong> ({at}) unless you play a song from the
+        queue. Your queue and history are kept.
+      </span>
     </div>
   );
 }

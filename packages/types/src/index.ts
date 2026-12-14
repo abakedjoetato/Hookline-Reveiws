@@ -379,6 +379,10 @@ export interface LiveTierOption {
 export interface HostQueueResponse {
   queueRevision: number;
   currentQueueEntryId: string | null;
+  /** Last time the host played a song from the queue (Load next / Play now) */
+  lastPlayedAt?: string | null;
+  /** The live ends by itself at this time unless the host plays a song (90 min idle) */
+  autoEndsAt?: string;
   active: HostQueueEntry[];
   history: HostQueueEntry[];
   tiers: LiveTierOption[];
