@@ -732,6 +732,9 @@ export class ApiClient {
       id: string,
       data: Partial<{ name: string; description: string; audience: import("@platform/types").BadgeAudience; image: string | null; archived: boolean }>,
     ) => this.patch<{ success: boolean }>(`/admin/badges/${id}`, data),
+    /** One person's Top Host status and hand-awarded badges */
+    getUserRecognition: (userId: string) =>
+      this.get<import("@platform/types").AdminUserRecognition>(`/admin/badges/users/${userId}`),
     getBadgeAwards: (id: string) => this.get<import("@platform/types").AdminBadgeAward[]>(`/admin/badges/${id}/awards`),
     awardBadge: (id: string, username: string, note?: string) =>
       this.post<{ success: boolean }>(`/admin/badges/${id}/awards`, { username, note }),
