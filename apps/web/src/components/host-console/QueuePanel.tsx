@@ -28,11 +28,12 @@ import {
   GripVertical,
   Repeat,
   MessageSquareQuote,
+  Flag,
 } from "lucide-react";
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
 
-export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority" | "requeue";
+export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority" | "requeue" | "report";
 
 interface QueuePanelProps {
   isLive: boolean;
@@ -481,6 +482,7 @@ function QueueRow({
             { divider: true },
             { label: "Remove from queue", icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("remove", entry) },
             { label: `Block ${entry.submitterName}`, hint: "Stop them submitting to you", icon: <Ban className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("block", entry) },
+            { label: "Report song", hint: "Flag it for TheQueue's team", icon: <Flag className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("report", entry) },
           ]}
         />
       </div>

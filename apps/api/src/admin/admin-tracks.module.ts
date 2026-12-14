@@ -24,6 +24,8 @@ import { AdminReservationsService } from "./admin-reservations.service";
 import { AdminAuditLogsController } from "./admin-audit-logs.controller";
 import { AdminAuditLogsService } from "./admin-audit-logs.service";
 import { AdminMediaController } from "./admin-media.controller";
+import { AdminReportsController, ReportsController } from "../reports/reports.controller";
+import { ReportsService } from "../reports/reports.service";
 import { TracksModule } from "../tracks/tracks.module";
 import { AuthModule } from "../auth/auth.module";
 import { MediaProcessingQueueService } from "../tracks/media-processing-queue.service";
@@ -39,6 +41,8 @@ import { MEDIA_PROCESSING_QUEUE } from "../tracks/media-processing-queue.service
     }),
   ],
   controllers: [
+    ReportsController,
+    AdminReportsController,
     AdminTracksController,
     AdminUsersController,
     AdminDashboardController,
@@ -54,6 +58,7 @@ import { MEDIA_PROCESSING_QUEUE } from "../tracks/media-processing-queue.service
     AdminMediaController,
   ],
   providers: [
+    ReportsService,
     AdminTracksService,
     AdminUsersService,
     AdminDashboardService,

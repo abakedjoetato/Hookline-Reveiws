@@ -22,11 +22,13 @@ import {
   Heart,
   CheckCircle2,
   X,
+  Flag,
 } from "lucide-react";
 import { PublicQueueView } from "@/components/PublicQueueView";
 import { SubmissionModal } from "@/components/SubmissionModal";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
 import { RateHostCard } from "@/components/RateHostCard";
+import { ReportDialog } from "@/components/ReportDialog";
 import { BadgeList, GOLD_RING, StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
 import { imageUrlForKey } from "@/components/ImageUpload";
 import { TipDialog } from "@/components/TipDialog";
@@ -63,6 +65,7 @@ export default function StationVanityPage() {
   const [queueEntries, setQueueEntries] = React.useState<PublicQueueEntry[]>([]);
   const [supporters, setSupporters] = React.useState<TopSupportersResponse | null>(null);
   const [rating, setRating] = React.useState<HostRatingSummary | null>(null);
+  const [reportingHost, setReportingHost] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmissionModalOpen, setIsSubmissionModalOpen] = React.useState(false);
@@ -413,6 +416,23 @@ export default function StationVanityPage() {
       )}
 
       <RateHostCard hostname={station.slug} hostName={station.hostName} onRated={(r) => setRating(r.summary)} />
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setReportingHost(true)}
+          className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-rose-300"
+        >
+          <Flag className="h-3.5 w-3.5" /> Report this host
+        </button>
+      </div>
+      <ReportDialog
+        open={reportingHost}
+        onClose={() => setReportingHost(false)}
+        targetType="HOST"
+        targetId={station.slug}
+        targetLabel={`${station.stationName} (hosted by ${station.hostName})`}
+      />
 
       <TopSupportersCard data={supporters} hostName={station.hostName} />
 

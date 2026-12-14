@@ -380,6 +380,17 @@ export class ApiClient {
       ),
   };
 
+  // Reports: flag a song or a host for the admins
+  public reports = {
+    create: (data: {
+      targetType: import("@platform/types").ReportTargetType;
+      /** Queue entry id for a song; station id or slug for a host */
+      targetId: string;
+      reason: import("@platform/types").ReportReason;
+      details?: string;
+    }) => this.post<{ success: boolean; reportId: string; updated: boolean }>("/reports", data),
+  };
+
   // Tips: anyone can tip a host (signing in is optional), live or not
   public tips = {
     create: (hostname: string, data: import("@platform/types").CreateTipInput) =>
@@ -640,6 +651,12 @@ export class ApiClient {
 
   // Admin Customization & Management API
   public admin = {
+    /** Open (default) or closed reports, with the open count */
+    getReports: (status: "open" | "closed" = "open") =>
+      this.get<{ items: import("@platform/types").AdminReportItem[]; openCount: number }>(`/admin/reports?status=${status}`),
+    resolveReport: (reportId: string, action: import("@platform/types").ReportAction, notes?: string) =>
+      this.post<{ success: boolean }>(`/admin/reports/${reportId}/resolve`, { action, notes }),
+
     /** Trusted ("Top Host"): AUTO = earned, ALWAYS = permanent, NEVER */
     setHostTrust: (hostProfileId: string, override: import("@platform/types").HostTrustOverride, reason?: string) =>
       this.put<{ success: boolean; trust?: import("@platform/types").HostTrustStatus }>(

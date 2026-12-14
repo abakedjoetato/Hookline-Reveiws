@@ -1901,3 +1901,70 @@ export interface HostTrustStatus {
   songsPlayed: number;
   rating: HostRatingSummary;
 }
+
+
+// ============================================================================
+// Reports (songs and hosts)
+// ============================================================================
+
+export type ReportTargetType = "SONG" | "HOST";
+export type ReportReason =
+  | "COPYRIGHT"
+  | "HATE_OR_HARASSMENT"
+  | "EXPLICIT_NOT_MARKED"
+  | "SPAM_OR_SCAM"
+  | "PAID_NOT_PLAYED"
+  | "INAPPROPRIATE"
+  | "OTHER";
+
+/** Reasons offered for each kind of report */
+export const REPORT_REASONS: Record<ReportTargetType, { code: ReportReason; label: string }[]> = {
+  SONG: [
+    { code: "COPYRIGHT", label: "Stolen or copyrighted music" },
+    { code: "HATE_OR_HARASSMENT", label: "Hate or harassment" },
+    { code: "EXPLICIT_NOT_MARKED", label: "Explicit but not marked explicit" },
+    { code: "SPAM_OR_SCAM", label: "Spam or scam" },
+    { code: "OTHER", label: "Something else" },
+  ],
+  HOST: [
+    { code: "PAID_NOT_PLAYED", label: "Took payment but didn't play my song" },
+    { code: "HATE_OR_HARASSMENT", label: "Hate or harassment" },
+    { code: "SPAM_OR_SCAM", label: "Spam or scam" },
+    { code: "INAPPROPRIATE", label: "Inappropriate stream or station" },
+    { code: "OTHER", label: "Something else" },
+  ],
+};
+
+export interface AdminReportItem {
+  id: string;
+  targetType: ReportTargetType;
+  status: "OPEN" | "UNDER_REVIEW" | "ACTIONED" | "DISMISSED" | "APPEALED" | "CLOSED";
+  reason: ReportReason;
+  details: string | null;
+  reporter: string;
+  moderatorNotes: string | null;
+  createdAt: string;
+  /** How many reports this song or host has had in total */
+  timesReported: number;
+  song?: {
+    submissionId: string;
+    trackId: string;
+    songName: string;
+    artistName: string;
+    submittedBy: string;
+    stationName: string;
+    stationSlug: string;
+    /** Still waiting in the queue (can be removed) */
+    waiting: boolean;
+  } | null;
+  station?: {
+    stationId: string;
+    stationName: string;
+    stationSlug: string;
+    hostProfileId: string;
+    hostName: string;
+    suspended: boolean;
+  } | null;
+}
+
+export type ReportAction = "REVIEW" | "DISMISS" | "REMOVE_FROM_QUEUE" | "HIDE_TRACK" | "SUSPEND_HOST";

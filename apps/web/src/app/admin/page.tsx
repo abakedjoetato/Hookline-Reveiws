@@ -16,6 +16,7 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertTriangle,
+  Flag,
 } from "lucide-react";
 
 export default function AdminDashboardPage() {
@@ -55,6 +56,14 @@ export default function AdminDashboardPage() {
       icon: Radio,
       badge: "Broadcasters",
       color: "from-amber-600 to-orange-600",
+    },
+    {
+      title: "Reports",
+      description: "Songs and hosts people have reported. Remove a song from the queue, hide a track, suspend a host, or dismiss.",
+      href: "/admin/reports",
+      icon: Flag,
+      badge: "Moderation",
+      color: "from-red-600 to-rose-700",
     },
     {
       title: "Users & Artists",

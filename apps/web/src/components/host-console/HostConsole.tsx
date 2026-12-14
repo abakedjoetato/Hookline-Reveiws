@@ -26,6 +26,7 @@ import { PlayerDeck } from "./PlayerDeck";
 import { SidePanel } from "./SidePanel";
 import { StationSettingsDrawer, type SettingsTab, Toggle } from "./StationSettingsDrawer";
 import { useHostQueue, useNowPlaying } from "./useConsoleData";
+import { ReportDialog } from "@/components/ReportDialog";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -63,6 +64,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     api.host.getTopSupporters().then(setSupporters).catch(() => {});
   }, []);
   const [blockTarget, setBlockTarget] = React.useState<HostQueueEntry | null>(null);
+  const [reportTarget, setReportTarget] = React.useState<HostQueueEntry | null>(null);
   const [priorityTarget, setPriorityTarget] = React.useState<HostQueueEntry | null>(null);
 
   // The live can end without the host pressing End (90 minutes without a
@@ -115,12 +117,16 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       setBlockTarget(entry);
       return;
     }
+    if (action === "report") {
+      setReportTarget(entry);
+      return;
+    }
     if (action === "priority") {
       setPriorityTarget(entry);
       return;
     }
     const key = `${action}:${entry.id}`;
-    const calls: Record<Exclude<QueueAction, "block" | "priority">, () => Promise<unknown>> = {
+    const calls: Record<Exclude<QueueAction, "block" | "priority" | "report">, () => Promise<unknown>> = {
       load: () => api.liveSessions.loadQueueEntry(sessionId, entry.id, revision),
       next: () => api.liveSessions.moveToNext(sessionId, entry.id, revision),
       complete: () => api.liveSessions.completeQueueEntry(sessionId, entry.id, revision),
@@ -266,6 +272,13 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       )}
 
       {isLive && <IdleEndWarning autoEndsAt={queue.data?.autoEndsAt} />}
+      <ReportDialog
+        open={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        targetType="SONG"
+        targetId={reportTarget?.id ?? ""}
+        targetLabel={reportTarget ? `${reportTarget.songName} by ${reportTarget.artistName}` : ""}
+      />
 
       {/* ── Three columns ───────────────────────────────────────────── */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_minmax(420px,1.5fr)_minmax(280px,0.95fr)]">
