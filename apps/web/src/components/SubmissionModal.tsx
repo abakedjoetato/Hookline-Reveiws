@@ -67,6 +67,9 @@ interface SubmissionModalProps {
   moreInfo?: string | null;
 }
 
+/** Longest note an artist can leave the host */
+const NOTE_MAX = 300;
+
 export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   isOpen,
   onClose,
@@ -89,6 +92,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     React.useState<TierEligibilityInfo | null>(null);
   // Extra songs for a priority tier that includes several (one payment)
   const [extraTrackIds, setExtraTrackIds] = React.useState<string[]>([]);
+  const [noteToHost, setNoteToHost] = React.useState("");
   const [isFreeSubmission, setIsFreeSubmission] = React.useState(true);
 
   // Artist Identity State
@@ -257,6 +261,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
           {
             sourceTrackId: selectedTrack.id,
             artistIdentityId: effectiveArtistIdentityId,
+            ...(noteToHost.trim() ? { noteToHost: noteToHost.trim() } : {}),
           },
           idempotencyKey,
         );
@@ -275,6 +280,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
             ...(extraTrackIds.length ? { additionalTrackIds: extraTrackIds } : {}),
             artistIdentityId: effectiveArtistIdentityId,
             tierSnapshotId: selectedTier.tierSnapshotId,
+            ...(noteToHost.trim() ? { noteToHost: noteToHost.trim() } : {}),
           },
           idempotencyKey,
         );
@@ -583,6 +589,31 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 <span>This host isn't accepting submissions from your account.</span>
               </div>
             )}
+
+            {/* Optional note the host sees under the song in their player */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="note-to-host"
+                className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider"
+              >
+                Note to the host <span className="normal-case tracking-normal font-normal text-zinc-500">(optional)</span>
+              </label>
+              <textarea
+                id="note-to-host"
+                value={noteToHost}
+                maxLength={NOTE_MAX}
+                rows={2}
+                onChange={(e) => setNoteToHost(e.target.value)}
+                placeholder="e.g. First single from my EP. Listen for the drop at 1:20!"
+                className="w-full rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none"
+              />
+              <p className="flex justify-between text-[11px] text-zinc-500">
+                <span>Only the host sees this, under your song while it plays.</span>
+                <span className="tabular-nums">
+                  {noteToHost.length}/{NOTE_MAX}
+                </span>
+              </p>
+            </div>
 
             <div className="space-y-3">
               <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">

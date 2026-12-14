@@ -294,6 +294,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         <div className="order-1 lg:order-2 min-h-0">
           <PlayerDeck
             isLive={isLive}
+            artistNote={queue.data?.active.find((e) => e.id === currentEntryId)?.artistNote ?? null}
             session={nowPlaying.data}
             loading={nowPlaying.loading}
             waitingCount={waitingCount}
