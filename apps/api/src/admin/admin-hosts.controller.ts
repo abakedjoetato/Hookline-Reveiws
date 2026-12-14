@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Param,
   Query,
   Body,
@@ -42,5 +43,16 @@ export class AdminHostsController {
       req.user.id,
       body.reason || "Host reinstated by administrator",
     );
+  }
+
+  /** Trusted ("Top Host"): AUTO = earned, ALWAYS = permanent (overrides requirements), NEVER */
+  @Put("hosts/:id/trust")
+  @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
+  async setTrust(
+    @Req() req: RequestWithUser,
+    @Param("id") id: string,
+    @Body() body: { override?: string; reason?: string },
+  ) {
+    return this.hostsService.setTrust(id, req.user.id, String(body?.override ?? ""), body?.reason);
   }
 }

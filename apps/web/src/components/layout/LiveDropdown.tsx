@@ -6,6 +6,7 @@ import { PublicLiveSessionSummary } from "@platform/types";
 import { api } from "@/lib/api";
 import { Radio, ChevronDown, Music, Play, ExternalLink, Sparkles, Volume2 } from "lucide-react";
 import { Badge } from "@platform/ui";
+import { TopHostPlaque } from "../badges/Badges";
 
 export function LiveDropdown() {
   const [isOpen, setIsOpen] = useState(false);
@@ -112,7 +113,9 @@ export function LiveDropdown() {
                   key={session.id}
                   href={session.stationSlug ? `/${session.stationSlug}` : `/session/${session.id}`}
                   onClick={() => setIsOpen(false)}
-                  className="p-3 hover:bg-zinc-800/60 rounded-lg block transition-colors group"
+                  className={`p-3 hover:bg-zinc-800/60 rounded-lg block transition-colors group ${
+                    session.trusted ? "ring-1 ring-amber-400/60 bg-amber-400/[0.04]" : ""
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
@@ -123,6 +126,7 @@ export function LiveDropdown() {
                         <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-zinc-800 text-zinc-400 uppercase tracking-wider">
                           {session.primaryStreamingPlatform}
                         </span>
+                        {session.trusted && <TopHostPlaque size="xs" />}
                       </div>
                       <p className="text-[11px] text-zinc-400 truncate mt-0.5 font-normal">
                         {session.liveTitle}

@@ -63,6 +63,8 @@ export default function LiveStationsPage() {
           maxTrackDurationSeconds: st.maxTrackDurationSeconds,
           explicitContentAllowed: st.explicitContentAllowed,
           queueCount: st.queueCount ?? liveSess?.queueCount,
+          trusted: st.trusted ?? liveSess?.trusted,
+          rating: st.rating ?? liveSess?.rating,
         });
 
         seenSlugs.add(st.slug.toLowerCase());
@@ -86,15 +88,19 @@ export default function LiveStationsPage() {
             paidSubmissionsOpen: liveSess.paidSubmissionsOpen,
             freeLineOpen: liveSess.freeLineOpen,
             queueCount: liveSess.queueCount,
+            trusted: liveSess.trusted,
+            rating: liveSess.rating,
           });
           seenSlugs.add(liveSess.stationSlug.toLowerCase());
         }
       }
 
-      // Sort: Live first, then alphabetical by station name
+      // Sort: Live first, then Trusted hosts, then alphabetical by station name
       cards.sort((a, b) => {
         if (a.isLive && !b.isLive) return -1;
         if (!a.isLive && b.isLive) return 1;
+        if (a.trusted && !b.trusted) return -1;
+        if (!a.trusted && b.trusted) return 1;
         return a.stationName.localeCompare(b.stationName);
       });
 

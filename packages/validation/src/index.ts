@@ -798,7 +798,27 @@ export const perArtistLimitSchema = z
   .nullable()
   .optional();
 
+/** A Discord invite: discord.gg/…, discord.com/invite/… or discordapp.com/invite/… */
+export const discordInviteSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((v) => {
+    if (!v) return true;
+    try {
+      const u = new URL(v);
+      const host = u.hostname.replace(/^www\./, "");
+      if (u.protocol !== "https:") return false;
+      if (host === "discord.gg") return u.pathname.length > 1;
+      return (host === "discord.com" || host === "discordapp.com") && /^\/invite\/[^/]+/.test(u.pathname);
+    } catch {
+      return false;
+    }
+  }, "Use a Discord invite link, like https://discord.gg/yourserver");
+
 export const updateStationSchema = z.object({
+  // Discord invite; "" or null removes the button
+  discordUrl: discordInviteSchema.nullable().optional(),
   description: z.string().max(1000).optional().nullable(),
   primaryStreamingPlatform: z
     .enum(["KICK", "YOUTUBE", "TIKTOK", "FACEBOOK", "TWITCH"])

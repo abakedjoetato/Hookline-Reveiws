@@ -20,6 +20,7 @@ import { appendQueueEvent } from "./queue-events";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
 import { waitingCountsByStation } from "./queue-counts";
 import { autoEndsAt } from "./idle-end";
+import { BadgesService } from "../badges/badges.service";
 
 /** Station setting holding the PriorityTier id that a free skip boosts songs to. */
 export const FREE_SKIP_TIER_KEY = "free_skip.tier_id";
@@ -35,6 +36,7 @@ export class LiveSessionsService {
     private readonly queueOrderingService: QueueOrderingService,
     private readonly events: LiveSessionsEventService,
     @Optional() @Inject(STORAGE_SERVICE) private readonly storage?: StorageService,
+    @Optional() private readonly badges?: BadgesService,
   ) {}
 
   async createLiveSession(
@@ -589,11 +591,19 @@ export class LiveSessionsService {
     });
 
     const waiting = await waitingCountsByStation(this.prisma, [...new Set(sessions.map((s) => s.stationId))]);
+    const trust = (await this.badges?.trustForHosts(sessions.map((s) => s.station.hostId))) ?? new Map();
 
-    return sessions.map((s) => ({
+    // Trusted hosts first, then most recently started
+    const ordered = [...sessions].sort(
+      (a, b) => Number(Boolean(trust.get(b.station.hostId)?.trusted)) - Number(Boolean(trust.get(a.station.hostId)?.trusted)),
+    );
+
+    return ordered.map((s) => ({
       id: s.id,
       stationId: s.stationId,
       queueCount: waiting.get(s.stationId) ?? 0,
+      trusted: Boolean(trust.get(s.station.hostId)?.trusted),
+      rating: trust.get(s.station.hostId)?.rating ?? { average: null, count: 0 },
       stationName: s.station.stationName,
       stationSlug: s.station.slug,
       hostName: s.station.host.publicHostName,
@@ -1913,7 +1923,7 @@ export class LiveSessionsService {
   }
 
   /** Top 3 tracks by counted plays in the period, on one station or (no stationId) site-wide. */
-  private async rankWeeklyPlays(
+  async rankWeeklyPlays(
     period: ReturnType<typeof getCurrentWeeklyPeriod>,
     stationId?: string,
   ): Promise<WeeklyTop3Item[]> {

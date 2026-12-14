@@ -1,5 +1,7 @@
 "use client";
 
+import { TrustedHostsPanel } from "@/components/admin/TrustedHostsPanel";
+
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -284,6 +286,8 @@ export default function AdminHostsPage() {
           );
         })}
       </div>
+
+      <TrustedHostsPanel />
 
       {/* Applications List */}
       {applications.length === 0 ? (

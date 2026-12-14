@@ -294,6 +294,9 @@ export interface User {
 export interface PublicLiveSessionSummary {
   id: string;
   stationId: string;
+  /** Trusted host: gold ring and Top Host plaque, listed first */
+  trusted?: boolean;
+  rating?: HostRatingSummary;
   /** Songs waiting in the station's queue */
   queueCount?: number;
   stationName: string;
@@ -801,6 +804,16 @@ export interface PublicUserProfile {
     artistIdentitiesCount: number;
     joinedDate: string;
   };
+  /** Artist badges (submissions, plays, time on TheQueue, priority, Weekly Top 3, tips) */
+  badges?: Badge[];
+  /** Set when this person is a host */
+  host?: {
+    stationName: string;
+    stationSlug: string;
+    trusted: boolean;
+    rating: HostRatingSummary;
+    badges: Badge[];
+  } | null;
 }
 
 export interface RegisterDto {
@@ -898,6 +911,8 @@ export interface HostProfileSummary {
 export interface StationSummary {
   id: string;
   hostId: string;
+  /** Discord invite; the station page shows a Join Discord button when set */
+  discordUrl?: string | null;
   stationName: string;
   normalizedStationName: string;
   slug: string;
@@ -918,6 +933,9 @@ export interface StationSummary {
   hostName?: string;
   /** Songs waiting in the station's queue (public listings only) */
   queueCount?: number;
+  /** Trusted host: gold ring and Top Host plaque, listed first (public listings only) */
+  trusted?: boolean;
+  rating?: HostRatingSummary;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -994,6 +1012,12 @@ export interface PublicStationDetail {
   tipsEnabled?: boolean;
   /** Songs waiting in the station's queue */
   queueCount?: number;
+  /** Trusted host ("Top Host") */
+  trusted?: boolean;
+  rating?: HostRatingSummary;
+  hostBadges?: Badge[];
+  /** Discord invite; shown as a Join Discord button when set */
+  discordUrl?: string | null;
 }
 
 export interface HostApplicationSummary {
@@ -1078,6 +1102,8 @@ export interface StripeConnectStatusResponse {
 
 export interface UpdateStationDto extends Partial<HostStationSettings> {
   description?: string | null;
+  /** Discord invite link; "" or null removes the Join Discord button */
+  discordUrl?: string | null;
   profileImageKey?: string | null;
   bannerImageKey?: string | null;
   primaryStreamingPlatform?: StreamingPlatform;
@@ -1526,6 +1552,8 @@ export interface AdminHostSummary {
   };
   totalEarningsCents: number;
   createdAt: string;
+  /** Trusted ("Top Host") */
+  trust?: HostTrustStatus;
 }
 
 export interface AdminStationSummary {
@@ -1814,4 +1842,62 @@ export interface HostPaymentsOverview {
     country: string | null;
     accountType: string | null;
   };
+}
+
+
+// ============================================================================
+// Badges, host ratings and Trusted hosts
+// ============================================================================
+
+/** 1 bronze · 2 silver · 3 gold · 4 platinum · 5 diamond */
+export type BadgeTier = 1 | 2 | 3 | 4 | 5;
+
+export type BadgeCategory =
+  | "submissions"
+  | "plays"
+  | "member"
+  | "priority"
+  | "chart"
+  | "chart-first"
+  | "tips"
+  | "host-time"
+  | "host-plays"
+  | "top-host"
+  | "rating";
+
+export interface Badge {
+  /** Stable id, e.g. "submissions-50" */
+  id: string;
+  category: BadgeCategory;
+  label: string;
+  description: string;
+  tier: BadgeTier;
+}
+
+/** Average in stars (0.5–5, one decimal), or null with no ratings yet */
+export interface HostRatingSummary {
+  average: number | null;
+  count: number;
+}
+
+export interface MyHostRating {
+  /** Your rating in half stars (1–10), or null if you haven't rated */
+  halfStars: number | null;
+  /** You can rate once this host has played one of your songs */
+  canRate: boolean;
+  reason?: string;
+  summary: HostRatingSummary;
+}
+
+export type HostTrustOverride = "AUTO" | "ALWAYS" | "NEVER";
+
+/** Where a host stands on the Trusted ("Top Host") requirements */
+export interface HostTrustStatus {
+  trusted: boolean;
+  /** "admin" = set permanently by an admin; "earned" = met the requirements */
+  source: "earned" | "admin" | null;
+  override: HostTrustOverride;
+  monthsHosting: number;
+  songsPlayed: number;
+  rating: HostRatingSummary;
 }

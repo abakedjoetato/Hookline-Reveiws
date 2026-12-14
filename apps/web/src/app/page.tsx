@@ -199,6 +199,8 @@ export default function HomePage() {
                   paidSubmissionsOpen: session.paidSubmissionsOpen,
                   freeLineOpen: session.freeLineOpen,
                   queueCount: session.queueCount,
+                  trusted: session.trusted,
+                  rating: session.rating,
                 }}
               />
             ))}
