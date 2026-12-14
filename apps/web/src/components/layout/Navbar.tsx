@@ -7,6 +7,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { LiveDropdown } from "./LiveDropdown";
 import {
+  LayoutDashboard,
   Radio,
   User,
   Music,
@@ -113,6 +114,23 @@ export function Navbar() {
         <div className="flex items-center gap-3">
           {/* Live Stations Dropdown Widget */}
           <LiveDropdown />
+
+          {/* Hosts: straight to their console (phones use the menu's Host Studio link) */}
+          {isAuthenticated && isHost && (
+            <Link
+              href="/host/studio"
+              aria-current={pathname?.startsWith("/host") ? "page" : undefined}
+              title="Host Panel"
+              className={`hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-bold transition-colors ${
+                pathname?.startsWith("/host")
+                  ? "border-amber-400/60 bg-amber-400/15 text-amber-200"
+                  : "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 hover:text-amber-200"
+              }`}
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              <span>Host Panel</span>
+            </Link>
+          )}
 
           {/* User Section */}
           {isLoading ? (
