@@ -1,5 +1,6 @@
 import { appendQueueEvent } from "../live-sessions/queue-events";
 import { applyPriorityBoosts } from "./priority-boosts";
+import { adoptEntryIntoSession } from "../live-sessions/carry-over";
 import { Injectable, Logger } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { splitPayment } from "@platform/config";
@@ -112,6 +113,8 @@ export class WebhooksService {
     await this.prisma.$transaction(async (tx) => {
       // Find the payment record
       await this.linkCheckoutPayment(tx, paymentIntent);
+      // The host may have restarted their live while this person was paying
+      await this.followRestartedLive(tx, paymentIntent.id);
       const payment = await tx.payment.findUnique({
         where: { providerPaymentId: paymentIntent.id },
         include: {
@@ -203,7 +206,11 @@ export class WebhooksService {
         if (isUpgrade) {
           const submission = payment.submission;
           const liveSessionId = submission.liveSessionId;
-          const newTierSnapshotId = paymentIntent.metadata.tierSnapshotId;
+          // The song may have moved into a newer live while they paid: use
+          // that live's version of the tier
+          const newTierSnapshotId =
+            (await this.sameTierIn(tx, paymentIntent.metadata.tierSnapshotId, liveSessionId))?.id ??
+            paymentIntent.metadata.tierSnapshotId;
 
           // Get target tier details
           const newTier = await tx.livePriorityTierSnapshot.findUnique({
@@ -467,6 +474,57 @@ export class WebhooksService {
    * session (its payment intent doesn't exist until the person pays). The
    * first payment-intent event links them by our payment id in the metadata.
    */
+  /**
+   * If the host ended the live and started a new one while someone was on
+   * Stripe's checkout page, the songs they paid for (and any queue or random
+   * picks in the purchase) move into the live that's on now, keeping their
+   * tier. With the host offline nothing moves here: the songs come across
+   * when they next go live, like everything else still waiting.
+   */
+  private async followRestartedLive(tx: any, providerPaymentId: string) {
+    const payment = await tx.payment.findUnique({
+      where: { providerPaymentId },
+      select: { id: true, status: true, submission: { include: { queueEntry: true } } },
+    });
+    const lead = payment?.submission;
+    if (!payment || payment.status === PaymentStatus.SETTLED || !lead?.queueEntry) return;
+    const session = await tx.liveSession.findUnique({ where: { id: lead.liveSessionId }, select: { status: true, stationId: true } });
+    if (!session || session.status !== "ENDED") return;
+    const current = await tx.liveSession.findFirst({
+      where: { stationId: session.stationId, status: { in: ["LIVE", "PAUSED", "PREPARING"] } },
+      orderBy: { startedAt: "desc" },
+      select: { id: true },
+    });
+    if (!current || current.id === lead.liveSessionId) return;
+
+    const songs = lead.bundleId
+      ? await tx.submission.findMany({ where: { bundleId: lead.bundleId }, include: { queueEntry: true } })
+      : [lead];
+    for (const s of songs) {
+      if (!s.queueEntry || s.queueEntry.liveSessionId === current.id) continue;
+      await adoptEntryIntoSession(
+        tx,
+        { id: s.queueEntry.id, liveSessionId: s.queueEntry.liveSessionId, submissionId: s.id, carryoverFromSessionId: s.queueEntry.carryoverFromSessionId },
+        current.id,
+      );
+    }
+    // Picks in the purchase look for songs in the live that's on now
+    const boosts = await tx.priorityBoost.findMany({ where: { paymentId: payment.id, status: "PENDING" } });
+    for (const b of boosts) {
+      const tier = await this.sameTierIn(tx, b.tierSnapshotId, current.id);
+      await tx.priorityBoost.update({ where: { id: b.id }, data: { liveSessionId: current.id, tierSnapshotId: tier?.id ?? b.tierSnapshotId } });
+    }
+    this.logger.log(`Payment ${payment.id} completed after a restart; moved into live ${current.id}`);
+  }
+
+  /** The same station tier's snapshot in another live (null if it isn't offered there) */
+  private async sameTierIn(tx: any, tierSnapshotId: string, liveSessionId: string) {
+    const snap = await tx.livePriorityTierSnapshot.findUnique({ where: { id: tierSnapshotId }, select: { liveSessionId: true, priorityTierId: true } });
+    if (!snap) return null;
+    if (snap.liveSessionId === liveSessionId) return { id: tierSnapshotId };
+    return tx.livePriorityTierSnapshot.findFirst({ where: { liveSessionId, priorityTierId: snap.priorityTierId }, select: { id: true } });
+  }
+
   private async linkCheckoutPayment(tx: any, paymentIntent: Stripe.PaymentIntent) {
     const paymentId = paymentIntent.metadata?.paymentId;
     if (!paymentId) return;
