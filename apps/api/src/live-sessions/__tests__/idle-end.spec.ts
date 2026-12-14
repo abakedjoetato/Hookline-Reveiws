@@ -33,20 +33,24 @@ describe("Lives end by themselves after 90 minutes without a song played", () =>
     expect(autoEndsAt({ lastPlaybackActivityAt: null, startedAt: minsAgo(10) }).getTime()).toBe(
       minsAgo(10).getTime() + 90 * 60_000,
     );
+    // Never before the live has been on for 90 minutes
+    expect(autoEndsAt({ lastPlaybackActivityAt: minsAgo(200), startedAt: minsAgo(20) }).getTime()).toBe(
+      minsAgo(20).getTime() + 90 * 60_000,
+    );
   });
 
-  it("looks for live or paused lives idle 90+ minutes, including ones that never played a song", async () => {
+  it("only ends lives that have been on 90+ minutes with no song played in the last 90", async () => {
     prisma.liveSession.findMany.mockResolvedValue([]);
     await cron.handleInactivitySweep(NOW);
     const where = prisma.liveSession.findMany.mock.calls[0][0].where;
     expect(where.status.in).toEqual(expect.arrayContaining(["LIVE", "PAUSED"]));
     const cutoff = minsAgo(90);
-    expect(where.OR).toEqual(
-      expect.arrayContaining([
-        { lastPlaybackActivityAt: { lt: cutoff } },
-        { lastPlaybackActivityAt: null, startedAt: { lt: cutoff } },
-      ]),
-    );
+    expect(where.AND).toEqual([
+      // live for at least 90 minutes
+      { OR: [{ startedAt: { lt: cutoff } }, { startedAt: null, createdAt: { lt: cutoff } }] },
+      // no song played in the last 90 minutes (or never)
+      { OR: [{ lastPlaybackActivityAt: { lt: cutoff } }, { lastPlaybackActivityAt: null }] },
+    ]);
   });
 
   it("ends them like the End button: closes submissions, logs it, tells the console", async () => {

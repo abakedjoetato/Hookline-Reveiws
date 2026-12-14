@@ -72,7 +72,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     if (sessionId && sessionStatus === "ENDED" && !ending) {
       setNotice({
         tone: "info",
-        text: "Your live has ended. Lives end by themselves after 90 minutes without a song played. Your queue and history are kept.",
+        text: "Your live has ended. A live ends by itself once it has been on for 90 minutes with no song played in the last 90. Your queue and history are kept.",
         sticky: true,
       });
       reloadStation();

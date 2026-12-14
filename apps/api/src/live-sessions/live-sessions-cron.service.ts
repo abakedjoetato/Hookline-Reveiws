@@ -17,9 +17,9 @@ export class LiveSessionsCronService {
   ) {}
 
   /**
-   * Every 5 minutes: end any live where the host hasn't played a song from
-   * the queue for 90 minutes (counted from going live if nothing's been
-   * played). Ends it the same way the host's End broadcast button does:
+   * Every 5 minutes: end any live that has been on for at least 90 minutes
+   * and where the host hasn't played a song from the queue in the last 90
+   * minutes. Ends it the same way the host's End broadcast button does:
    * submissions close, the queue and history carry over to the next live.
    */
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -29,10 +29,11 @@ export class LiveSessionsCronService {
       const idle = await this.prisma.liveSession.findMany({
         where: {
           status: { in: ACTIVE },
-          OR: [
-            { lastPlaybackActivityAt: { lt: cutoff } },
-            { lastPlaybackActivityAt: null, startedAt: { lt: cutoff } },
-            { lastPlaybackActivityAt: null, startedAt: null, createdAt: { lt: cutoff } },
+          AND: [
+            // Live for at least 90 minutes…
+            { OR: [{ startedAt: { lt: cutoff } }, { startedAt: null, createdAt: { lt: cutoff } }] },
+            // …and no song played in the last 90 minutes
+            { OR: [{ lastPlaybackActivityAt: { lt: cutoff } }, { lastPlaybackActivityAt: null }] },
           ],
         },
         select: { id: true, status: true },
@@ -45,9 +46,9 @@ export class LiveSessionsCronService {
             where: {
               id: session.id,
               status: { in: ACTIVE },
-              OR: [
-                { lastPlaybackActivityAt: { lt: cutoff } },
-                { lastPlaybackActivityAt: null },
+              AND: [
+                { OR: [{ startedAt: { lt: cutoff } }, { startedAt: null, createdAt: { lt: cutoff } }] },
+                { OR: [{ lastPlaybackActivityAt: { lt: cutoff } }, { lastPlaybackActivityAt: null }] },
               ],
             },
             data: {
