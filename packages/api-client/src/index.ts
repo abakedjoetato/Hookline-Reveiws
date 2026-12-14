@@ -112,6 +112,16 @@ export class ApiClient {
 
   // Live Session API
   public liveSessions = {
+    /** Boost someone else's waiting song: tiers it can move to, and the cost */
+    getBoostOptions: (id: string, entryId: string) =>
+      this.get<import("@platform/types").BoostOptions>(`/live-sessions/${id}/queue/entries/${entryId}/boost-options`),
+    /** Pay to move someone else's waiting song up; returns the checkout page */
+    boostEntry: (id: string, entryId: string, tierSnapshotId: string, idempotencyKey: string) =>
+      this.post<{ checkoutUrl: string | null; paymentId: string; amountCents: number }>(
+        `/live-sessions/${id}/queue/entries/${entryId}/boost`,
+        { tierSnapshotId },
+        { headers: { "idempotency-key": idempotencyKey } },
+      ),
     /** Your songs waiting in this live, with place in line and rough wait */
     getMyPositions: (id: string) => this.get<import("@platform/types").MyQueuePosition[]>(`/live-sessions/${id}/my-positions`),
     getPublic: () =>

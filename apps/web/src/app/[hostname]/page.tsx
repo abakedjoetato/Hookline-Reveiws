@@ -118,6 +118,21 @@ export default function StationVanityPage() {
 
   const { user } = useAuth();
   const [isModerator, setIsModerator] = React.useState(false);
+  // Back from Stripe after boosting someone's song (?boost=success|cancelled&payment_id=…)
+  const [boostNotice, setBoostNotice] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const outcome = q.get("boost");
+    if (!outcome) return;
+    const paymentId = q.get("payment_id");
+    if (outcome === "success") {
+      setBoostNotice("Thanks! The song moves up as soon as your payment goes through, and the host will see you boosted it.");
+    } else {
+      setBoostNotice("Boost cancelled. You weren't charged.");
+      if (paymentId) api.submissions.cancelCheckout(paymentId).catch(() => {});
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   React.useEffect(() => {
     if (!user || !hostname) return setIsModerator(false);
     api.mod.check(hostname).then((r) => setIsModerator(r.moderator)).catch(() => setIsModerator(false));
@@ -322,6 +337,12 @@ export default function StationVanityPage() {
               )}
             </div>
 
+            {boostNotice && (
+              <p role="status" className="rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3 text-sm text-fuchsia-100">
+                {boostNotice}
+              </p>
+            )}
+
             {/* Your own songs in this live: place in line and rough wait */}
             {isLive && myPositions.length > 0 && (
               <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3 space-y-2" aria-label="Your songs in this live">
@@ -426,6 +447,7 @@ export default function StationVanityPage() {
               streamUrl={streamUrl}
               platformLabel={platform}
               hidden={queueHidden}
+              highlightIds={new Set(myPositions.map((p) => p.queueEntryId))}
             />
           ) : (
             <Card className="border-dashed border-zinc-800 p-8 text-center space-y-3 bg-zinc-900/30">

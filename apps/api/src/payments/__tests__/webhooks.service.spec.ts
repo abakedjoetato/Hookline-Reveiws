@@ -11,6 +11,7 @@ describe("WebhooksService", () => {
 
   const mockPrisma = {
     tip: { findUnique: vi.fn().mockResolvedValue(null), update: vi.fn() },
+    priorityBoost: { findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
     $transaction: vi.fn(async (cb) => cb(mockPrisma)),
     paymentProviderEvent: {
       findUnique: vi.fn(),

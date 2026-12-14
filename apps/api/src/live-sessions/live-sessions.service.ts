@@ -1,4 +1,5 @@
 import { queuePositions } from "./queue-position";
+import { ownsSong } from "../submissions/song-ownership";
 import { randomInt } from "node:crypto";
 import { QueueOrderingService } from "./queue-ordering/queue-ordering.service";
 import { LiveSessionsEventService } from "./live-sessions-event.service";
@@ -516,6 +517,9 @@ export class LiveSessionsService {
       }),
     ]);
 
+    // Who boosted each waiting song, when it isn't theirs
+    const boostedBy = await this.boostersFor(active.map((e) => ({ entryId: e.id, sub: e.submission })));
+
     const toEntry = (entry: (typeof active)[number]): import("@platform/types").HostQueueEntry => {
       const sub = entry.submission;
       const snap = sub.trackSnapshot;
@@ -549,6 +553,7 @@ export class LiveSessionsService {
         freeSkip: sub.isPriority && !sub.priorityGrantedByHostAt && sub.priorityGrantNote === FREE_SKIP_NOTE,
         songChangedAt: sub.songChangedAt ?? null,
         artistNote: snap?.userProvidedHostNote ?? null,
+        boostedBy: boostedBy.get(entry.id) ?? null,
       };
     };
 
@@ -738,6 +743,55 @@ export class LiveSessionsService {
     };
   }
 
+  /**
+   * Boosts by people who don't own the song: a slot of their multi-song
+   * purchase (picked or random), or a direct boost from the station page.
+   * The latest boost wins.
+   */
+  private async boostersFor(
+    rows: { entryId: string; sub: { id: string; submittingUserId: string; sourceTrack?: any; artistIdentity?: any } }[],
+  ): Promise<Map<string, import("@platform/types").QueueBoostInfo>> {
+    const out = new Map<string, import("@platform/types").QueueBoostInfo>();
+    if (!rows.length) return out;
+    const [slotBoosts, upgrades] = await Promise.all([
+      this.prisma.priorityBoost.findMany({
+        where: { status: "APPLIED", appliedQueueEntryId: { in: rows.map((r) => r.entryId) } },
+        select: { appliedQueueEntryId: true, buyerUserId: true, kind: true, appliedAt: true },
+      }),
+      this.prisma.submissionUpgrade.findMany({
+        where: { submissionId: { in: rows.map((r) => r.sub.id) } },
+        select: { submissionId: true, upgradedByUserId: true, createdAt: true },
+      }),
+    ]);
+    const bySub = new Map(rows.map((r) => [r.sub.id, r]));
+    const candidates: { entryId: string; userId: string; random: boolean; at: number; sub: any }[] = [
+      ...slotBoosts.map((b) => ({
+        entryId: b.appliedQueueEntryId!,
+        userId: b.buyerUserId,
+        random: b.kind === "RANDOM_FREE_LINE",
+        at: b.appliedAt?.getTime() ?? 0,
+        sub: rows.find((r) => r.entryId === b.appliedQueueEntryId)!.sub,
+      })),
+      ...upgrades.map((u) => ({
+        entryId: bySub.get(u.submissionId)!.entryId,
+        userId: u.upgradedByUserId,
+        random: false,
+        at: u.createdAt.getTime(),
+        sub: bySub.get(u.submissionId)!.sub,
+      })),
+    ].filter((c) => !ownsSong(c.userId, c.sub));
+    if (!candidates.length) return out;
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(candidates.map((c) => c.userId))] } },
+      select: { id: true, displayName: true, username: true },
+    });
+    const name = new Map(users.map((u) => [u.id, u.displayName || u.username]));
+    for (const c of candidates.sort((a, b) => a.at - b.at)) {
+      out.set(c.entryId, { byName: name.get(c.userId) ?? "A listener", random: c.random });
+    }
+    return out;
+  }
+
   /** Your songs waiting in this live: where each is in line and the rough wait */
   async getMyPositions(liveSessionId: string, userId: string): Promise<import("@platform/types").MyQueuePosition[]> {
     const mine = await this.prisma.queueEntry.findMany({
@@ -757,6 +811,7 @@ export class LiveSessionsService {
     return mine
       .map((e) => ({
         submissionId: e.submissionId,
+        queueEntryId: e.id,
         songName: e.submission.trackSnapshot?.songName || e.submission.sourceTrack?.songName || "Your song",
         ...(positions.get(e.id) ?? { position: 0, songsAhead: 0, etaSeconds: 0 }),
       }))

@@ -21,6 +21,8 @@ import {
   AudioLines,
   Shuffle,
   Gift,
+  Dices,
+  Rocket,
   ChevronDown,
   ChevronUp,
   ChevronsUp,
@@ -437,6 +439,22 @@ function QueueRow({
                 title={`The artist changed the song or artwork ${new Date(entry.songChangedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
               >
                 <Repeat className="h-3 w-3 shrink-0" /> Changed by artist
+              </span>
+            )}
+            {entry.boostedBy && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-200 max-w-[14rem]"
+                title={
+                  entry.boostedBy.random
+                    ? `${entry.boostedBy.byName} paid for a priority slot that picked this song at random from the free line`
+                    : `${entry.boostedBy.byName} paid to move this song up (it isn't their song)`
+                }
+              >
+                {entry.boostedBy.random ? <Dices className="h-3 w-3 shrink-0" /> : <Rocket className="h-3 w-3 shrink-0" />}
+                <span className="truncate">
+                  {entry.boostedBy.random ? "Boosted at random by " : "Boosted by "}
+                  {entry.boostedBy.byName}
+                </span>
               </span>
             )}
             {entry.freeSkip && (

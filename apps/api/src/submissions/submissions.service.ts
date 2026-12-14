@@ -1,4 +1,5 @@
 import { queuePositions } from "../live-sessions/queue-position";
+import { OWNERSHIP_INCLUDE, ownsSong } from "./song-ownership";
 import { appendQueueEvent } from "../live-sessions/queue-events";
 import {
   Injectable,
@@ -207,6 +208,8 @@ export class SubmissionsService {
     dto: {
       sourceTrackId: string;
       additionalTrackIds?: string[];
+      boostQueueEntryIds?: string[];
+      randomFreeLineCount?: number;
       artistIdentityId?: string | null;
       tierSnapshotId?: string;
       /** Optional note to the host (same note on every song in the purchase) */
@@ -411,10 +414,34 @@ export class SubmissionsService {
         }
 
         const tierTrackCount = tier.trackCount ?? 1;
-        if (songs.length > tierTrackCount) {
+        // Other slots can lift a song already in the queue, or a random free-line song
+        const boostIds = [...new Set(dto.boostQueueEntryIds ?? [])];
+        const randomCount = Math.max(0, Math.floor(dto.randomFreeLineCount ?? 0));
+        if (songs.length + boostIds.length + randomCount > tierTrackCount) {
           throw new BadRequestException(
             `${tier.name} includes ${tierTrackCount} song${tierTrackCount === 1 ? "" : "s"}`,
           );
+        }
+        const boostTargets = boostIds.length
+          ? await this.prisma.queueEntry.findMany({
+              where: { id: { in: boostIds }, liveSessionId, status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT] } },
+              select: {
+                id: true,
+                submission: {
+                  select: {
+                    submittingUserId: true,
+                    trackSnapshot: { select: { songName: true, artistName: true } },
+                    ...OWNERSHIP_INCLUDE,
+                  },
+                },
+              },
+            })
+          : [];
+        if (boostTargets.length !== boostIds.length) {
+          throw new ConflictException("One of the songs you picked from the queue has already played or left the queue");
+        }
+        if (boostTargets.some((b) => ownsSong(userId, b.submission))) {
+          throw new ConflictException("One of the songs you picked from the queue is yours. Add your own songs as \"Your song\" instead.");
         }
 
         // Verify payments are enabled
@@ -485,7 +512,13 @@ export class SubmissionsService {
           amountCents: tier.priceCents,
           connectedAccountId,
           productName: `${tier.name} · ${liveSession.station.stationName}`,
-          description: songs.map((s) => `"${s.snapshot.songName}" by ${s.snapshot.artistName}`).join(", "),
+          description: [
+            ...songs.map((s) => `"${s.snapshot.songName}" by ${s.snapshot.artistName}`),
+            ...boostTargets.map(
+              (b) => `"${b.submission.trackSnapshot?.songName ?? "A queued song"}" by ${b.submission.trackSnapshot?.artistName ?? "another artist"} (from the queue)`,
+            ),
+            ...(randomCount ? [`${randomCount} random free-line song${randomCount === 1 ? "" : "s"}`] : []),
+          ].join(", "),
           ...this.checkoutUrls(paymentId),
           customerEmail: await this.emailOf(userId),
           metadata: {
@@ -498,6 +531,7 @@ export class SubmissionsService {
             idempotencyKey,
             tierPriceCents: String(tier.priceCents),
             trackCount: String(songs.length),
+            ...(boostIds.length || randomCount ? { boosts: String(boostIds.length + randomCount) } : {}),
             ...(bundleId ? { bundleId } : {}),
           },
         });
@@ -568,6 +602,24 @@ export class SubmissionsService {
               status: PaymentStatus.CREATED,
             },
           });
+
+          // Applied when the payment completes (see priority-boosts.ts)
+          const boostRows = [
+            ...boostIds.map((targetQueueEntryId) => ({ kind: "QUEUE_PICK" as const, targetQueueEntryId })),
+            ...Array.from({ length: randomCount }, () => ({ kind: "RANDOM_FREE_LINE" as const, targetQueueEntryId: null })),
+          ];
+          if (boostRows.length) {
+            await tx.priorityBoost.createMany({
+              data: boostRows.map((b) => ({
+                id: generateUuidV7(),
+                paymentId,
+                liveSessionId,
+                tierSnapshotId: dto.tierSnapshotId!,
+                buyerUserId: userId,
+                ...b,
+              })),
+            });
+          }
 
           return {
             submission: created[0].submission,
@@ -674,14 +726,18 @@ export class SubmissionsService {
    * is worth its share (2 for $15 = $7.50 each). Only tiers worth more are
    * offered, and only one-song tiers.
    */
-  private async upgradeQuote(userId: string, submissionId: string) {
+  private async upgradeQuote(userId: string, submissionId: string, mode: "own" | "boost" = "own") {
     const submission = await this.prisma.submission.findUnique({
       where: { id: submissionId },
-      include: { queueEntry: true, priorityTierSnapshot: true, liveSession: true },
+      include: { queueEntry: true, priorityTierSnapshot: true, liveSession: true, ...OWNERSHIP_INCLUDE },
     });
     if (!submission) throw new NotFoundException("Submission not found");
-    if (submission.submittingUserId !== userId) {
+    if (mode === "own" && submission.submittingUserId !== userId) {
       throw new ForbiddenException("Forbidden: You do not own this submission");
+    }
+    // Boosting is for other people's songs; your own move up from My Submissions
+    if (mode === "boost" && ownsSong(userId, submission)) {
+      throw new ForbiddenException("That's your own song. Move it up from My Submissions instead.");
     }
     if (submission.queueEntry?.status !== QueueStatus.QUEUED) {
       throw new ConflictException("Only songs waiting in the queue can be moved up");
@@ -740,12 +796,13 @@ export class SubmissionsService {
     submissionId: string,
     dto: { tierSnapshotId: string },
     idempotencyKey: string,
+    mode: "own" | "boost" = "own",
   ): Promise<any> {
     const fingerprint = crypto
       .createHash("sha256")
       .update(JSON.stringify(dto))
       .digest("hex");
-    const path = `/submissions/${submissionId}/upgrade`;
+    const path = mode === "boost" ? `/submissions/${submissionId}/boost` : `/submissions/${submissionId}/upgrade`;
 
     const lock = await this.idempotencyService.claimLock(
       userId,
@@ -758,7 +815,7 @@ export class SubmissionsService {
     }
 
     try {
-      const quote = await this.upgradeQuote(userId, submissionId);
+      const quote = await this.upgradeQuote(userId, submissionId, mode);
       const option = quote.options.find((o) => o.tierSnapshotId === dto.tierSnapshotId);
       if (!option) {
         throw new ConflictException("Pick a tier above the one this song is in");
@@ -838,10 +895,16 @@ export class SubmissionsService {
         amountCents,
         connectedAccountId,
         productName: `${option.name} · ${submission.liveSession.station.stationName}`,
-        description: quote.current
-          ? `Move up from ${quote.current.name} (you pay the difference)`
-          : "Priority placement for a song already in the queue",
-        ...this.checkoutUrls(paymentId),
+        description:
+          mode === "boost"
+            ? `Boost someone else's song${quote.current ? ` from ${quote.current.name} (you pay the difference)` : ""}`
+            : quote.current
+              ? `Move up from ${quote.current.name} (you pay the difference)`
+              : "Priority placement for a song already in the queue",
+        ...this.checkoutUrls(
+          paymentId,
+          mode === "boost" ? `/${submission.liveSession.station.slug}?boost=` : undefined,
+        ),
         customerEmail: await this.emailOf(userId),
         metadata: {
           paymentId,
@@ -851,6 +914,7 @@ export class SubmissionsService {
           tierSnapshotId: dto.tierSnapshotId,
           userId,
           upgradeSubmissionId: submission.id,
+          ...(mode === "boost" ? { boost: "1" } : {}),
           idempotencyKey,
           tierPriceCents: String(option.priceCents),
           // What the song was already worth; the charge is the difference
@@ -905,13 +969,41 @@ export class SubmissionsService {
     }
   }
 
-  /** Where Stripe's checkout page sends people back to. */
-  private checkoutUrls(paymentId: string) {
+  /** Where Stripe's checkout page sends people back to (boosts go back to the station) */
+  private checkoutUrls(paymentId: string, boostReturn?: string) {
     const web = (process.env.NEXT_PUBLIC_WEB_URL || "http://localhost:3000").replace(/\/+$/, "");
+    if (boostReturn) {
+      return {
+        successUrl: `${web}${boostReturn}success&payment_id=${paymentId}`,
+        cancelUrl: `${web}${boostReturn}cancelled&payment_id=${paymentId}`,
+      };
+    }
     return {
       successUrl: `${web}/submissions?payment=success&payment_id=${paymentId}`,
       cancelUrl: `${web}/submissions?payment=cancelled&payment_id=${paymentId}`,
     };
+  }
+
+  /** Boost someone else's waiting song: the tiers you can move it to, and the cost */
+  async getBoostOptions(userId: string, queueEntryId: string): Promise<import("@platform/types").BoostOptions> {
+    const entry = await this.prisma.queueEntry.findUnique({ where: { id: queueEntryId }, select: { submissionId: true } });
+    if (!entry) throw new NotFoundException("That song isn't in the queue");
+    const { submission, current, valueCents, options } = await this.upgradeQuote(userId, entry.submissionId, "boost");
+    const snap = await this.prisma.submissionTrackSnapshot.findUnique({ where: { submissionId: submission.id } });
+    return {
+      queueEntryId,
+      songName: snap?.songName ?? "This song",
+      artistName: snap?.artistName ?? "",
+      currentTier: current ? { tierSnapshotId: current.id, name: current.name, valueCents } : null,
+      options,
+    };
+  }
+
+  /** Pay to move someone else's waiting song up to a tier */
+  async boostQueueEntry(userId: string, queueEntryId: string, dto: { tierSnapshotId: string }, idempotencyKey: string) {
+    const entry = await this.prisma.queueEntry.findUnique({ where: { id: queueEntryId }, select: { submissionId: true } });
+    if (!entry) throw new NotFoundException("That song isn't in the queue");
+    return this.upgradeSubmission(userId, entry.submissionId, dto, idempotencyKey, "boost");
   }
 
   private async emailOf(userId: string): Promise<string | null> {

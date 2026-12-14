@@ -2457,3 +2457,33 @@ model StationModerator {
   @@index([userId])
   @@map("station_moderators")
 }
+
+enum PriorityBoostKind {
+  QUEUE_PICK        // a song already waiting in this host's queue
+  RANDOM_FREE_LINE  // a random song from the free line, picked when payment completes
+}
+
+enum PriorityBoostStatus {
+  PENDING  // waiting for payment
+  APPLIED  // the song moved up to the tier
+  SKIPPED  // nothing to move (already played, already at that tier, free line empty)
+}
+
+/// A slot in a multi-song priority purchase used on someone else's song
+model PriorityBoost {
+  id                  String              @id @db.Uuid
+  paymentId           String              @db.Uuid
+  liveSessionId       String              @db.Uuid
+  tierSnapshotId      String              @db.Uuid
+  buyerUserId         String              @db.Uuid
+  kind                PriorityBoostKind
+  targetQueueEntryId  String?             @db.Uuid // QUEUE_PICK: the chosen song
+  appliedQueueEntryId String?             @db.Uuid // the song that actually moved up
+  status              PriorityBoostStatus @default(PENDING)
+  skipReason          String?             @db.VarChar(120)
+  createdAt           DateTime            @default(now())
+  appliedAt           DateTime?
+
+  @@index([paymentId])
+  @@map("priority_boosts")
+}

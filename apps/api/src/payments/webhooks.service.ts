@@ -1,4 +1,5 @@
 import { appendQueueEvent } from "../live-sessions/queue-events";
+import { applyPriorityBoosts } from "./priority-boosts";
 import { Injectable, Logger } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { splitPayment } from "@platform/config";
@@ -395,6 +396,9 @@ export class WebhooksService {
                 newState: QueueStatus.QUEUED,
               });
           }
+
+          // Other slots in the purchase: lift a queued song or a random free-line song
+          await applyPriorityBoosts(tx, this.queueOrderingService, payment.id);
         }
 
         // Consume active reservation
