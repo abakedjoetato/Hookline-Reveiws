@@ -1245,6 +1245,7 @@ model Submission {
   priorityGrantNote     String?                   @db.VarChar(200) // Host's note, e.g. "PayPal $15"
   currentQueueStatus    QueueStatus               @default(QUEUED)
   submittedAt           DateTime                  @default(now())
+  songChangedAt         DateTime?                 // The artist swapped the song or artwork while it waited
 
   // Relations
   submittingUser        User                      @relation(fields: [submittingUserId], references: [id], onDelete: Restrict)

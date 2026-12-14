@@ -26,6 +26,7 @@ import {
   ChevronsUp,
   ChevronsDown,
   GripVertical,
+  Repeat,
 } from "lucide-react";
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
@@ -422,6 +423,14 @@ function QueueRow({
             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
               {entry.tierName || (entry.isPriority ? "Priority" : "Free Line")}
             </span>
+            {entry.songChangedAt && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
+                title={`The artist changed the song or artwork ${new Date(entry.songChangedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+              >
+                <Repeat className="h-3 w-3 shrink-0" /> Changed by artist
+              </span>
+            )}
             {entry.freeSkip && (
               <span
                 className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"

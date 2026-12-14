@@ -18,10 +18,12 @@ import {
   ExternalLink,
   ChevronRight,
   Filter,
+  Repeat,
 } from "lucide-react";
 import Link from "next/link";
 import { api } from "../../lib/api";
 import { UpgradeModal } from "../../components/UpgradeModal";
+import { ChangeSongDialog } from "../../components/ChangeSongDialog";
 
 export default function UserSubmissionsPage() {
   const [submissions, setSubmissions] = React.useState<UserSubmissionSummary[]>([]);
@@ -33,6 +35,7 @@ export default function UserSubmissionsPage() {
   const [selectedSubmissionForUpgrade, setSelectedSubmissionForUpgrade] =
     React.useState<UserSubmissionSummary | null>(null);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = React.useState(false);
+  const [changeTarget, setChangeTarget] = React.useState<UserSubmissionSummary | null>(null);
 
   const fetchSubmissions = async (silent = false) => {
     if (!silent) setIsLoading(true);
@@ -318,9 +321,18 @@ export default function UserSubmissionsPage() {
                   className="border-zinc-800 bg-zinc-900/60 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-zinc-700 transition-all"
                 >
                   <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1 w-full sm:w-auto">
-                    <div className="p-3 bg-violet-600/10 text-violet-400 rounded-lg shrink-0 mt-0.5 sm:mt-0">
-                      <Music className="h-5 w-5" />
-                    </div>
+                    {sub.artworkUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={sub.artworkUrl}
+                        alt=""
+                        className="h-11 w-11 rounded-lg object-cover bg-zinc-800 shrink-0 mt-0.5 sm:mt-0"
+                      />
+                    ) : (
+                      <div className="p-3 bg-violet-600/10 text-violet-400 rounded-lg shrink-0 mt-0.5 sm:mt-0">
+                        <Music className="h-5 w-5" />
+                      </div>
+                    )}
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -340,6 +352,9 @@ export default function UserSubmissionsPage() {
                         )}
 
                         {getStatusBadge(sub.currentQueueStatus)}
+                        {sub.songChangedAt && sub.canChangeSong && (
+                          <span className="text-[10px] font-semibold text-sky-300">Changed</span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2 text-xs text-zinc-400 mt-1 flex-wrap">
@@ -364,6 +379,17 @@ export default function UserSubmissionsPage() {
 
                   {/* Actions & Links */}
                   <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-800">
+                    {sub.canChangeSong && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setChangeTarget(sub)}
+                        className="gap-1.5 text-xs min-h-[40px]"
+                      >
+                        <Repeat className="h-3.5 w-3.5" />
+                        Change song
+                      </Button>
+                    )}
                     {canUpgrade && (
                       <Button
                         variant={sub.isPriority ? "outline" : "primary"}
@@ -388,6 +414,15 @@ export default function UserSubmissionsPage() {
           </div>
         </div>
       )}
+
+      <ChangeSongDialog
+        submission={changeTarget}
+        onClose={() => setChangeTarget(null)}
+        onChanged={(text) => {
+          setPaymentNotice({ tone: "success", text });
+          fetchSubmissions(true);
+        }}
+      />
 
       {/* Upgrade Modal */}
       <UpgradeModal

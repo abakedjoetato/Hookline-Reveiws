@@ -286,6 +286,16 @@ export class ApiClient {
 
   // Submissions API
   public submissions = {
+    /** Swap a waiting song for another track from your library (you must own its artist) */
+    swapSong: (submissionId: string, sourceTrackId: string) =>
+      this.patch<{ success: boolean; songName: string; artistName: string }>(`/submissions/${submissionId}/song`, {
+        sourceTrackId,
+      }),
+
+    /** New artwork for a waiting song (uploaded image key), or null for the track's own */
+    changeArtwork: (submissionId: string, imageKey: string | null) =>
+      this.patch<{ success: boolean }>(`/submissions/${submissionId}/artwork`, { imageKey }),
+
     getMine: () =>
       this.get<import("@platform/types").UserSubmissionSummary[]>(
         "/submissions/mine",
