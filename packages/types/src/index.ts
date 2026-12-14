@@ -1863,15 +1863,47 @@ export type BadgeCategory =
   | "host-time"
   | "host-plays"
   | "top-host"
-  | "rating";
+  | "rating"
+  | "custom";
 
 export interface Badge {
-  /** Stable id, e.g. "submissions-50" */
+  /** Stable id, e.g. "submissions-50", or "custom-<id>" */
   id: string;
   category: BadgeCategory;
   label: string;
   description: string;
   tier: BadgeTier;
+  /** Admin-uploaded picture; without one the default design shows */
+  imageUrl?: string | null;
+}
+
+export type BadgeAudience = "ARTIST" | "HOST" | "ANY";
+
+/** Admin: a built-in badge level and its artwork */
+export interface AdminBuiltInBadge extends Badge {
+  audience: "ARTIST" | "HOST";
+  /** True when an admin has uploaded artwork for it */
+  customArtwork: boolean;
+}
+
+/** Admin: a badge made by an admin and awarded by hand */
+export interface AdminCustomBadge {
+  id: string;
+  name: string;
+  description: string;
+  imageUrl: string | null;
+  audience: BadgeAudience;
+  awardedCount: number;
+  createdAt: string;
+  archived: boolean;
+}
+
+export interface AdminBadgeAward {
+  userId: string;
+  username: string;
+  displayName: string;
+  note: string | null;
+  awardedAt: string;
 }
 
 /** Average in stars (0.5–5, one decimal), or null with no ratings yet */

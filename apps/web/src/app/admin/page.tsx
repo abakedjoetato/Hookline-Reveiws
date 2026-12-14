@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Flag,
+  Award,
 } from "lucide-react";
 
 export default function AdminDashboardPage() {
@@ -64,6 +65,14 @@ export default function AdminDashboardPage() {
       icon: Flag,
       badge: "Moderation",
       color: "from-red-600 to-rose-700",
+    },
+    {
+      title: "Badges",
+      description: "Upload artwork for any badge level, create your own badges, and award them to artists and hosts by hand.",
+      href: "/admin/badges",
+      icon: Award,
+      badge: "Community",
+      color: "from-amber-500 to-yellow-600",
     },
     {
       title: "Users & Artists",

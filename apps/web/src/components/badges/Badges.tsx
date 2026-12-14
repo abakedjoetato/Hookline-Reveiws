@@ -39,20 +39,36 @@ const ICON: Record<BadgeCategory, React.ElementType> = {
   "host-plays": Disc3,
   "top-host": Crown,
   rating: Star,
+  custom: Award,
 };
+
+/** The badge's picture: admin artwork when uploaded, otherwise the default design */
+export function BadgeIcon({ badge, size = "md" }: { badge: Badge; size?: "md" | "lg" }) {
+  const t = TIER_STYLE[badge.tier];
+  const Icon = ICON[badge.category] ?? Award;
+  const box = size === "lg" ? "h-14 w-14" : "h-8 w-8";
+  if (badge.imageUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={badge.imageUrl} alt="" className={`${box} shrink-0 rounded-full object-cover ring-1 ${t.ring}`} />
+    );
+  }
+  return (
+    <span className={`relative flex ${box} shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ${t.ring}`}>
+      <Icon className={`${size === "lg" ? "h-7 w-7" : "h-4 w-4"} ${t.text}`} aria-hidden />
+      {badge.tier === 5 && <Gem className="absolute -right-1 -top-1 h-3 w-3 text-fuchsia-200" aria-hidden />}
+    </span>
+  );
+}
 
 export function BadgeChip({ badge }: { badge: Badge }) {
   const t = TIER_STYLE[badge.tier];
-  const Icon = ICON[badge.category] ?? Award;
   return (
     <li
       title={`${badge.description} · ${t.name}`}
       className={`flex items-center gap-2.5 rounded-xl bg-gradient-to-br ${t.bg} ring-1 ${t.ring} px-3 py-2`}
     >
-      <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ${t.ring}`}>
-        <Icon className={`h-4 w-4 ${t.text}`} aria-hidden />
-        {badge.tier === 5 && <Gem className="absolute -right-1 -top-1 h-3 w-3 text-fuchsia-200" aria-hidden />}
-      </span>
+      <BadgeIcon badge={badge} />
       <span className="min-w-0">
         <span className={`block text-xs font-bold leading-tight ${t.text}`}>{badge.label}</span>
         <span className="block text-[10px] text-zinc-400 leading-tight mt-0.5">{badge.description}</span>
