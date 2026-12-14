@@ -35,6 +35,8 @@ import { LiveSessionsService } from "../live-sessions/live-sessions.service";
 import { HostService } from "./host.service";
 import { HostEarningsService } from "./host-earnings.service";
 import { FollowsService } from "../follows/follows.service";
+import { PrismaClient } from "@platform/database";
+import { liveRecap, recentLives } from "./live-recap";
 import type { ScheduleSlotInput } from "@platform/types";
 
 /** Host onboarding, station management and income: /api/v1/host/... */
@@ -46,6 +48,7 @@ export class HostController {
     private readonly earnings: HostEarningsService,
     private readonly liveSessions: LiveSessionsService,
     private readonly follows: FollowsService,
+    private readonly prisma: PrismaClient,
   ) {}
 
   // ---- Onboarding ---------------------------------------------------------
@@ -103,6 +106,20 @@ export class HostController {
   async weeklyTop3(@Req() req: RequestWithUser, @Query("date") date?: string) {
     const { station } = await this.host.requireApprovedHost(req.user.id);
     return this.liveSessions.getWeeklyTop3(station.id, date ? new Date(date) : undefined);
+  }
+
+  /** Your recent finished lives */
+  @Get("lives")
+  async lives(@Req() req: RequestWithUser) {
+    const { station } = await this.host.requireApprovedHost(req.user.id);
+    return recentLives(this.prisma, station.id);
+  }
+
+  /** How a live went: songs, artists, money in, new followers */
+  @Get("lives/:id/recap")
+  async recap(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    const { station } = await this.host.requireApprovedHost(req.user.id);
+    return liveRecap(this.prisma, station.id, id);
   }
 
   /** Weekly schedule shown on the station page (followers get reminders) */

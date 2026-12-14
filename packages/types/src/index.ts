@@ -485,6 +485,8 @@ export enum SubmissionEligibilityReason {
   BLOCKED_BY_HOST = "BLOCKED_BY_HOST",
   ARTIST_ACTIVE_LIMIT_REACHED = "ARTIST_ACTIVE_LIMIT_REACHED",
   ARTIST_TOTAL_LIMIT_REACHED = "ARTIST_TOTAL_LIMIT_REACHED",
+  /** The host's cap on songs waiting at once is reached; opens again as songs play */
+  LINE_FULL = "LINE_FULL",
 }
 
 /** Someone a host has blocked from submitting to their station. */
@@ -972,6 +974,14 @@ export interface HostStationSettings {
   freeSkipTierId: string | null;
   /** Show "Top supporters" on the station page */
   showTopSupporters: boolean;
+  /** Most songs waiting at once, per line (null = no cap) */
+  queueCaps: QueueCaps;
+}
+
+/** Most songs allowed to wait at once. Tiers are keyed by the station tier's id. */
+export interface QueueCaps {
+  freeLine: number | null;
+  tiers: Record<string, number | null>;
 }
 
 export interface FreeSkipResponse {
@@ -2123,4 +2133,46 @@ export interface FollowedStation {
   emailAlerts: boolean;
   /** Next scheduled live, if the host has a schedule */
   nextStartsAt: string | null;
+}
+
+// ============================================================================
+// Live recap (host)
+// ============================================================================
+
+export interface LiveRecapListItem {
+  id: string;
+  liveTitle: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  songsPlayed: number;
+}
+
+export interface LiveRecap {
+  id: string;
+  liveTitle: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  isOnAir: boolean;
+  minutesOnAir: number;
+  songsPlayed: number;
+  songsSubmitted: number;
+  prioritySongs: number;
+  /** Different people who sent songs */
+  artists: number;
+  /** Your share of priority purchases */
+  priorityEarnedCents: number;
+  tipCount: number;
+  /** Your share of tips */
+  tipsEarnedCents: number;
+  newFollowers: number;
+  /** Songs still waiting (they carry into your next live); null once a newer live started */
+  leftWaiting: number | null;
+  played: {
+    id: string;
+    songName: string;
+    artistName: string;
+    tierName: string | null;
+    colorSlot: string | null;
+    playedAt: string | null;
+  }[];
 }

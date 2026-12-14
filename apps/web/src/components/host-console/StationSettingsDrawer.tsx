@@ -1,6 +1,7 @@
 "use client";
 
 import { ScheduleEditor } from "./ScheduleEditor";
+import { QueueCapsEditor } from "./QueueCapsEditor";
 import * as React from "react";
 import {
   HostStationDetail,
@@ -46,6 +47,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   liveTitle: null,
   freeSkipTierId: null,
   showTopSupporters: true,
+  queueCaps: { freeLine: null, tiers: {} },
 };
 
 interface Props {
@@ -120,6 +122,11 @@ export function StationSettingsDrawer({ open, initialTab = "general", station, o
             <BlockedList />
           ) : tab === "schedule" ? (
             <ScheduleEditor />
+          ) : tab === "limits" ? (
+            <div className="space-y-8">
+              <SettingsForm key={tab} tab={tab} station={station} onSaved={onSaved} />
+              <QueueCapsEditor station={station} onSaved={onSaved} />
+            </div>
           ) : (
             <SettingsForm key={tab} tab={tab} station={station} onSaved={onSaved} />
           )}

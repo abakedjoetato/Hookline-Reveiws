@@ -1,3 +1,4 @@
+import { capRows, readQueueCaps } from "../submissions/queue-caps";
 import { FollowsService } from "../follows/follows.service";
 import { ARTIST_LIMIT_KEYS, ArtistLimitKey, PAID_COUNTS_KEY, encodeArtistLimit, readArtistLimits } from "../submissions/artist-limits";
 import {
@@ -859,6 +860,12 @@ export class HostService {
       liveTitle: await this.liveTitle(station.id),
       freeSkipTierId: await this.freeSkipTierId(station.id),
       showTopSupporters: await supportersShownPublicly(this.prisma, station.id),
+      queueCaps: readQueueCaps(
+        await this.prisma.stationSetting.findMany({
+          where: { stationId: station.id, key: { startsWith: "caps." } },
+          select: { key: true, value: true },
+        }),
+      ),
     };
   }
 
@@ -953,6 +960,27 @@ export class HostService {
         create: { id: generateUuidV7(), stationId: station.id, key: FREE_SKIP_TIER_KEY, value },
         update: { value },
       });
+    }
+
+    // Queue caps: read live by eligibility, so they apply straight away
+    if (input.queueCaps) {
+      const tierIds = Object.keys(input.queueCaps.tiers ?? {});
+      if (tierIds.length) {
+        const mine = await this.prisma.priorityTier.count({ where: { id: { in: tierIds }, stationId: station.id } });
+        if (mine !== tierIds.length) throw new BadRequestException("That tier doesn't belong to your station");
+      }
+      const rows = capRows(input.queueCaps as any);
+      if (rows.length) {
+        await this.prisma.$transaction(
+          rows.map((r) =>
+            this.prisma.stationSetting.upsert({
+              where: { stationId_key: { stationId: station.id, key: r.key } },
+              create: { id: generateUuidV7(), stationId: station.id, key: r.key, value: r.value },
+              update: { value: r.value },
+            }),
+          ),
+        );
+      }
     }
 
     // Top supporters on the station page (on unless the host turns it off)

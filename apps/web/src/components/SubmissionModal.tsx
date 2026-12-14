@@ -52,6 +52,7 @@ function reasonText(reason: string): string {
     BLOCKED_BY_HOST: "Not available for your account",
     ARTIST_ACTIVE_LIMIT_REACHED: "You have as many songs waiting as this host allows. Add more once one plays.",
     ARTIST_TOTAL_LIMIT_REACHED: "You've sent as many songs as this host allows this broadcast",
+    LINE_FULL: "Full right now. It opens again as songs play.",
   };
   return map[reason] ?? reason.replace(/_/g, " ").toLowerCase();
 }

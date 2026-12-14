@@ -13,6 +13,8 @@ export enum SubmissionEligibilityReason {
   BLOCKED_BY_HOST = "BLOCKED_BY_HOST",
   ARTIST_ACTIVE_LIMIT_REACHED = "ARTIST_ACTIVE_LIMIT_REACHED",
   ARTIST_TOTAL_LIMIT_REACHED = "ARTIST_TOTAL_LIMIT_REACHED",
+  /** The host's cap on songs waiting at once is reached; opens again as songs play */
+  LINE_FULL = "LINE_FULL",
 }
 
 export interface TierEligibilityInfo {

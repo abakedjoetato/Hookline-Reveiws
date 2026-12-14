@@ -1,3 +1,4 @@
+import { readQueueCaps, waitingNow } from "./queue-caps";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaClient } from "@platform/database";
 import { LiveSessionStatus, QueueStatus } from "@platform/types";
@@ -107,6 +108,15 @@ export class SubmissionEligibilityService {
     ) {
       freeAvailable = false;
       freeReason = SubmissionEligibilityReason.TOTAL_FREE_CAPACITY_REACHED;
+    }
+
+    // Host's queue caps: a full line closes until songs play
+    const caps = readQueueCaps(liveSession.station?.settings ?? []);
+    const waiting =
+      caps.freeLine || Object.keys(caps.tiers).length ? await waitingNow(this.prisma, liveSessionId) : null;
+    if (freeAvailable && caps.freeLine && waiting && waiting.free >= caps.freeLine) {
+      freeAvailable = false;
+      freeReason = SubmissionEligibilityReason.LINE_FULL;
     }
 
     const freeInfo: TierEligibilityInfo = {
@@ -252,6 +262,12 @@ export class SubmissionEligibilityService {
               SubmissionEligibilityReason.TOTAL_TIER_CAPACITY_REACHED;
           }
         }
+      }
+
+      const tierCap = tier.priorityTierId ? caps.tiers[tier.priorityTierId] : null;
+      if (tierAvailable && tierCap && waiting && (waiting.byTier.get(tier.priorityTierId!) ?? 0) >= tierCap) {
+        tierAvailable = false;
+        tierReason = SubmissionEligibilityReason.LINE_FULL;
       }
 
       priorityTiers.push({

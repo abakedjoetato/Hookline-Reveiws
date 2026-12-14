@@ -867,6 +867,13 @@ export const updateStationSchema = z.object({
   freeSkipTierId: z.string().uuid().nullable().optional(),
   // Show "Top supporters" on the station page
   showTopSupporters: z.boolean().optional(),
+  // Most songs waiting at once: free line and per tier (null / 0 = no cap)
+  queueCaps: z
+    .object({
+      freeLine: z.number().int().min(0).max(500).nullable().optional(),
+      tiers: z.record(z.string().uuid(), z.number().int().min(0).max(500).nullable()).optional(),
+    })
+    .optional(),
 });
 
 export type UpdateStationInput = z.infer<typeof updateStationSchema>;
