@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { UserPreferencesDto } from "@platform/types";
-import { Settings, ArrowLeft, Bell, Volume2, Moon, CheckCircle2, Save } from "lucide-react";
+import { Settings, ArrowLeft, Bell, Volume2, Trophy, Moon, CheckCircle2, Save } from "lucide-react";
 
 export default function AccountSettingsPage() {
   const [preferences, setPreferences] = useState<UserPreferencesDto>({
@@ -12,6 +12,7 @@ export default function AccountSettingsPage() {
     marketingEmails: false,
     soundEffects: true,
     themeMode: "dark",
+    showInSupporterLists: true,
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -151,6 +152,31 @@ export default function AccountSettingsPage() {
               onChange={(e) =>
                 setPreferences({ ...preferences, soundEffects: e.target.checked })
               }
+              className="mt-1 h-4 w-4 rounded border-zinc-700 bg-zinc-950 text-violet-600 focus:ring-violet-500"
+            />
+          </label>
+        </div>
+
+        {/* Privacy */}
+        <div className="space-y-4 pt-4 border-t border-zinc-800">
+          <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800">
+            <Trophy className="h-4 w-4 text-violet-400" />
+            <h2 className="font-bold text-sm text-zinc-100">Supporter lists</h2>
+          </div>
+
+          <label className="flex items-start justify-between gap-4 cursor-pointer">
+            <div>
+              <span className="text-xs font-semibold text-zinc-200 block">Show me in hosts&apos; Top supporters</span>
+              <span className="text-[11px] text-zinc-400 block mt-0.5">
+                Hosts can show the artists who&apos;ve paid the most for priority with them. Turn this off to be left
+                out of every list. Amounts are never shown publicly.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              id="pref-supporter-lists"
+              checked={preferences.showInSupporterLists}
+              onChange={(e) => setPreferences({ ...preferences, showInSupporterLists: e.target.checked })}
               className="mt-1 h-4 w-4 rounded border-zinc-700 bg-zinc-950 text-violet-600 focus:ring-violet-500"
             />
           </label>

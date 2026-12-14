@@ -16,10 +16,13 @@ import type {
   StationSummary,
   TrackSummary,
   WeeklyTop3Response,
+  TopSupportersResponse,
 } from "@platform/types";
 import { HostService } from "../host/host.service";
 import { LiveSessionsService } from "../live-sessions/live-sessions.service";
 import { SiteCustomizationService } from "./site-customization.service";
+import { waitingCountsByStation } from "../live-sessions/queue-counts";
+import { supportersShownPublicly, topSupportersForHost } from "../host/top-supporters";
 
 /** Slugs and usernames are lowercase letters, digits, dashes and underscores. */
 const HANDLE_PATTERN = /^[a-z0-9_-]{1,64}$/;
@@ -160,8 +163,13 @@ export class PublicService {
       if (!liveByStation.has(session.stationId)) liveByStation.set(session.stationId, session);
     }
 
+    const waiting = await waitingCountsByStation(this.prisma, stations.map((s) => s.id));
+
     return stations
-      .map((s) => this.host.toStationSummary(s, s.host, liveByStation.get(s.id) ?? null))
+      .map((s) => ({
+        ...this.host.toStationSummary(s, s.host, liveByStation.get(s.id) ?? null),
+        queueCount: waiting.get(s.id) ?? 0,
+      }))
       .sort((a, b) => Number(Boolean(b.isLive)) - Number(Boolean(a.isLive)));
   }
 
@@ -195,11 +203,12 @@ export class PublicService {
       currentSession,
       publicQueueVisibilityMode: station.publicQueueVisibilityMode,
       tipsEnabled: Boolean(payout?.chargesEnabled),
+      queueCount: (await waitingCountsByStation(this.prisma, [station.id])).get(station.id) ?? 0,
     };
   }
 
-  async getWeeklyTop3(hostname: string, date?: string): Promise<WeeklyTop3Response> {
-    const station = await this.resolveStation(hostname);
+  /** The weekly Top 3 is site-wide: most-played songs across every host this week. */
+  async getWeeklyTop3(date?: string): Promise<WeeklyTop3Response> {
     let reference: Date | undefined;
     if (date) {
       reference = new Date(date);
@@ -207,7 +216,16 @@ export class PublicService {
         throw new BadRequestException("date must be an ISO date such as 2026-11-07");
       }
     }
-    return this.liveSessions.getWeeklyTop3(station.id, reference);
+    return this.liveSessions.getSiteWeeklyTop3(reference);
+  }
+
+  /** The station's Top supporters (names only), unless the host hid the list. */
+  async getTopSupporters(hostname: string): Promise<TopSupportersResponse> {
+    const station = await this.resolveStation(hostname);
+    if (!(await supportersShownPublicly(this.prisma, station.id))) return { enabled: false, items: [] };
+    const items = await topSupportersForHost(this.prisma, station.hostId);
+    // Never expose what anyone paid
+    return { enabled: true, items: items.map(({ totalPaidCents: _paid, ...rest }) => rest) };
   }
 
   // ==========================================================================

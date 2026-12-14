@@ -513,10 +513,27 @@ export class ApiClient {
       this.get<import("@platform/types").WeeklyTop3Response>(
         `/stations/${hostname}/weekly-top3${date ? `?date=${encodeURIComponent(date)}` : ""}`,
       ),
+
+    /** Names only; enabled=false when the host hid the list */
+    getTopSupporters: (hostname: string) =>
+      this.get<import("@platform/types").TopSupportersResponse>(`/stations/${hostname}/top-supporters`),
+  };
+
+  // Site-wide charts
+  public charts = {
+    /** Most-played songs across every host this week */
+    getWeeklyTop3: (date?: string) =>
+      this.get<import("@platform/types").WeeklyTop3Response>(
+        `/weekly-top3${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+      ),
   };
 
   // Host Studio & Station Management API
   public host = {
+    /** Top 3 supporters with amounts (host only) */
+    getTopSupporters: () =>
+      this.get<import("@platform/types").HostTopSupportersResponse>("/host/station/top-supporters"),
+
     getWeeklyTop3: (date?: string) =>
       this.get<import("@platform/types").WeeklyTop3Response>(
         `/host/station/weekly-top3${date ? `?date=${encodeURIComponent(date)}` : ""}`,

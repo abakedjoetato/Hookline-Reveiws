@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import type { HostQueueEntry, HostStationDetail, LiveTierOption, WeeklyTop3Response } from "@platform/types";
+import type { HostQueueEntry, HostStationDetail, HostTopSupportersResponse, LiveTierOption } from "@platform/types";
 import {
   Check,
   Copy,
@@ -57,15 +57,18 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const [settingsTab, setSettingsTab] = React.useState<SettingsTab | null>(null);
   const [showGoLive, setShowGoLive] = React.useState(false);
   const [ending, setEnding] = React.useState(false);
-  const [top3, setTop3] = React.useState<WeeklyTop3Response | null>(null);
+  const [supporters, setSupporters] = React.useState<HostTopSupportersResponse | null>(null);
+  const loadSupporters = React.useCallback(() => {
+    api.host.getTopSupporters().then(setSupporters).catch(() => {});
+  }, []);
   const [blockTarget, setBlockTarget] = React.useState<HostQueueEntry | null>(null);
   const [priorityTarget, setPriorityTarget] = React.useState<HostQueueEntry | null>(null);
 
-  // Top 3 changes only when tracks finish, so refresh it with the history
-  const historyCount = queue.data?.history.length ?? 0;
+  // Supporters change when paid songs come in, so refresh with the queue
+  const queueRevision = queue.data?.queueRevision ?? 0;
   React.useEffect(() => {
-    api.host.getWeeklyTop3().then(setTop3).catch(() => {});
-  }, [isLive, historyCount]);
+    loadSupporters();
+  }, [isLive, queueRevision, loadSupporters]);
 
   React.useEffect(() => {
     if (!notice) return;
@@ -297,7 +300,8 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             sessionId={sessionId}
             stationSlug={station.slug}
             history={queue.data?.history ?? []}
-            top3={top3}
+            supporters={supporters}
+            onSupportersChanged={loadSupporters}
           />
         </div>
       </div>

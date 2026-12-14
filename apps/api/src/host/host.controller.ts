@@ -175,6 +175,13 @@ export class HostController {
   }
 
   /** Payments page: tips and priority income, recent tips, Stripe status. */
+  /** The host's top 3 supporters with what each paid (station page shows names only). */
+  @Get("station/top-supporters")
+  async topSupporters(@Req() req: RequestWithUser): Promise<import("@platform/types").HostTopSupportersResponse> {
+    const { hostProfile } = await this.host.requireApprovedHost(req.user.id);
+    return this.host.topSupporters(hostProfile.id);
+  }
+
   @Get("payments")
   async payments(@Req() req: RequestWithUser, @Query("tz") tz?: string) {
     const { hostProfile } = await this.host.requireApprovedHost(req.user.id);

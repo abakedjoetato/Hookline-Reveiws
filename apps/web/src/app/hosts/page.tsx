@@ -62,6 +62,7 @@ export default function LiveStationsPage() {
           freeLineOpen: liveSess?.freeLineOpen ?? false,
           maxTrackDurationSeconds: st.maxTrackDurationSeconds,
           explicitContentAllowed: st.explicitContentAllowed,
+          queueCount: st.queueCount ?? liveSess?.queueCount,
         });
 
         seenSlugs.add(st.slug.toLowerCase());
@@ -84,6 +85,7 @@ export default function LiveStationsPage() {
             submissionsOpen: liveSess.submissionsOpen,
             paidSubmissionsOpen: liveSess.paidSubmissionsOpen,
             freeLineOpen: liveSess.freeLineOpen,
+            queueCount: liveSess.queueCount,
           });
           seenSlugs.add(liveSess.stationSlug.toLowerCase());
         }

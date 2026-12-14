@@ -4,7 +4,7 @@ import * as React from "react";
 import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
 import { Button, Badge, Card } from "@platform/ui";
-import { PublicStationDetail, PublicQueueEntry, WeeklyTop3Response } from "@platform/types";
+import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse } from "@platform/types";
 import { RESERVED_SLUGS } from "@platform/validation";
 import { api } from "@/lib/api";
 import {
@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { PublicQueueView } from "@/components/PublicQueueView";
 import { SubmissionModal } from "@/components/SubmissionModal";
-import { WeeklyTop3Card } from "@/components/WeeklyTop3Card";
+import { TopSupportersCard } from "@/components/TopSupportersCard";
 import { imageUrlForKey } from "@/components/ImageUpload";
 import { TipDialog } from "@/components/TipDialog";
 
@@ -59,7 +59,7 @@ export default function StationVanityPage() {
 
   const [station, setStation] = React.useState<PublicStationDetail | null>(null);
   const [queueEntries, setQueueEntries] = React.useState<PublicQueueEntry[]>([]);
-  const [weeklyTop3, setWeeklyTop3] = React.useState<WeeklyTop3Response | null>(null);
+  const [supporters, setSupporters] = React.useState<TopSupportersResponse | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmissionModalOpen, setIsSubmissionModalOpen] = React.useState(false);
@@ -95,7 +95,7 @@ export default function StationVanityPage() {
         const stationData = await api.stations.getByHostname(hostname);
         setStation(stationData);
         setError(null);
-        api.stations.getWeeklyTop3(hostname).then(setWeeklyTop3).catch(() => {});
+        api.stations.getTopSupporters(hostname).then(setSupporters).catch(() => {});
       } catch (err: any) {
         if (err?.status === 404) notFound();
         if (!silent) setError(err?.message || "Couldn't load this station");
@@ -331,7 +331,11 @@ export default function StationVanityPage() {
               </span>
               <span className="flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5 text-zinc-500" />
-                Queue holds <span className="text-zinc-200 font-semibold">{station.maxQueueSize}</span>
+                In queue{" "}
+                <span className="text-zinc-200 font-semibold tabular-nums">
+                  {station.queueCount ?? 0}
+                  <span className="text-zinc-500 font-normal"> / {station.maxQueueSize}</span>
+                </span>
               </span>
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-zinc-500" />
@@ -382,7 +386,7 @@ export default function StationVanityPage() {
         </div>
       </div>
 
-      <WeeklyTop3Card data={weeklyTop3} isLoading={false} onRefresh={() => fetchStation(true)} />
+      <TopSupportersCard data={supporters} hostName={station.hostName} />
 
       {station.tipsEnabled && (
         <TipDialog

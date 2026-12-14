@@ -43,6 +43,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   paidCountsTowardLimits: false,
   liveTitle: null,
   freeSkipTierId: null,
+  showTopSupporters: true,
 };
 
 interface Props {

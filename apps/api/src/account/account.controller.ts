@@ -36,6 +36,7 @@ const preferencesSchema = z.object({
   marketingEmails: z.boolean().optional(),
   soundEffects: z.boolean().optional(),
   themeMode: z.enum(["dark", "system"]).optional(),
+  showInSupporterLists: z.boolean().optional(),
 });
 
 @Controller("account")

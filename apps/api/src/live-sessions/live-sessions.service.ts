@@ -18,6 +18,7 @@ import { getCurrentWeeklyPeriod } from "@platform/config";
 import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
 import { appendQueueEvent } from "./queue-events";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
+import { waitingCountsByStation } from "./queue-counts";
 
 /** Station setting holding the PriorityTier id that a free skip boosts songs to. */
 export const FREE_SKIP_TIER_KEY = "free_skip.tier_id";
@@ -582,9 +583,12 @@ export class LiveSessionsService {
       },
     });
 
+    const waiting = await waitingCountsByStation(this.prisma, [...new Set(sessions.map((s) => s.stationId))]);
+
     return sessions.map((s) => ({
       id: s.id,
       stationId: s.stationId,
+      queueCount: waiting.get(s.stationId) ?? 0,
       stationName: s.station.stationName,
       stationSlug: s.station.slug,
       hostName: s.station.host.publicHostName,
@@ -1866,13 +1870,55 @@ export class LiveSessionsService {
     const hostName =
       station.host?.user?.displayName || station.stationName;
 
+    const top3Items = await this.rankWeeklyPlays(period, station.id);
+
+    return {
+      stationId: station.id,
+      stationName: station.stationName,
+      hostName,
+      period: {
+        start: period.startIso,
+        end: period.endIso,
+        timeZone: "America/New_York",
+        formattedRange: period.formattedRange,
+        periodKey: period.periodKey,
+      },
+      items: top3Items,
+    };
+  }
+  /**
+   * Site-wide weekly Top 3: the most-played songs across every host this
+   * week. A play counts once per track, per host, per 4 hours (decided when
+   * it was played), so a song played by several hosts counts for each.
+   */
+  async getSiteWeeklyTop3(referenceDate: Date = new Date()): Promise<WeeklyTop3Response> {
+    const period = getCurrentWeeklyPeriod(referenceDate);
+    return {
+      stationId: null,
+      stationName: "TheQueue",
+      hostName: "All hosts",
+      period: {
+        start: period.startIso,
+        end: period.endIso,
+        timeZone: "America/New_York",
+        formattedRange: period.formattedRange,
+        periodKey: period.periodKey,
+      },
+      items: await this.rankWeeklyPlays(period),
+    };
+  }
+
+  /** Top 3 tracks by counted plays in the period, on one station or (no stationId) site-wide. */
+  private async rankWeeklyPlays(
+    period: ReturnType<typeof getCurrentWeeklyPeriod>,
+    stationId?: string,
+  ): Promise<WeeklyTop3Item[]> {
+
     // Counted plays on this station in the period. Whether a play counts
     // (once per track, per host, per 4 hours) was decided when it was played.
     const playedEntries = await this.prisma.queueEntry.findMany({
       where: {
-        liveSession: {
-          stationId: station.id,
-        },
+        ...(stationId ? { liveSession: { stationId } } : {}),
         countedAsPlay: true,
         countedPlayAt: {
           gte: period.startDate,
@@ -1968,18 +2014,6 @@ export class LiveSessionsService {
       artistIdentityId: item.artistIdentityId,
     }));
 
-    return {
-      stationId: station.id,
-      stationName: station.stationName,
-      hostName,
-      period: {
-        start: period.startIso,
-        end: period.endIso,
-        timeZone: "America/New_York",
-        formattedRange: period.formattedRange,
-        periodKey: period.periodKey,
-      },
-      items: top3Items,
-    };
+    return top3Items;
   }
 }

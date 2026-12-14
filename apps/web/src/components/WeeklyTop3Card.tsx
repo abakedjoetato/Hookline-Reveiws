@@ -88,7 +88,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
               {titlePrefix ? `${titlePrefix} Weekly Top 3` : "Weekly Top 3"}
             </h2>
             <Badge variant="secondary" className="text-xs bg-zinc-800/80 text-zinc-300 border-zinc-700">
-              Authoritative
+              All hosts
             </Badge>
           </div>
           {data?.period && (
@@ -136,11 +136,14 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
             <span>How Songs Qualify for Weekly Top 3</span>
           </div>
           <p>
+            The Top 3 is site-wide: it counts plays on <strong>every host&apos;s stream</strong> on TheQueue.
+          </p>
+          <p>
             Rankings are derived strictly from immutable server playback events. To count as a qualifying play, a track must complete at least <strong>120 seconds of continuous playback</strong> on the host's stream.
           </p>
           <ul className="list-disc pl-5 space-y-1 text-zinc-400">
             <li>A host can play a track <strong>as many times as they like</strong>.</li>
-            <li>A track counts as a play <strong>once every 4 hours per host</strong>. Replays inside that window still play, they just don&apos;t add to the count. Free and paid plays follow the same rule.</li>
+            <li>A track counts as a play <strong>once every 4 hours per host</strong>, so a song played by several hosts counts for each. Replays inside that window still play, they just don&apos;t add to the count. Free and paid plays follow the same rule.</li>
             <li><strong>Saturday 00:00 America/New_York</strong> resets the weekly period deterministically.</li>
           </ul>
         </div>
@@ -212,14 +215,14 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
             No Qualifying Plays This Week
           </h4>
           <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
-            Tracks will appear here as soon as they complete at least 120 seconds of continuous playback during this station's live sessions.
+            Songs appear here once they&apos;ve played for at least 2 minutes on any host&apos;s stream this week.
           </p>
         </div>
       )}
 
       {/* Footer note */}
       <div className="pt-2 flex items-center justify-between text-[11px] text-zinc-500 border-t border-zinc-800/60">
-        <span>Station Authoritative Playback Analytics</span>
+        <span>Plays across every host on TheQueue</span>
         <span>120s Continuous Play Rule Enforced</span>
       </div>
     </Card>

@@ -6,7 +6,7 @@ import { Button, Badge, Card } from "@platform/ui";
 import {
   PublicLiveSessionDetail,
   PublicQueueEntry,
-  WeeklyTop3Response,
+  TopSupportersResponse,
 } from "@platform/types";
 import {
   Radio,
@@ -29,7 +29,7 @@ import { api } from "../../../lib/api";
 import { useLiveSocket } from "../../../hooks/useLiveSocket";
 import { PublicQueueView } from "../../../components/PublicQueueView";
 import { SubmissionModal } from "../../../components/SubmissionModal";
-import { WeeklyTop3Card } from "../../../components/WeeklyTop3Card";
+import { TopSupportersCard } from "../../../components/TopSupportersCard";
 
 export default function PublicSessionPage() {
   const params = useParams();
@@ -38,7 +38,7 @@ export default function PublicSessionPage() {
 
   const [session, setSession] = React.useState<PublicLiveSessionDetail | null>(null);
   const [queueEntries, setQueueEntries] = React.useState<PublicQueueEntry[]>([]);
-  const [weeklyTop3, setWeeklyTop3] = React.useState<WeeklyTop3Response | null>(null);
+  const [supporters, setSupporters] = React.useState<TopSupportersResponse | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -59,11 +59,8 @@ export default function PublicSessionPage() {
       setSession(sessionData);
       setQueueEntries(queueData);
 
-      try {
-        const top3Data = await api.liveSessions.getWeeklyTop3(sessionId);
-        setWeeklyTop3(top3Data);
-      } catch {
-        // Non-blocking
+      if (sessionData.stationSlug) {
+        api.stations.getTopSupporters(sessionData.stationSlug).then(setSupporters).catch(() => {});
       }
     } catch (err: any) {
       setError(err?.message || "Failed to load live session details");
@@ -296,11 +293,7 @@ export default function PublicSessionPage() {
         }
       />
 
-      <WeeklyTop3Card
-        data={weeklyTop3}
-        isLoading={isRefreshing}
-        onRefresh={() => fetchSessionData(true)}
-      />
+      <TopSupportersCard data={supporters} hostName={session.hostName} />
 
       {/* Sticky Bottom Bar on Mobile for Quick Submission */}
       {session.submissionsOpen && !isEnded && (

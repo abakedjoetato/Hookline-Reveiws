@@ -131,9 +131,14 @@ export function LiveDropdown() {
                   </div>
 
                   <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-zinc-800/40 text-[10px]">
-                    <span className="text-zinc-500 font-medium flex items-center gap-1">
-                      Host: <span className="text-zinc-400">{session.hostName}</span>
+                    <span className="text-zinc-500 font-medium flex items-center gap-1 min-w-0 truncate">
+                      Host: <span className="text-zinc-400 truncate">{session.hostName}</span>
                     </span>
+                    {session.queueCount !== undefined && (
+                      <span className="shrink-0 font-semibold text-zinc-300 tabular-nums" title="Songs waiting in the queue">
+                        {session.queueCount} in queue
+                      </span>
+                    )}
                     <span
                       className={`font-semibold flex items-center gap-1 ${
                         session.submissionsOpen ? "text-emerald-400" : "text-amber-400"

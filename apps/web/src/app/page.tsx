@@ -17,12 +17,20 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { api } from "../lib/api";
-import { PublicLiveSessionSummary } from "@platform/types";
+import { PublicLiveSessionSummary, WeeklyTop3Response } from "@platform/types";
 import { LiveStationCard } from "../components/LiveStationCard";
+import { WeeklyTop3Card } from "../components/WeeklyTop3Card";
 
 export default function HomePage() {
   const [liveSessions, setLiveSessions] = React.useState<PublicLiveSessionSummary[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [top3, setTop3] = React.useState<WeeklyTop3Response | null>(null);
+
+  // Site-wide weekly Top 3
+  const loadTop3 = React.useCallback(() => {
+    api.charts.getWeeklyTop3().then(setTop3).catch(() => {});
+  }, []);
+  React.useEffect(loadTop3, [loadTop3]);
 
   React.useEffect(() => {
     const fetchLive = async () => {
@@ -190,12 +198,16 @@ export default function HomePage() {
                   submissionsOpen: session.submissionsOpen,
                   paidSubmissionsOpen: session.paidSubmissionsOpen,
                   freeLineOpen: session.freeLineOpen,
+                  queueCount: session.queueCount,
                 }}
               />
             ))}
           </div>
         )}
       </section>
+
+      {/* Site-wide weekly Top 3 */}
+      <WeeklyTop3Card data={top3} onRefresh={loadTop3} />
     </div>
   );
 }
