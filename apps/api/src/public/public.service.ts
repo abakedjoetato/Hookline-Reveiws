@@ -380,7 +380,12 @@ export class PublicService {
   private async hostStanding(hostProfileId: string) {
     if (!this.badges) return {};
     const trust = await this.badges.trustForHost(hostProfileId);
-    return { trusted: trust.trusted, rating: trust.rating, hostBadges: this.badges.hostBadges(trust) };
+    const host = await this.prisma.hostProfile.findUnique({ where: { id: hostProfileId }, select: { userId: true } });
+    return {
+      trusted: trust.trusted,
+      rating: trust.rating,
+      hostBadges: await this.badges.hostBadgesFull(trust, host?.userId ?? null),
+    };
   }
 
   async getProfile(username: string): Promise<PublicUserProfile> {
@@ -490,7 +495,7 @@ export class PublicService {
       stationSlug: station.slug,
       trusted: trust.trusted,
       rating: trust.rating,
-      badges: this.badges.hostBadges(trust),
+      badges: await this.badges.hostBadgesFull(trust, userId),
     };
   }
 }

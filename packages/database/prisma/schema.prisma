@@ -89,6 +89,7 @@ model User {
   tipsReceived            Tip[]                    @relation("TipsReceived")
 
   hostRatings           HostRating[]
+  customBadgeAwards     CustomBadgeAward[]
 
   @@map("users")
   @@index([normalizedEmail])
@@ -2325,4 +2326,54 @@ model WeeklyChartEntry {
   @@unique([periodKey, rank])
   @@index([ownerUserId])
   @@map("weekly_chart_entries")
+}
+
+
+/// An admin-uploaded picture for a built-in badge (e.g. "submissions-50"). Without one, the default design shows.
+model BadgeArtwork {
+  badgeKey    String   @id
+  imageKey    String
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+
+  @@map("badge_artworks")
+}
+
+/// Who a custom badge is for
+enum BadgeAudience {
+  ARTIST
+  HOST
+  ANY
+}
+
+/// A badge an admin made up (e.g. "Beta Tester") and awards by hand
+model CustomBadge {
+  id          String        @id @db.Uuid
+  name        String        @db.VarChar(40)
+  description String        @db.VarChar(160)
+  imageKey    String?
+  audience    BadgeAudience @default(ANY)
+  createdById String?       @db.Uuid
+  createdAt   DateTime      @default(now())
+  archivedAt  DateTime?
+
+  awards      CustomBadgeAward[]
+
+  @@map("custom_badges")
+}
+
+model CustomBadgeAward {
+  id          String      @id @db.Uuid
+  badgeId     String      @db.Uuid
+  userId      String      @db.Uuid
+  note        String?     @db.VarChar(200)
+  awardedById String?     @db.Uuid
+  awardedAt   DateTime    @default(now())
+
+  badge       CustomBadge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([badgeId, userId])
+  @@index([userId])
+  @@map("custom_badge_awards")
 }

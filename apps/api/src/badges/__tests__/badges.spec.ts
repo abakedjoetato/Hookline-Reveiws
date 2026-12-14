@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { BadgesService, decideTrust, monthsBetween } from "../badges.service";
+import { BadgesService, builtInBadgeCatalogue, decideTrust, monthsBetween } from "../badges.service";
 import { HostRatingsService } from "../host-ratings.controller";
 
 const NOW = new Date("2026-12-14T12:00:00Z");
@@ -50,6 +50,12 @@ describe("Artist badges", () => {
       payment: { count: vi.fn().mockResolvedValue(1) },
       weeklyChartEntry: { findMany: vi.fn().mockResolvedValue([{ rank: 2 }, { rank: 1 }]) },
       tip: { count: vi.fn().mockResolvedValue(0) },
+      badgeArtwork: { findMany: vi.fn().mockResolvedValue([{ badgeKey: "plays-25", imageKey: "public-images/badge/a/x.png" }]) },
+      customBadgeAward: {
+        findMany: vi.fn().mockResolvedValue([
+          { note: null, badge: { id: "cb1", name: "Beta Tester", description: "Helped test TheQueue", imageKey: null } },
+        ]),
+      },
     };
     const badges = await new BadgesService(prisma).artistBadges("u1", NOW);
     const by = Object.fromEntries(badges.map((b) => [b.category, b]));
@@ -60,6 +66,14 @@ describe("Artist badges", () => {
     expect(by.chart).toMatchObject({ label: "Weekly Top 3", tier: 1 });
     expect(by["chart-first"]).toMatchObject({ label: "#1 of the Week" });
     expect(by.tips).toBeUndefined();
+    // Admin artwork replaces the default design for that level only
+    expect(by.plays.imageUrl).toBe("/api/v1/media/image/public-images/badge/a/x.png");
+    expect(by.submissions.imageUrl).toBeUndefined();
+    // Hand-awarded custom badge
+    expect(by.custom).toMatchObject({ id: "custom-cb1", label: "Beta Tester", description: "Helped test TheQueue" });
+    expect(prisma.customBadgeAward.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1", badge: { archivedAt: null, audience: { in: ["ARTIST", "ANY"] } } } }),
+    );
   });
 });
 
@@ -91,5 +105,15 @@ describe("Rating hosts", () => {
     await expect(make({ id: "qe" }).svc.rate("host_user", "emerald", 10)).rejects.toThrow("your own station");
     await expect(make({ id: "qe" }).svc.rate("fan", "emerald", 11)).rejects.toThrow("half a star to 5 stars");
     await expect(make({ id: "qe" }).svc.rate("fan", "emerald", 0)).rejects.toThrow("half a star to 5 stars");
+  });
+});
+
+describe("Built-in badge catalogue", () => {
+  it("lists every level of every badge once", () => {
+    const all = builtInBadgeCatalogue();
+    const ids = all.map((b) => b.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(expect.arrayContaining(["top-host", "submissions-1", "submissions-1000", "host-plays-10000", "chart-first-1"]));
+    expect(all.find((b) => b.id === "host-time-12")).toMatchObject({ label: "Hosting 1 year", tier: 4, audience: "HOST" });
   });
 });

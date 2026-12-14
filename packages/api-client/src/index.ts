@@ -274,7 +274,7 @@ export class ApiClient {
   // Uploaded pictures (profile, artist, station)
   public media = {
     createImageUploadUrl: (data: {
-      purpose: "avatar" | "artist" | "station-profile" | "station-banner";
+      purpose: "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge";
       mimeType: string;
       fileSize: number;
     }) =>
@@ -656,6 +656,26 @@ export class ApiClient {
       this.get<{ items: import("@platform/types").AdminReportItem[]; openCount: number }>(`/admin/reports?status=${status}`),
     resolveReport: (reportId: string, action: import("@platform/types").ReportAction, notes?: string) =>
       this.post<{ success: boolean }>(`/admin/reports/${reportId}/resolve`, { action, notes }),
+
+    /** Built-in badge levels (with any uploaded artwork) and custom badges */
+    getBadges: () =>
+      this.get<{
+        builtIn: import("@platform/types").AdminBuiltInBadge[];
+        custom: import("@platform/types").AdminCustomBadge[];
+      }>("/admin/badges"),
+    /** Upload key for a built-in badge's artwork, or null to go back to the default design */
+    setBadgeArtwork: (badgeKey: string, image: string | null) =>
+      this.put<{ success: boolean }>(`/admin/badges/artwork/${encodeURIComponent(badgeKey)}`, { image }),
+    createBadge: (data: { name: string; description: string; audience: import("@platform/types").BadgeAudience; image?: string | null }) =>
+      this.post<{ success: boolean; id: string }>("/admin/badges", data),
+    updateBadge: (
+      id: string,
+      data: Partial<{ name: string; description: string; audience: import("@platform/types").BadgeAudience; image: string | null; archived: boolean }>,
+    ) => this.patch<{ success: boolean }>(`/admin/badges/${id}`, data),
+    getBadgeAwards: (id: string) => this.get<import("@platform/types").AdminBadgeAward[]>(`/admin/badges/${id}/awards`),
+    awardBadge: (id: string, username: string, note?: string) =>
+      this.post<{ success: boolean }>(`/admin/badges/${id}/awards`, { username, note }),
+    revokeBadge: (id: string, userId: string) => this.delete<{ success: boolean }>(`/admin/badges/${id}/awards/${userId}`),
 
     /** Trusted ("Top Host"): AUTO = earned, ALWAYS = permanent, NEVER */
     setHostTrust: (hostProfileId: string, override: import("@platform/types").HostTrustOverride, reason?: string) =>

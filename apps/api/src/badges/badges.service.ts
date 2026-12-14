@@ -19,6 +19,96 @@ export const TRUSTED_MIN_AVERAGE = 3.5;
 const PAID_STATUSES = ["CAPTURED", "SETTLED", "PARTIALLY_REFUNDED"];
 
 
+const n = (x: number) => x.toLocaleString("en-US");
+
+/** Every built-in badge ladder: the levels and how each level is worded. */
+export const BADGE_LADDERS: Record<
+  Exclude<BadgeCategory, "top-host" | "rating" | "custom">,
+  { steps: number[]; label: (v: number) => string; description: (v: number) => string; audience: "ARTIST" | "HOST" }
+> = {
+  submissions: {
+    steps: [1, 10, 50, 250, 1000],
+    label: (v) => (v === 1 ? "First Submission" : `${n(v)} Submissions`),
+    description: (v) => (v === 1 ? "Sent their first song to a host" : `Has sent ${n(v)}+ songs to hosts`),
+    audience: "ARTIST",
+  },
+  plays: {
+    steps: [1, 25, 100, 500, 1000],
+    label: (v) => (v === 1 ? "First Play" : `${n(v)} Plays`),
+    description: (v) => (v === 1 ? "Had a song played live" : `Has had ${n(v)}+ songs played live`),
+    audience: "ARTIST",
+  },
+  member: {
+    steps: [1, 6, 12, 24, 36],
+    label: (m) => `${timeLabel(m)} on TheQueue`,
+    description: (m) => `Member for ${timeLabel(m)}`,
+    audience: "ARTIST",
+  },
+  priority: {
+    steps: [1, 10, 50, 100, 250],
+    label: (v) => (v === 1 ? "Priority Pass" : `${n(v)} Priority Spots`),
+    description: (v) => (v === 1 ? "Bought a priority spot" : `Has bought ${n(v)}+ priority spots`),
+    audience: "ARTIST",
+  },
+  chart: {
+    steps: [1, 5, 10, 25, 50],
+    label: (v) => (v === 1 ? "Weekly Top 3" : `Weekly Top 3 ×${v}`),
+    description: (v) => (v === 1 ? "Finished a week in the site-wide Top 3" : `Finished ${v} weeks in the site-wide Top 3`),
+    audience: "ARTIST",
+  },
+  "chart-first": {
+    steps: [1, 3, 10, 25, 50],
+    label: (v) => (v === 1 ? "#1 of the Week" : `#1 of the Week ×${v}`),
+    description: (v) => (v === 1 ? "Had the most-played song of a week" : `Had the most-played song in ${v} weeks`),
+    audience: "ARTIST",
+  },
+  tips: {
+    steps: [1, 10, 50, 100, 250],
+    label: (v) => (v === 1 ? "Tipper" : `${n(v)} Tips Given`),
+    description: (v) => (v === 1 ? "Tipped a host" : `Has tipped hosts ${n(v)}+ times`),
+    audience: "ARTIST",
+  },
+  "host-time": {
+    steps: [1, 3, 6, 12, 24],
+    label: (m) => `Hosting ${timeLabel(m)}`,
+    description: (m) => `Has hosted on TheQueue for ${timeLabel(m)}`,
+    audience: "HOST",
+  },
+  "host-plays": {
+    steps: [100, 500, 1000, 5000, 10000],
+    label: (v) => `${n(v)} Songs Played`,
+    description: (v) => `Has played ${n(v)}+ songs from the queue`,
+    audience: "HOST",
+  },
+};
+
+/** One badge from a ladder at a value (the highest level reached), or null */
+function fromLadder(category: keyof typeof BADGE_LADDERS, value: number): Badge | null {
+  const l = BADGE_LADDERS[category];
+  return ladderBadge(category, value, l.steps, l.label, l.description);
+}
+
+/** Every built-in badge at every level (for the admin artwork screen) */
+export function builtInBadgeCatalogue(): (Badge & { audience: "ARTIST" | "HOST" })[] {
+  const out: (Badge & { audience: "ARTIST" | "HOST" })[] = [
+    { id: "top-host", category: "top-host", label: "Top Host", description: "Trusted host", tier: 5, audience: "HOST" },
+    { id: "rating-4.5", category: "rating", label: "Highly Rated", description: "Rated 4.5+ stars by 20+ listeners", tier: 4, audience: "HOST" },
+  ];
+  for (const [category, l] of Object.entries(BADGE_LADDERS)) {
+    l.steps.forEach((step, i) =>
+      out.push({
+        id: `${category}-${step}`,
+        category: category as BadgeCategory,
+        label: l.label(step),
+        description: l.description(step),
+        tier: Math.min(5, i + 1) as BadgeTier,
+        audience: l.audience,
+      }),
+    );
+  }
+  return out;
+}
+
 /** Highest rung reached on a ladder, as one badge (tier 1–5 = bronze…diamond) */
 function ladderBadge(category: BadgeCategory, value: number, steps: number[], label: (n: number) => string, description: (n: number) => string): Badge | null {
   let reached = -1;
@@ -74,9 +164,58 @@ export function decideTrust(input: {
   return { trusted: earned, source: earned ? "earned" : null, monthsHosting };
 }
 
+/** Where uploaded badge pictures are served from (same origin via /api/v1) */
+const imageUrl = (key: string) => `/api/v1/media/image/${key}`;
+
 @Injectable()
 export class BadgesService {
   constructor(private readonly prisma: PrismaClient) {}
+
+  private artwork: { at: number; byKey: Map<string, string> } | null = null;
+
+  /** Admin-uploaded pictures for built-in badges (cached for a minute) */
+  private async artworkByKey(): Promise<Map<string, string>> {
+    if (this.artwork && Date.now() - this.artwork.at < 60_000) return this.artwork.byKey;
+    const rows: { badgeKey: string; imageKey: string }[] =
+      (await this.prisma.badgeArtwork.findMany({ select: { badgeKey: true, imageKey: true } })) ?? [];
+    this.artwork = { at: Date.now(), byKey: new Map(rows.map((r) => [r.badgeKey, imageUrl(r.imageKey)])) };
+    return this.artwork.byKey;
+  }
+
+  /** Forget cached artwork (after an admin uploads or resets one) */
+  clearArtworkCache() {
+    this.artwork = null;
+  }
+
+  /** Puts admin artwork on built-in badges (default design otherwise) */
+  async withArtwork(badges: Badge[]): Promise<Badge[]> {
+    const art = await this.artworkByKey();
+    return badges.map((b) => (art.has(b.id) ? { ...b, imageUrl: art.get(b.id) } : b));
+  }
+
+  /** Custom badges an admin gave this person, for artist or host pages */
+  async customBadgesFor(userId: string, audience: "ARTIST" | "HOST"): Promise<Badge[]> {
+    const awards: any[] =
+      (await this.prisma.customBadgeAward.findMany({
+        where: { userId, badge: { archivedAt: null, audience: { in: [audience, "ANY"] } } },
+        include: { badge: true },
+        orderBy: { awardedAt: "asc" },
+      })) ?? [];
+    return awards.map((a) => ({
+      id: `custom-${a.badge.id}`,
+      category: "custom" as const,
+      label: a.badge.name,
+      description: a.note || a.badge.description,
+      tier: 3 as BadgeTier,
+      imageUrl: a.badge.imageKey ? imageUrl(a.badge.imageKey) : null,
+    }));
+  }
+
+  /** Host badges with artwork and any custom host badges */
+  async hostBadgesFull(trust: HostTrustStatus, hostUserId: string | null): Promise<Badge[]> {
+    const custom = hostUserId ? await this.customBadgesFor(hostUserId, "HOST") : [];
+    return [...(await this.withArtwork(this.hostBadges(trust))), ...custom];
+  }
 
   // ---------------------------------------------------------------- hosts
 
@@ -154,21 +293,9 @@ export class BadgesService {
         tier: 5,
       });
     }
-    const time = ladderBadge(
-      "host-time",
-      trust.monthsHosting,
-      [1, 3, 6, 12, 24],
-      (m) => `Hosting ${timeLabel(m)}`,
-      (m) => `Has hosted on TheQueue for ${timeLabel(m)}`,
-    );
+    const time = fromLadder("host-time", trust.monthsHosting);
     if (time) badges.push(time);
-    const played = ladderBadge(
-      "host-plays",
-      trust.songsPlayed,
-      [100, 500, 1000, 5000, 10000],
-      (n) => `${n.toLocaleString("en-US")} Songs Played`,
-      (n) => `Has played ${n.toLocaleString("en-US")}+ songs from the queue`,
-    );
+    const played = fromLadder("host-plays", trust.songsPlayed);
     if (played) badges.push(played);
     if (trust.rating.count >= 20 && (trust.rating.average ?? 0) >= 4.5) {
       badges.push({
@@ -205,57 +332,16 @@ export class BadgesService {
     if (!user) return [];
 
     const badges = [
-      ladderBadge(
-        "submissions",
-        submitted,
-        [1, 10, 50, 250, 1000],
-        (n) => (n === 1 ? "First Submission" : `${n.toLocaleString("en-US")} Submissions`),
-        (n) => (n === 1 ? "Sent their first song to a host" : `Has sent ${n.toLocaleString("en-US")}+ songs to hosts`),
-      ),
-      ladderBadge(
-        "plays",
-        played,
-        [1, 25, 100, 500, 1000],
-        (n) => (n === 1 ? "First Play" : `${n.toLocaleString("en-US")} Plays`),
-        (n) => (n === 1 ? "Had a song played live" : `Has had ${n.toLocaleString("en-US")}+ songs played live`),
-      ),
-      ladderBadge(
-        "member",
-        monthsBetween(user.createdAt, now),
-        [1, 6, 12, 24, 36],
-        (m) => `${timeLabel(m)} on TheQueue`,
-        (m) => `Member for ${timeLabel(m)}`,
-      ),
-      ladderBadge(
-        "priority",
-        priority,
-        [1, 10, 50, 100, 250],
-        (n) => (n === 1 ? "Priority Pass" : `${n.toLocaleString("en-US")} Priority Spots`),
-        (n) => (n === 1 ? "Bought a priority spot" : `Has bought ${n.toLocaleString("en-US")}+ priority spots`),
-      ),
-      ladderBadge(
-        "chart",
-        chart.length,
-        [1, 5, 10, 25, 50],
-        (n) => (n === 1 ? "Weekly Top 3" : `Weekly Top 3 ×${n}`),
-        (n) => (n === 1 ? "Finished a week in the site-wide Top 3" : `Finished ${n} weeks in the site-wide Top 3`),
-      ),
-      ladderBadge(
-        "chart-first",
-        chart.filter((c) => c.rank === 1).length,
-        [1, 3, 10, 25, 50],
-        (n) => (n === 1 ? "#1 of the Week" : `#1 of the Week ×${n}`),
-        (n) => (n === 1 ? "Had the most-played song of a week" : `Had the most-played song in ${n} weeks`),
-      ),
-      ladderBadge(
-        "tips",
-        tips,
-        [1, 10, 50, 100, 250],
-        (n) => (n === 1 ? "Tipper" : `${n.toLocaleString("en-US")} Tips Given`),
-        (n) => (n === 1 ? "Tipped a host" : `Has tipped hosts ${n.toLocaleString("en-US")}+ times`),
-      ),
+      fromLadder("submissions", submitted),
+      fromLadder("plays", played),
+      fromLadder("member", monthsBetween(user.createdAt, now)),
+      fromLadder("priority", priority),
+      fromLadder("chart", chart.length),
+      fromLadder("chart-first", chart.filter((c) => c.rank === 1).length),
+      fromLadder("tips", tips),
     ];
-    return badges.filter((b): b is Badge => Boolean(b));
+    const earned = await this.withArtwork(badges.filter((b): b is Badge => Boolean(b)));
+    return [...earned, ...(await this.customBadgesFor(userId, "ARTIST"))];
   }
 }
 
