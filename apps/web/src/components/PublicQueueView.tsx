@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { PublicQueueEntry } from "@platform/types";
-import { Clock, EyeOff, ListMusic, Music, Tv } from "lucide-react";
+import { Clock, EyeOff, Flag, ListMusic, Music, Tv } from "lucide-react";
+import { ReportDialog } from "@/components/ReportDialog";
 import { ArtistLinkChip } from "@/components/MusicLink";
 
 export { SpotifyIcon } from "@/components/MusicLink";
@@ -57,6 +58,7 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
   hidden,
   highlightIds,
 }) => {
+  const [reporting, setReporting] = React.useState<PublicQueueEntry | null>(null);
   const waiting = entries.filter((e) => e.status !== "PLAYING");
   const playingEntry = entries.find((e) => e.status === "PLAYING");
   const nowPlaying = currentTrack ?? (playingEntry
@@ -163,11 +165,29 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
                   <Clock className="h-3 w-3" />
                   {formatDuration(entry.durationSeconds)}
                 </span>
+                {!mine && (
+                  <button
+                    type="button"
+                    onClick={() => setReporting(entry)}
+                    title="Report this song"
+                    aria-label={`Report ${entry.songName}`}
+                    className="shrink-0 h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-600 hover:text-rose-300 hover:bg-rose-500/10"
+                  >
+                    <Flag className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </li>
             );
           })}
         </ol>
       )}
+      <ReportDialog
+        open={Boolean(reporting)}
+        onClose={() => setReporting(null)}
+        targetType="SONG"
+        targetId={reporting?.id ?? ""}
+        targetLabel={reporting ? `${reporting.songName} by ${reporting.artistName}` : ""}
+      />
     </section>
   );
 };
