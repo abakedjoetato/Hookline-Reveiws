@@ -24,6 +24,7 @@ import Link from "next/link";
 import { api } from "../../lib/api";
 import { UpgradeModal } from "../../components/UpgradeModal";
 import { ChangeSongDialog } from "../../components/ChangeSongDialog";
+import { QueuePositionPill } from "../../components/QueuePositionPill";
 
 export default function UserSubmissionsPage() {
   const [submissions, setSubmissions] = React.useState<UserSubmissionSummary[]>([]);
@@ -56,6 +57,17 @@ export default function UserSubmissionsPage() {
   React.useEffect(() => {
     fetchSubmissions();
   }, []);
+
+  // Keep place in line fresh while a song is waiting in a live
+  const anyWaiting = submissions.some((s) => s.queuePosition);
+  React.useEffect(() => {
+    if (!anyWaiting) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") fetchSubmissions(true);
+    }, 30_000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anyWaiting]);
 
   // Back from Stripe's checkout page (?payment=success|cancelled&payment_id=…)
   const [paymentNotice, setPaymentNotice] = React.useState<{ tone: "success" | "info"; text: string } | null>(null);
@@ -374,6 +386,11 @@ export default function UserSubmissionsPage() {
                           {formatDuration(sub.durationSeconds)}
                         </span>
                       </div>
+                      {sub.queuePosition && (
+                        <div className="mt-2">
+                          <QueuePositionPill position={sub.queuePosition} />
+                        </div>
+                      )}
                     </div>
                   </div>
 

@@ -7,10 +7,14 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
 import { HostConsole } from "@/components/host-console/HostConsole";
+import { HostOnComputerNotice } from "@/components/host-console/HostOnComputerNotice";
+import { useInstalledPhoneApp } from "@/lib/installed-app";
 
 export default function HostStudioPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  // No hosting from the phone app (the app on a computer can host)
+  const inApp = useInstalledPhoneApp();
 
   const [station, setStation] = React.useState<HostStationDetail | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -36,8 +40,10 @@ export default function HostStudioPage() {
       router.push("/login?redirect=/host/studio");
       return;
     }
-    if (isAuthenticated) loadStation();
-  }, [isAuthenticated, authLoading, loadStation, router]);
+    if (isAuthenticated && !inApp) loadStation();
+  }, [isAuthenticated, authLoading, loadStation, router, inApp]);
+
+  if (inApp) return <HostOnComputerNotice />;
 
   if (error && !station) {
     return (

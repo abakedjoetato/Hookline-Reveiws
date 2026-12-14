@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Navbar } from "./Navbar";
 import { RouteProgress } from "./RouteProgress";
+import { InstallAppLink, InstallBanner } from "@/components/InstallApp";
 
 /**
  * The site's menu, page frame and footer. Stream overlays are loaded into OBS
@@ -33,7 +34,8 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             <span className="font-semibold text-zinc-400">TheQueue</span>
             <span>— Live Stream Music Submission Platform</span>
           </div>
-          <div className="flex gap-6 text-xs font-medium">
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-medium">
+            <InstallAppLink />
             <Link
               href="/hosts"
               className="hover:text-zinc-300 transition-colors"
@@ -67,6 +69,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
+      <InstallBanner />
     </>
   );
 }

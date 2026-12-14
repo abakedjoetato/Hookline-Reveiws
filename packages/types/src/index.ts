@@ -466,6 +466,8 @@ export interface UserSubmissionSummary {
   canChangeSong?: boolean;
   /** When the artist last changed the song or artwork */
   songChangedAt?: Date | string | null;
+  /** Place in line and rough wait while the song waits in a live */
+  queuePosition?: { position: number; songsAhead: number; etaSeconds: number } | null;
 }
 
 export enum SubmissionEligibilityReason {
@@ -2047,4 +2049,14 @@ export interface OverlayUpNextResponse {
   items: OverlayUpNextItem[];
   /** Songs waiting in all (may be more than shown) */
   waiting: number;
+}
+
+/** One of your songs waiting in a live */
+export interface MyQueuePosition {
+  submissionId: string;
+  songName: string;
+  /** 0 = in the host's player now */
+  position: number;
+  songsAhead: number;
+  etaSeconds: number;
 }

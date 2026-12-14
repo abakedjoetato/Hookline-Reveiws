@@ -4,7 +4,7 @@ import * as React from "react";
 import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
 import { Button, Badge, Card } from "@platform/ui";
-import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse, HostRatingSummary } from "@platform/types";
+import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse, HostRatingSummary, MyQueuePosition } from "@platform/types";
 import { RESERVED_SLUGS } from "@platform/validation";
 import { api } from "@/lib/api";
 import {
@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { PublicQueueView } from "@/components/PublicQueueView";
 import { SubmissionModal } from "@/components/SubmissionModal";
+import { QueuePositionPill } from "@/components/QueuePositionPill";
+import { useAuth } from "@/providers/AuthProvider";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
 import { RateHostCard } from "@/components/RateHostCard";
 import { ReportDialog } from "@/components/ReportDialog";
@@ -112,6 +114,9 @@ export default function StationVanityPage() {
     [hostname],
   );
 
+  const { user } = useAuth();
+  const [myPositions, setMyPositions] = React.useState<MyQueuePosition[]>([]);
+
   const fetchQueue = React.useCallback(async () => {
     if (!sessionId) return;
     try {
@@ -119,7 +124,8 @@ export default function StationVanityPage() {
     } catch {
       /* keep showing the last queue we had */
     }
-  }, [sessionId]);
+    if (user) api.liveSessions.getMyPositions(sessionId).then(setMyPositions).catch(() => {});
+  }, [sessionId, user]);
 
   React.useEffect(() => {
     fetchStation();
@@ -296,6 +302,21 @@ export default function StationVanityPage() {
                 </Button>
               )}
             </div>
+
+            {/* Your own songs in this live: place in line and rough wait */}
+            {isLive && myPositions.length > 0 && (
+              <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3 space-y-2" aria-label="Your songs in this live">
+                <p className="text-xs font-bold uppercase tracking-wider text-violet-300">Your songs in line</p>
+                <ul className="space-y-2">
+                  {myPositions.map((p) => (
+                    <li key={p.submissionId} className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-sm font-semibold text-zinc-100 truncate">{p.songName}</span>
+                      <QueuePositionPill position={p} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Discord: only when the host has added an invite */}
             {station.discordUrl && (

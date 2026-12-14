@@ -1,3 +1,4 @@
+import { queuePositions } from "./queue-position";
 import { randomInt } from "node:crypto";
 import { QueueOrderingService } from "./queue-ordering/queue-ordering.service";
 import { LiveSessionsEventService } from "./live-sessions-event.service";
@@ -735,6 +736,31 @@ export class LiveSessionsService {
         ? await this.storage!.createPresignedDownload(snap.artworkS3Key, 2 * 60 * 60)
         : null,
     };
+  }
+
+  /** Your songs waiting in this live: where each is in line and the rough wait */
+  async getMyPositions(liveSessionId: string, userId: string): Promise<import("@platform/types").MyQueuePosition[]> {
+    const mine = await this.prisma.queueEntry.findMany({
+      where: {
+        liveSessionId,
+        status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT, QueueStatus.PLAYING] },
+        submission: { submittingUserId: userId },
+      },
+      select: {
+        id: true,
+        submissionId: true,
+        submission: { select: { trackSnapshot: { select: { songName: true } }, sourceTrack: { select: { songName: true } } } },
+      },
+    });
+    if (mine.length === 0) return [];
+    const positions = await queuePositions(this.prisma, [liveSessionId]);
+    return mine
+      .map((e) => ({
+        submissionId: e.submissionId,
+        songName: e.submission.trackSnapshot?.songName || e.submission.sourceTrack?.songName || "Your song",
+        ...(positions.get(e.id) ?? { position: 0, songsAhead: 0, etaSeconds: 0 }),
+      }))
+      .sort((a, b) => a.position - b.position);
   }
 
   async getPublicQueue(

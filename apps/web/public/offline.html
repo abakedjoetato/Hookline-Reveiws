@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09090b">
+<title>TheQueue: you're offline</title>
+<style>
+  html,body{margin:0;height:100%;background:#09090b;color:#f4f4f5;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px}
+  img{width:72px;height:72px;border-radius:18px}
+  h1{font-size:22px;margin:4px 0 0}
+  p{color:#a1a1aa;max-width:300px;line-height:1.5;margin:0}
+  button{margin-top:8px;height:44px;padding:0 22px;border:0;border-radius:10px;background:#7c3aed;color:#fff;font-weight:700;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" alt="">
+  <h1>You're offline</h1>
+  <p>TheQueue needs a connection to show live stations and your place in line.</p>
+  <button onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>
