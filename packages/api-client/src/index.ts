@@ -520,6 +520,14 @@ export class ApiClient {
           accentColor: string;
         };
       }>(`/overlay/${hostname}`),
+    /** Tips and priority purchases since the last poll (pass back the previous "now") */
+    getAlerts: (hostname: string, since?: string) =>
+      this.get<import("@platform/types").OverlayAlertsResponse>(
+        `/overlay/${hostname}/alerts${since ? `?since=${encodeURIComponent(since)}` : ""}`,
+      ),
+    /** The next few songs after the loaded one */
+    getUpNext: (hostname: string, count = 3) =>
+      this.get<import("@platform/types").OverlayUpNextResponse>(`/overlay/${hostname}/up-next?count=${count}`),
   };
 
   // Public Stations API
@@ -562,6 +570,9 @@ export class ApiClient {
 
   // Host Studio & Station Management API
   public host = {
+    /** Pops a test alert on the host's alerts overlay */
+    sendOverlayTestAlert: () => this.post<{ success: boolean }>("/host/station/overlay-test-alert", {}),
+
     /** Top 3 supporters with amounts (host only) */
     getTopSupporters: () =>
       this.get<import("@platform/types").HostTopSupportersResponse>("/host/station/top-supporters"),

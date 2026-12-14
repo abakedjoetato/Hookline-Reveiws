@@ -891,6 +891,8 @@ model Station {
   priorityTiers             PriorityTier[]
   batchOperations           QueueBatchOperation[]
 
+  overlayTestAlertAt        DateTime? // Host pressed "Send test alert" for their stream overlay
+
   tips                      Tip[]
 
   @@map("stations")

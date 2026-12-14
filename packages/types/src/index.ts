@@ -2000,3 +2000,51 @@ export interface AdminReportItem {
 }
 
 export type ReportAction = "REVIEW" | "DISMISS" | "REMOVE_FROM_QUEUE" | "HIDE_TRACK" | "SUSPEND_HOST";
+
+// ============================================================================
+// Stream overlays: alerts and Up next
+// ============================================================================
+
+export type OverlayAlertKind = "TIP" | "PRIORITY" | "TEST";
+
+/** One pop-up on the alerts overlay */
+export interface OverlayAlert {
+  /** Stable id, so an alert never shows twice */
+  id: string;
+  kind: OverlayAlertKind;
+  /** Who it's from: the tipper's name, or the artist for a priority spot */
+  name: string;
+  /** What they paid; null when the host gave priority for a payment outside TheQueue */
+  amountCents: number | null;
+  currency: string;
+  /** Tip message */
+  message: string | null;
+  /** Priority: the tier and song */
+  tierName: string | null;
+  colorSlot: string | null;
+  songName: string | null;
+  at: string;
+}
+
+export interface OverlayAlertsResponse {
+  /** Pass back as ?since= on the next poll */
+  now: string;
+  alerts: OverlayAlert[];
+}
+
+export interface OverlayUpNextItem {
+  id: string;
+  songName: string;
+  artistName: string;
+  isPriority: boolean;
+  tierName: string | null;
+  colorSlot: string;
+}
+
+export interface OverlayUpNextResponse {
+  stationName: string;
+  isLive: boolean;
+  items: OverlayUpNextItem[];
+  /** Songs waiting in all (may be more than shown) */
+  waiting: number;
+}

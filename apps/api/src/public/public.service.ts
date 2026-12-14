@@ -24,6 +24,8 @@ import { SiteCustomizationService } from "./site-customization.service";
 import { waitingCountsByStation } from "../live-sessions/queue-counts";
 import { BadgesService } from "../badges/badges.service";
 import { supportersShownPublicly, topSupportersForHost } from "../host/top-supporters";
+import { alertsSince, alertWindowStart, upNext } from "./overlay-feeds";
+import type { OverlayAlertsResponse, OverlayUpNextResponse } from "@platform/types";
 
 /** Slugs and usernames are lowercase letters, digits, dashes and underscores. */
 const HANDLE_PATTERN = /^[a-z0-9_-]{1,64}$/;
@@ -275,6 +277,25 @@ export class PublicService {
       defaultArtworkUrl: theme.defaultArtworkUrl ?? null,
       theme: { style: "modern", accentColor: theme.tokens.accentColor },
     };
+  }
+
+  /** Tips and priority purchases since the overlay last asked (alerts overlay) */
+  async getOverlayAlerts(hostname: string, since?: string): Promise<OverlayAlertsResponse> {
+    const station = await this.resolveStation(hostname);
+    const now = new Date();
+    const from = alertWindowStart(since, now);
+    const alerts = from < now ? await alertsSince(this.prisma, station, from, now) : [];
+    return { now: now.toISOString(), alerts };
+  }
+
+  /** The next few songs after the loaded one (Up next overlay) */
+  async getOverlayUpNext(hostname: string, count = 3): Promise<OverlayUpNextResponse> {
+    const station = await this.resolveStation(hostname);
+    const live = await this.onAirSession(station.id);
+    const feed = live
+      ? await upNext(this.prisma, live.id, live.currentQueueEntryId ?? null, count)
+      : { items: [], waiting: 0 };
+    return { stationName: station.stationName, isLive: Boolean(live), ...feed };
   }
 
   /** Storage key of a queue entry's artwork: the submitted snapshot, else the track's latest. */
