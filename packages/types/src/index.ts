@@ -362,6 +362,8 @@ export interface HostQueueEntry extends PublicQueueEntry {
   paidOnPlatform?: boolean;
   /** Boosted for free by the host's Free skip button */
   freeSkip?: boolean;
+  /** The artist swapped the song or artwork while it waited */
+  songChangedAt?: Date | string | null;
 }
 
 /** A priority tier in this broadcast, for the host's "change priority" picker. */
@@ -445,6 +447,16 @@ export interface UserSubmissionSummary {
     priorityRank: number;
     sortOrder: number;
   } | null;
+  /** The track in the queue now (changes when the artist swaps it) */
+  sourceTrackId?: string;
+  /** Short-lived artwork link, for songs still waiting */
+  artworkUrl?: string | null;
+  /** The artist uploaded artwork just for this submission */
+  customArtwork?: boolean;
+  /** You own this submission's artist and it's still waiting: you can swap the song or artwork */
+  canChangeSong?: boolean;
+  /** When the artist last changed the song or artwork */
+  songChangedAt?: Date | string | null;
 }
 
 export enum SubmissionEligibilityReason {

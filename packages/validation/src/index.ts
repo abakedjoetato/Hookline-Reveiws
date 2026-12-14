@@ -1160,3 +1160,12 @@ export type AdminStationSettingsInput = z.infer<
 >;
 
 export * from "./music-links";
+
+// Artists changing a song that's waiting in a queue
+export const swapSubmissionSongSchema = z.object({
+  sourceTrackId: z.string().uuid(),
+});
+export const changeSubmissionArtworkSchema = z.object({
+  /** Uploaded image key (purpose "submission-artwork"), or null to use the track's own artwork */
+  imageKey: z.string().max(500).nullable(),
+});

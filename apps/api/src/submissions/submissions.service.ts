@@ -5,8 +5,13 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  Optional,
+  Inject,
 } from "@nestjs/common";
+import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
+import { ImagesService } from "../storage/images.service";
+import { LiveSessionsEventService } from "../live-sessions/live-sessions-event.service";
 import { QueueStatus, LiveSessionStatus } from "@platform/types";
 import { SubmissionEligibilityService } from "./submission-eligibility.service";
 import { QueueOrderingService } from "../live-sessions/queue-ordering/queue-ordering.service";
@@ -48,7 +53,141 @@ export class SubmissionsService {
     private readonly queueOrderingService: QueueOrderingService,
     private readonly idempotencyService: IdempotencyService,
     private readonly stripeService: StripeService,
+    @Optional() private readonly images?: ImagesService,
+    @Optional() private readonly events?: LiveSessionsEventService,
+    @Optional() @Inject(STORAGE_SERVICE) private readonly storage?: StorageService,
   ) {}
+
+  /**
+   * The waiting submission an artist wants to change, after checking they may.
+   * Only the user who owns the submission's artist can change it (or, with no
+   * artist attached, the person who sent it), and only while it's waiting in
+   * the queue: not once it's playing or played.
+   */
+  private async editableSubmission(userId: string, submissionId: string) {
+    const sub = await this.prisma.submission.findUnique({
+      where: { id: submissionId },
+      include: {
+        artistIdentity: { select: { userId: true, deletedAt: true } },
+        queueEntry: { select: { id: true, status: true } },
+        trackSnapshot: true,
+        liveSession: { select: { id: true, stationId: true, station: { select: { maxTrackDurationSeconds: true, explicitContentAllowed: true } } } },
+      },
+    });
+    if (!sub) throw new NotFoundException("Submission not found");
+    const owner =
+      sub.artistIdentity && !sub.artistIdentity.deletedAt ? sub.artistIdentity.userId : sub.submittingUserId;
+    if (owner !== userId) {
+      throw new ForbiddenException("Only the artist who owns this submission can change it");
+    }
+    const status = sub.queueEntry?.status;
+    if (status !== QueueStatus.QUEUED && status !== QueueStatus.NEXT) {
+      throw new ConflictException(
+        status === QueueStatus.PLAYING
+          ? "This song is playing now, so it can't be changed"
+          : "Only songs waiting in the queue can be changed",
+      );
+    }
+    return sub;
+  }
+
+  /** After a change: mark it for the host, log it, and refresh everyone's queue. */
+  private async announceChange(tx: any, sub: { id: string; liveSessionId: string; queueEntry: { id: string; status: string } | null }, userId: string, reason: string) {
+    await tx.submission.update({ where: { id: sub.id }, data: { songChangedAt: new Date() } });
+    await appendQueueEvent(tx, {
+      queueEntryId: sub.queueEntry!.id,
+      liveSessionId: sub.liveSessionId,
+      actingUserId: userId,
+      eventType: "SONG_CHANGED",
+      previousState: sub.queueEntry!.status as QueueStatus,
+      newState: sub.queueEntry!.status as QueueStatus,
+      reason,
+    });
+    const updated = await tx.liveSession.update({
+      where: { id: sub.liveSessionId },
+      data: { queueRevision: { increment: 1 } },
+      select: { queueRevision: true },
+    });
+    return updated.queueRevision as number;
+  }
+
+  /**
+   * Swap the song in a waiting submission for another track from the
+   * artist's library. It keeps its place, tier and payment; the new song's
+   * details and artwork replace the old ones. The host sees "Changed by artist".
+   */
+  async swapSong(userId: string, submissionId: string, sourceTrackId: string) {
+    const sub = await this.editableSubmission(userId, submissionId);
+    if (sub.sourceTrackId === sourceTrackId) {
+      throw new BadRequestException("That's already the song in the queue");
+    }
+    const song = await this.prepareSong(userId, sourceTrackId, undefined);
+
+    // The host's rules apply to the new song too
+    const rules = sub.liveSession.station;
+    if (rules.maxTrackDurationSeconds && song.snapshot.durationSeconds > rules.maxTrackDurationSeconds) {
+      const mins = Math.floor(rules.maxTrackDurationSeconds / 60);
+      throw new BadRequestException(`This host takes songs up to ${mins} minute${mins === 1 ? "" : "s"} long`);
+    }
+    if (!rules.explicitContentAllowed && song.snapshot.explicitContent) {
+      throw new BadRequestException("This host doesn't take explicit songs");
+    }
+    const alreadyWaiting = await this.prisma.queueEntry.findFirst({
+      where: {
+        id: { not: sub.queueEntry!.id },
+        status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT, QueueStatus.PLAYING] },
+        liveSession: { stationId: sub.liveSession.stationId },
+        submission: { sourceTrackId },
+      },
+      select: { id: true },
+    });
+    if (alreadyWaiting) throw new ConflictException("That song is already in this host's queue");
+
+    const oldName = sub.trackSnapshot?.songName ?? "the old song";
+    const revision = await this.prisma.$transaction(async (tx) => {
+      await tx.submission.update({
+        where: { id: sub.id },
+        data: { sourceTrackId: song.trackId, artistIdentityId: song.artistIdentityId },
+      });
+      const { userProvidedHostNote: _note, ...fields } = song.snapshot as any;
+      if (sub.trackSnapshot) {
+        await tx.submissionTrackSnapshot.update({
+          where: { submissionId: sub.id },
+          data: { ...fields, snapshotCreatedAt: new Date() },
+        });
+      } else {
+        await tx.submissionTrackSnapshot.create({ data: { id: generateUuidV7(), submissionId: sub.id, ...fields } });
+      }
+      return this.announceChange(tx, sub, userId, `Artist swapped "${oldName}" for "${song.snapshot.songName}"`);
+    });
+    this.events?.emit(sub.liveSessionId, "queue.songChanged", { queueRevision: revision, entryId: sub.queueEntry!.id });
+    return { success: true, songName: song.snapshot.songName, artistName: song.snapshot.artistName };
+  }
+
+  /**
+   * Change the artwork shown for a waiting submission. Pass an uploaded
+   * image (purpose "submission-artwork"), or null to go back to the track's own.
+   */
+  async changeArtwork(userId: string, submissionId: string, imageKey: string | null) {
+    const sub = await this.editableSubmission(userId, submissionId);
+    let key: string | null;
+    if (imageKey) {
+      if (!this.images) throw new BadRequestException("Image uploads aren't available");
+      key = await this.images.assertOwnedImage(userId, "submission-artwork", imageKey);
+    } else {
+      const track = await this.prisma.track.findUnique({
+        where: { id: sub.sourceTrackId },
+        include: { artworks: { orderBy: { createdAt: "desc" }, take: 1 } },
+      });
+      key = track?.artworks?.[0]?.masterObjectKey || track?.artworks?.[0]?.originalObjectKey || null;
+    }
+    const revision = await this.prisma.$transaction(async (tx) => {
+      await tx.submissionTrackSnapshot.update({ where: { submissionId: sub.id }, data: { artworkS3Key: key } });
+      return this.announceChange(tx, sub, userId, imageKey ? "Artist changed the artwork" : "Artist reset the artwork");
+    });
+    this.events?.emit(sub.liveSessionId, "queue.songChanged", { queueRevision: revision, entryId: sub.queueEntry!.id });
+    return { success: true };
+  }
 
   async createSubmission(
     userId: string,
@@ -803,11 +942,28 @@ export class SubmissionsService {
         trackSnapshot: true,
         priorityTierSnapshot: true,
         queueEntry: true,
+        artistIdentity: { select: { userId: true, deletedAt: true } },
       },
     });
 
+    // Artwork links for songs still waiting (the ones an artist can change)
+    const artworkUrls = new Map<string, string>();
+    if (this.storage) {
+      for (const sub of submissions) {
+        const key = sub.trackSnapshot?.artworkS3Key;
+        const waiting = sub.queueEntry && ["QUEUED", "NEXT"].includes(sub.queueEntry.status);
+        if (key && waiting) {
+          const url = await this.storage.createPresignedDownload(key, 60 * 60).catch(() => null);
+          if (url) artworkUrls.set(sub.id, url);
+        }
+      }
+    }
+
     return submissions.map((sub) => {
       const snap = sub.trackSnapshot;
+      const owner =
+        sub.artistIdentity && !sub.artistIdentity.deletedAt ? sub.artistIdentity.userId : sub.submittingUserId;
+      const waiting = sub.queueEntry?.status === "QUEUED" || sub.queueEntry?.status === "NEXT";
       const track = sub.sourceTrack;
       const tier = sub.priorityTierSnapshot;
       return {
@@ -829,6 +985,11 @@ export class SubmissionsService {
         tierSnapshotId: sub.priorityTierSnapshotId,
         currentQueueStatus: sub.currentQueueStatus as QueueStatus,
         submittedAt: sub.submittedAt,
+        sourceTrackId: sub.sourceTrackId,
+        artworkUrl: artworkUrls.get(sub.id) ?? null,
+        customArtwork: Boolean(snap?.artworkS3Key?.includes("/submission-artwork/")),
+        canChangeSong: owner === userId && waiting,
+        songChangedAt: sub.songChangedAt,
         queueEntry: sub.queueEntry
           ? {
               id: sub.queueEntry.id,
