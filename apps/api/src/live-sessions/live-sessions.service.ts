@@ -545,6 +545,7 @@ export class LiveSessionsService {
         paidOnPlatform: sub.payments.length > 0,
         freeSkip: sub.isPriority && !sub.priorityGrantedByHostAt && sub.priorityGrantNote === FREE_SKIP_NOTE,
         songChangedAt: sub.songChangedAt ?? null,
+        artistNote: snap?.userProvidedHostNote ?? null,
       };
     };
 

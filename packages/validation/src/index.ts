@@ -955,6 +955,8 @@ export const createSubmissionSchema = z.object({
     .optional(),
   artistIdentityId: z.string().nullable().optional(),
   tierSnapshotId: z.string().optional().nullable(),
+  /** Optional note to the host, shown under the song in their player */
+  noteToHost: z.string().max(300, "Keep your note to 300 characters").optional(),
 });
 
 export type CreateSubmissionInput = z.infer<typeof createSubmissionSchema>;

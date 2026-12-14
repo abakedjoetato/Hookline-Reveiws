@@ -14,7 +14,7 @@ import { SubmissionsService } from "./submissions.service";
 import { SubmissionEligibilityService } from "./submission-eligibility.service";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
-import { IsOptional, IsUUID, IsArray, ArrayMaxSize } from "class-validator";
+import { IsOptional, IsUUID, IsArray, ArrayMaxSize, IsString, MaxLength } from "class-validator";
 import { MAX_TRACKS_PER_TIER } from "@platform/validation";
 import { UpgradeSubmissionDto } from "./dto/upgrade-submission.dto";
 
@@ -36,6 +36,12 @@ export class CreateSubmissionDto {
   @IsOptional()
   @IsUUID()
   tierSnapshotId?: string;
+
+  /** Optional note to the host, shown under the song in their player */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  noteToHost?: string;
 }
 
 @Controller("live-sessions")

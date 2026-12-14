@@ -42,7 +42,18 @@ interface PreparedSong {
     mediaVersionId: string | null;
     externalUrl: string | null;
     durationSeconds: number;
+    /** The artist's note to the host, shown under the song in the host's player */
+    userProvidedHostNote?: string | null;
   };
+}
+
+export const MAX_HOST_NOTE = 300;
+
+/** Trim the artist's note; collapse runs of blank lines; empty → null. */
+export function cleanHostNote(raw?: string | null): string | null {
+  if (!raw) return null;
+  const note = raw.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return note ? note.slice(0, MAX_HOST_NOTE) : null;
 }
 
 @Injectable()
@@ -197,6 +208,8 @@ export class SubmissionsService {
       additionalTrackIds?: string[];
       artistIdentityId?: string | null;
       tierSnapshotId?: string;
+      /** Optional note to the host (same note on every song in the purchase) */
+      noteToHost?: string;
     },
     idempotencyKey: string,
   ): Promise<any> {
@@ -260,8 +273,11 @@ export class SubmissionsService {
 
       // 2. Validate every song: ownership, readiness and storage (Requirement 2)
       const songs: PreparedSong[] = [];
+      const note = cleanHostNote(dto.noteToHost);
       for (const trackId of trackIds) {
-        songs.push(await this.prepareSong(userId, trackId, chosenIdentity));
+        const song = await this.prepareSong(userId, trackId, chosenIdentity);
+        song.snapshot.userProvidedHostNote = note;
+        songs.push(song);
       }
 
       const eligibility = await this.eligibilityService.getEligibility(

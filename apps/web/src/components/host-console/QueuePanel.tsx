@@ -27,6 +27,7 @@ import {
   ChevronsDown,
   GripVertical,
   Repeat,
+  MessageSquareQuote,
 } from "lucide-react";
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
@@ -414,6 +415,12 @@ function QueueRow({
             {entry.artistName}
             <span className="text-zinc-600"> · from {entry.submitterName}</span>
           </p>
+          {entry.artistNote && (
+            <p className="mt-1 flex items-start gap-1 text-[11px] text-zinc-400 italic" title={entry.artistNote}>
+              <MessageSquareQuote className="h-3 w-3 mt-px shrink-0 not-italic text-violet-300" />
+              <span className="line-clamp-1 break-all">{entry.artistNote}</span>
+            </p>
+          )}
           <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
             {isNext && (
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">
