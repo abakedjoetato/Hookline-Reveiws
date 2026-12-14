@@ -11,6 +11,7 @@ import {
   Check,
   Clock,
   ShieldCheck,
+  ListMusic,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -30,6 +31,8 @@ export interface StationCardData {
   freeLineOpen?: boolean;
   maxTrackDurationSeconds?: number;
   explicitContentAllowed?: boolean;
+  /** Songs waiting in the station's queue */
+  queueCount?: number;
 }
 
 interface LiveStationCardProps {
@@ -125,6 +128,14 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
 
         {/* Submissions & Specs Flags */}
         <div className="flex items-center gap-1.5 flex-wrap text-xs pt-1">
+          {station.queueCount !== undefined && (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-200 border border-zinc-700/70 text-[11px] font-semibold tabular-nums"
+              title="Songs waiting in this host's queue"
+            >
+              <ListMusic className="h-3 w-3 text-violet-300" /> {station.queueCount} in queue
+            </span>
+          )}
           {isLive ? (
             <>
               {station.submissionsOpen ? (

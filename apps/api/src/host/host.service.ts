@@ -48,6 +48,7 @@ import { LiveSessionsEventService } from "../live-sessions/live-sessions-event.s
 import { ImagesService } from "../storage/images.service";
 import { carryOverQueue } from "../live-sessions/carry-over";
 import { FREE_SKIP_TIER_KEY } from "../live-sessions/live-sessions.service";
+import { SHOW_SUPPORTERS_KEY, supportersShownPublicly, topSupportersForHost } from "./top-supporters";
 
 type Tx = Omit<PrismaClient, "$connect" | "$disconnect" | "$on" | "$transaction" | "$extends">;
 
@@ -848,6 +849,16 @@ export class HostService {
       ...(await this.artistLimits(station.id)),
       liveTitle: await this.liveTitle(station.id),
       freeSkipTierId: await this.freeSkipTierId(station.id),
+      showTopSupporters: await supportersShownPublicly(this.prisma, station.id),
+    };
+  }
+
+  /** Top 3 supporters with amounts, for the host's own console. */
+  async topSupporters(hostProfileId: string): Promise<import("@platform/types").HostTopSupportersResponse> {
+    const station = await this.prisma.station.findFirst({ where: { hostId: hostProfileId, deletedAt: null } });
+    return {
+      enabled: station ? await supportersShownPublicly(this.prisma, station.id) : true,
+      items: await topSupportersForHost(this.prisma, hostProfileId),
     };
   }
 
@@ -931,6 +942,16 @@ export class HostService {
       await this.prisma.stationSetting.upsert({
         where: { stationId_key: { stationId: station.id, key: FREE_SKIP_TIER_KEY } },
         create: { id: generateUuidV7(), stationId: station.id, key: FREE_SKIP_TIER_KEY, value },
+        update: { value },
+      });
+    }
+
+    // Top supporters on the station page (on unless the host turns it off)
+    if (input.showTopSupporters !== undefined) {
+      const value = String(Boolean(input.showTopSupporters));
+      await this.prisma.stationSetting.upsert({
+        where: { stationId_key: { stationId: station.id, key: SHOW_SUPPORTERS_KEY } },
+        create: { id: generateUuidV7(), stationId: station.id, key: SHOW_SUPPORTERS_KEY, value },
         update: { value },
       });
     }

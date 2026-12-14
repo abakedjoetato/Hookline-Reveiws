@@ -51,6 +51,7 @@ const station = {
 
 describe("PublicService", () => {
   const prisma = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     station: { findFirst: vi.fn(), findMany: vi.fn() },
     hostProfile: { findUnique: vi.fn() },
     hostSlugHistory: { findFirst: vi.fn() },
@@ -140,8 +141,7 @@ describe("PublicService", () => {
   });
 
   it("rejects an invalid weekly-top3 date", async () => {
-    prisma.station.findFirst.mockResolvedValueOnce(station);
-    await expect(service.getWeeklyTop3("nightshift", "not-a-date")).rejects.toBeInstanceOf(
+    await expect(service.getWeeklyTop3("not-a-date")).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
@@ -378,5 +378,48 @@ describe("SiteCustomizationService", () => {
     storage.verifyObjectExists.mockResolvedValue(true);
     storage.createPresignedDownload.mockResolvedValue("https://s3/download");
     expect(await service.resolvePublicAsset("site-assets/logo/a.png")).toBe("https://s3/download");
+  });
+});
+
+describe("Station Top supporters and the site-wide Top 3", () => {
+  const station = { id: "st_1", slug: "emerald", hostId: "hp_1", isPublicVisible: true, deletedAt: null, status: "ACTIVE" };
+  const build = (prisma: any, liveSessions: any = {}) =>
+    new PublicService(prisma, {} as any, liveSessions as any, {} as any, {} as any);
+
+  it("never sends amounts publicly, and hides the list when the host turned it off", async () => {
+    const prisma: any = {
+      station: { findFirst: vi.fn().mockResolvedValue(station) },
+      stationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
+      hostEarning: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            grossAmountCents: 700,
+            payment: {
+              refundedAmountCents: 0,
+              payingUserId: "u1",
+              payingUser: { displayName: "Fan", deletedAt: null },
+              submission: { artistIdentity: { id: "a1", artistName: "Nova", isPublic: true, deletedAt: null } },
+            },
+          },
+        ]),
+      },
+      userPreference: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+    const svc: any = build(prisma);
+    svc.resolveStation = vi.fn().mockResolvedValue(station);
+    const res = await svc.getTopSupporters("emerald");
+    expect(res.enabled).toBe(true);
+    expect(res.items[0]).toEqual({ rank: 1, artistName: "Nova", artistIdentityId: "a1", spotifyUrl: null, prioritySongs: 1 });
+    expect(JSON.stringify(res)).not.toContain("700");
+
+    prisma.stationSetting.findUnique.mockResolvedValue({ value: "false" });
+    expect(await svc.getTopSupporters("emerald")).toEqual({ enabled: false, items: [] });
+  });
+
+  it("serves the site-wide chart", async () => {
+    const liveSessions = { getSiteWeeklyTop3: vi.fn().mockResolvedValue({ stationId: null, items: [] }) };
+    const svc: any = build({}, liveSessions);
+    await svc.getWeeklyTop3();
+    expect(liveSessions.getSiteWeeklyTop3).toHaveBeenCalled();
   });
 });

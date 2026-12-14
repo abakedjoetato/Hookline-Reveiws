@@ -34,9 +34,21 @@ export class PublicController {
     return this.publicService.getStation(hostname);
   }
 
+  /** Site-wide weekly Top 3 (most-played songs across every host). */
+  @Get("weekly-top3")
+  getWeeklyTop3(@Query("date") date?: string) {
+    return this.publicService.getWeeklyTop3(date);
+  }
+
+  /** Kept for older links: the Top 3 is site-wide, so this is the same chart. */
   @Get("stations/:hostname/weekly-top3")
-  getWeeklyTop3(@Param("hostname") hostname: string, @Query("date") date?: string) {
-    return this.publicService.getWeeklyTop3(hostname, date);
+  getStationWeeklyTop3(@Query("date") date?: string) {
+    return this.publicService.getWeeklyTop3(date);
+  }
+
+  @Get("stations/:hostname/top-supporters")
+  getTopSupporters(@Param("hostname") hostname: string) {
+    return this.publicService.getTopSupporters(hostname);
   }
 
   @Get("overlay/:hostname")

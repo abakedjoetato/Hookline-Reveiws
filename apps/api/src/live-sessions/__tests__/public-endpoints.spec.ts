@@ -8,6 +8,7 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
   let service: LiveSessionsService;
 
   const mockPrisma = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     liveSession: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -67,6 +68,7 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
       expect(result[0]).toEqual({
         id: "session-1",
         stationId: "station-1",
+        queueCount: 0,
         stationName: "The Beat Station",
         stationSlug: "the-beat-station",
         hostName: "DJ Host",

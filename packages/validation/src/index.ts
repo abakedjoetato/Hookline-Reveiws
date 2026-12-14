@@ -845,6 +845,8 @@ export const updateStationSchema = z.object({
   paidCountsTowardLimits: z.boolean().optional(),
   // Station priority tier for the Free skip button; null clears it
   freeSkipTierId: z.string().uuid().nullable().optional(),
+  // Show "Top supporters" on the station page
+  showTopSupporters: z.boolean().optional(),
 });
 
 export type UpdateStationInput = z.infer<typeof updateStationSchema>;

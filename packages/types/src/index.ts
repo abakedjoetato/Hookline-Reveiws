@@ -294,6 +294,8 @@ export interface User {
 export interface PublicLiveSessionSummary {
   id: string;
   stationId: string;
+  /** Songs waiting in the station's queue */
+  queueCount?: number;
   stationName: string;
   stationSlug: string;
   hostName: string;
@@ -832,6 +834,8 @@ export interface UserPreferencesDto {
   marketingEmails: boolean;
   soundEffects: boolean;
   themeMode: "dark" | "system";
+  /** Appear in hosts' public "Top supporters" lists (on unless the user opts out) */
+  showInSupporterLists: boolean;
 }
 
 // ============================================================================
@@ -892,6 +896,8 @@ export interface StationSummary {
   isLive?: boolean;
   currentLiveSessionId?: string | null;
   hostName?: string;
+  /** Songs waiting in the station's queue (public listings only) */
+  queueCount?: number;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -924,6 +930,8 @@ export interface HostStationSettings {
   liveTitle: string | null;
   /** Station priority tier a free skip boosts a random free-line song to. null = not set. */
   freeSkipTierId: string | null;
+  /** Show "Top supporters" on the station page */
+  showTopSupporters: boolean;
 }
 
 export interface FreeSkipResponse {
@@ -964,6 +972,8 @@ export interface PublicStationDetail {
   publicQueueVisibilityMode?: string;
   /** The host can receive tips (Stripe connected). Tips work live or offline. */
   tipsEnabled?: boolean;
+  /** Songs waiting in the station's queue */
+  queueCount?: number;
 }
 
 export interface HostApplicationSummary {
@@ -1232,11 +1242,34 @@ export interface WeeklyTop3Item {
 }
 
 export interface WeeklyTop3Response {
-  stationId: string;
+  /** null for the site-wide chart */
+  stationId: string | null;
   stationName: string;
   hostName: string;
   period: WeeklyTop3Period;
   items: WeeklyTop3Item[];
+}
+
+/** One of a host's top supporters: artists who've paid the most for priority with them. */
+export interface TopSupporter {
+  rank: number;
+  artistName: string;
+  artistIdentityId: string | null;
+  spotifyUrl: string | null;
+  /** Paid priority songs they've sent this host */
+  prioritySongs: number;
+}
+
+/** Station page: amounts are never shown publicly. enabled=false: the host hid the list. */
+export interface TopSupportersResponse {
+  enabled: boolean;
+  items: TopSupporter[];
+}
+
+/** The host's own view, with what each supporter paid (after refunds). */
+export interface HostTopSupportersResponse {
+  enabled: boolean;
+  items: (TopSupporter & { totalPaidCents: number })[];
 }
 
 // ============================================================================

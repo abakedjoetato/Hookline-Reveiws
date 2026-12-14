@@ -30,6 +30,7 @@ const DEFAULT_PREFERENCES: UserPreferencesDto = {
   marketingEmails: false,
   soundEffects: true,
   themeMode: "dark",
+  showInSupporterLists: true,
 };
 
 const emptyToNull = (v: string | null | undefined) =>
@@ -193,6 +194,7 @@ export class AccountService {
       "marketingEmails",
       "soundEffects",
       "themeMode",
+      "showInSupporterLists",
     ];
     await this.prisma.$transaction(
       allowed
