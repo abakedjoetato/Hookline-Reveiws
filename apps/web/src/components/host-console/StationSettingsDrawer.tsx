@@ -1,6 +1,7 @@
 "use client";
 
 import { ScheduleEditor } from "./ScheduleEditor";
+import { ModeratorsEditor } from "./ModeratorsEditor";
 import { QueueCapsEditor } from "./QueueCapsEditor";
 import * as React from "react";
 import {
@@ -16,7 +17,7 @@ import { api } from "@/lib/api";
 import { HostPriorityTierManager } from "@/components/HostPriorityTierManager";
 import { ImageUpload, imageUrlForKey, pictureTarget } from "@/components/ImageUpload";
 
-export type SettingsTab = "general" | "submission" | "tiers" | "limits" | "visibility" | "golive" | "schedule" | "blocked";
+export type SettingsTab = "general" | "submission" | "tiers" | "limits" | "visibility" | "golive" | "schedule" | "moderators" | "blocked";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
@@ -26,6 +27,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: "visibility", label: "Public queue" },
   { id: "golive", label: "Go-live defaults" },
   { id: "schedule", label: "Schedule" },
+  { id: "moderators", label: "Moderators" },
   { id: "blocked", label: "Blocked" },
 ];
 
@@ -122,6 +124,8 @@ export function StationSettingsDrawer({ open, initialTab = "general", station, o
             <BlockedList />
           ) : tab === "schedule" ? (
             <ScheduleEditor />
+          ) : tab === "moderators" ? (
+            <ModeratorsEditor />
           ) : tab === "limits" ? (
             <div className="space-y-8">
               <SettingsForm key={tab} tab={tab} station={station} onSaved={onSaved} />

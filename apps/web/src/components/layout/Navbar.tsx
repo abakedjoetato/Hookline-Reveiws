@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Radio,
   Bell,
+  ShieldCheck,
   User,
   Music,
   ListMusic,
@@ -26,10 +27,18 @@ import {
   DollarSign,
 } from "lucide-react";
 import { Role } from "@platform/types";
+import type { ModeratedStation } from "@platform/types";
+import { api } from "@/lib/api";
 
 export function Navbar() {
   const pathname = usePathname();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
+  // Stations this person helps moderate (shown in the account menu)
+  const [moderating, setModerating] = useState<ModeratedStation[]>([]);
+  useEffect(() => {
+    if (!user) return setModerating([]);
+    api.mod.stations().then(setModerating).catch(() => setModerating([]));
+  }, [user]);
   const { siteName, primaryLogoUrl } = useTheme();
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
@@ -244,6 +253,18 @@ export function Navbar() {
                       <Bell className="h-4 w-4 text-zinc-400" />
                       <span>Hosts you follow</span>
                     </Link>
+                    {moderating.map((m) => (
+                      <Link
+                        key={m.slug}
+                        href={`/mod/${m.slug}`}
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-emerald-300 hover:bg-zinc-800/70 transition-colors"
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        <span className="truncate">Moderate {m.stationName}</span>
+                        {m.isLive && <span className="ml-auto h-2 w-2 rounded-full bg-emerald-400" aria-label="Live" />}
+                      </Link>
+                    ))}
                   </div>
 
                   <div className="py-1 text-xs">

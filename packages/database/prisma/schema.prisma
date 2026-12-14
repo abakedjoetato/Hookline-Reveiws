@@ -93,6 +93,7 @@ model User {
 
   stationFollows        StationFollow[]
   notifications         UserNotification[]
+  moderating            StationModerator[]
   @@map("users")
   @@index([normalizedEmail])
   @@index([normalizedUsername])
@@ -898,6 +899,7 @@ model Station {
   tips                      Tip[]
   followers                 StationFollow[]
   scheduleSlots             StationScheduleSlot[]
+  moderators                StationModerator[]
 
   @@map("stations")
   @@index([isPublicVisible, deletedAt])
@@ -2439,4 +2441,19 @@ model StationScheduleSlot {
 
   @@index([stationId])
   @@map("station_schedule_slots")
+}
+
+/// Someone a host trusts to help run their queue during lives
+model StationModerator {
+  id        String   @id @db.Uuid
+  stationId String   @db.Uuid
+  userId    String   @db.Uuid
+  addedAt   DateTime @default(now())
+
+  station   Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([stationId, userId])
+  @@index([userId])
+  @@map("station_moderators")
 }

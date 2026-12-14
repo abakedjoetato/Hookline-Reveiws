@@ -7,6 +7,7 @@ import {
 import { ScheduleModule } from "@nestjs/schedule";
 import { BadgesModule } from "./badges/badges.service";
 import { FollowsModule } from "./follows/follows.controller";
+import { ModeratorsModule } from "./moderators/moderators.controller";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { HealthController } from "./health.controller";
 import { createLogger } from "@platform/logger";
@@ -39,6 +40,7 @@ import { PublicModule } from "./public/public.module";
     ScheduleModule.forRoot(),
     BadgesModule,
     FollowsModule,
+    ModeratorsModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ".env",
