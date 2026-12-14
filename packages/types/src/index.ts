@@ -369,6 +369,8 @@ export interface HostQueueEntry extends PublicQueueEntry {
   songChangedAt?: Date | string | null;
   /** The artist's note to the host (host-only) */
   artistNote?: string | null;
+  /** Someone else paid to move this song up */
+  boostedBy?: QueueBoostInfo | null;
 }
 
 /** A priority tier in this broadcast, for the host's "change priority" picker. */
@@ -636,6 +638,10 @@ export interface CreateSubmissionDto {
   sourceTrackId: string;
   /** Extra songs for a priority tier that includes several (one payment covers all). */
   additionalTrackIds?: string[];
+  /** Multi-song tier: slots used on songs already waiting in this host's queue */
+  boostQueueEntryIds?: string[];
+  /** Multi-song tier: slots that boost a random free-line song when payment completes */
+  randomFreeLineCount?: number;
   artistIdentityId?: string | null;
   tierSnapshotId?: string;
   /** Optional note to the host (up to 300 characters), shown under the song in their player */
@@ -2067,6 +2073,7 @@ export interface OverlayUpNextResponse {
 /** One of your songs waiting in a live */
 export interface MyQueuePosition {
   submissionId: string;
+  queueEntryId: string;
   songName: string;
   /** 0 = in the host's player now */
   position: number;
@@ -2217,4 +2224,20 @@ export interface ModQueueResponse {
   /** The song in the host's player */
   current: ModQueueEntry | null;
   waiting: ModQueueEntry[];
+}
+
+/** Boosting someone else's waiting song */
+export interface BoostOptions {
+  queueEntryId: string;
+  songName: string;
+  artistName: string;
+  currentTier: { tierSnapshotId: string; name: string; valueCents: number } | null;
+  options: UpgradeOptions["options"];
+}
+
+/** Who paid to move a song up, when it isn't their own song (shown to the host) */
+export interface QueueBoostInfo {
+  byName: string;
+  /** Picked at random from the free line by a multi-song purchase */
+  random: boolean;
 }

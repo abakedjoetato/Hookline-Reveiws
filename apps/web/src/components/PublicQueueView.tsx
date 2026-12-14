@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { PublicQueueEntry } from "@platform/types";
-import { Clock, EyeOff, Flag, ListMusic, Music, Tv } from "lucide-react";
+import { Clock, EyeOff, Flag, ListMusic, Music, Rocket, Tv } from "lucide-react";
+import { BoostDialog } from "./BoostDialog";
 import { ReportDialog } from "@/components/ReportDialog";
 import { ArtistLinkChip } from "@/components/MusicLink";
 
@@ -58,6 +59,7 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
   hidden,
   highlightIds,
 }) => {
+  const [boosting, setBoosting] = React.useState<PublicQueueEntry | null>(null);
   const [reporting, setReporting] = React.useState<PublicQueueEntry | null>(null);
   const waiting = entries.filter((e) => e.status !== "PLAYING");
   const playingEntry = entries.find((e) => e.status === "PLAYING");
@@ -168,6 +170,18 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
                 {!mine && (
                   <button
                     type="button"
+                    onClick={() => setBoosting(entry)}
+                    title="Pay to move this song up"
+                    aria-label={`Boost ${entry.songName}`}
+                    className="shrink-0 h-7 px-2 inline-flex items-center gap-1 rounded-md text-[11px] font-semibold text-fuchsia-300 hover:bg-fuchsia-500/10"
+                  >
+                    <Rocket className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Boost</span>
+                  </button>
+                )}
+                {!mine && (
+                  <button
+                    type="button"
                     onClick={() => setReporting(entry)}
                     title="Report this song"
                     aria-label={`Report ${entry.songName}`}
@@ -181,6 +195,7 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
           })}
         </ol>
       )}
+      <BoostDialog entry={boosting} onClose={() => setBoosting(null)} />
       <ReportDialog
         open={Boolean(reporting)}
         onClose={() => setReporting(null)}

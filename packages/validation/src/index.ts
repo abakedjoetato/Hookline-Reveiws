@@ -980,6 +980,10 @@ export const createSubmissionSchema = z.object({
     .array(z.string().uuid("Each extra song must be a track from your library"))
     .max(MAX_TRACKS_PER_TIER - 1, `A tier can include at most ${MAX_TRACKS_PER_TIER} songs`)
     .optional(),
+  /** Multi-song tier: slots used on songs already waiting in this host's queue */
+  boostQueueEntryIds: z.array(z.string().uuid()).max(MAX_TRACKS_PER_TIER - 1).optional(),
+  /** Multi-song tier: slots that boost a random free-line song when payment completes */
+  randomFreeLineCount: z.number().int().min(0).max(MAX_TRACKS_PER_TIER - 1).optional(),
   artistIdentityId: z.string().nullable().optional(),
   tierSnapshotId: z.string().optional().nullable(),
   /** Optional note to the host, shown under the song in their player */

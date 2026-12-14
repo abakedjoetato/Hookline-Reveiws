@@ -35,6 +35,7 @@ import {
 import { api } from "../lib/api";
 import { TrackItem } from "./TrackItem";
 import { TrackUploader } from "./TrackUploader";
+import { NO_SLOTS, PrioritySlotsPicker, type SlotPick } from "./PrioritySlotsPicker";
 import { detectArtistLinkPlatform } from "@platform/validation";
 
 
@@ -92,7 +93,8 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   const [selectedTier, setSelectedTier] =
     React.useState<TierEligibilityInfo | null>(null);
   // Extra songs for a priority tier that includes several (one payment)
-  const [extraTrackIds, setExtraTrackIds] = React.useState<string[]>([]);
+  const [slotPick, setSlotPick] = React.useState<SlotPick>(NO_SLOTS);
+  const extraTrackIds = slotPick.trackIds;
   const [noteToHost, setNoteToHost] = React.useState("");
   const [isFreeSubmission, setIsFreeSubmission] = React.useState(true);
 
@@ -117,7 +119,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setStep("SELECT_TRACK");
       setSelectedTrack(null);
       setSelectedTier(null);
-      setExtraTrackIds([]);
+      setSlotPick(NO_SLOTS);
       setIsFreeSubmission(true);
       setError(null);
       setShowUploader(false);
@@ -279,6 +281,8 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
           {
             sourceTrackId: selectedTrack.id,
             ...(extraTrackIds.length ? { additionalTrackIds: extraTrackIds } : {}),
+            ...(slotPick.boostIds.length ? { boostQueueEntryIds: slotPick.boostIds } : {}),
+            ...(slotPick.random ? { randomFreeLineCount: slotPick.random } : {}),
             artistIdentityId: effectiveArtistIdentityId,
             tierSnapshotId: selectedTier.tierSnapshotId,
             ...(noteToHost.trim() ? { noteToHost: noteToHost.trim() } : {}),
@@ -314,25 +318,13 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   const remainingForArtist = limitsCoverChoice ? eligibility?.artistLimits?.remaining ?? null : null;
   const tierSongs = !isFreeSubmission && selectedTier ? selectedTier.trackCount ?? 1 : 1;
   const songsAllowed = Math.max(1, remainingForArtist === null ? tierSongs : Math.min(tierSongs, remainingForArtist));
+  const slotsUsed = 1 + slotPick.trackIds.length + slotPick.boostIds.length + slotPick.random;
   const pickedTracks = [
     ...(selectedTrack ? [selectedTrack] : []),
     ...extraTrackIds
       .map((id) => tracks.find((t) => t.id === id))
       .filter((t): t is TrackSummary => Boolean(t)),
   ];
-
-  // Keep extra picks within what the chosen tier allows
-  React.useEffect(() => {
-    setExtraTrackIds((ids) => {
-      const allowed = ids.filter((id) => id !== selectedTrack?.id).slice(0, songsAllowed - 1);
-      return allowed.length === ids.length ? ids : allowed;
-    });
-  }, [songsAllowed, selectedTrack?.id]);
-
-  const toggleExtraTrack = (id: string) =>
-    setExtraTrackIds((ids) =>
-      ids.includes(id) ? ids.filter((x) => x !== id) : ids.length + 1 < songsAllowed ? [...ids, id] : ids,
-    );
 
   const currentSelectedArtist =
     selectedArtistId === "none"
@@ -762,69 +754,30 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
               </p>
             )}
 
-            {/* Multi-song tier: pick the other songs this payment covers */}
-            {!isFreeSubmission && tierSongs > 1 && (
+            {/* Multi-song tier: what each of the other slots is used for */}
+            {!isFreeSubmission && tierSongs > 1 && selectedTier && (
               <div className="space-y-3 p-4 rounded-xl border border-violet-500/40 bg-violet-950/20">
                 <div className="flex items-center justify-between gap-3">
-                  <label className="block text-xs font-semibold text-zinc-200 uppercase tracking-wider">
-                    Songs in this purchase
-                  </label>
+                  <span className="block text-xs font-semibold text-zinc-200 uppercase tracking-wider">Songs in this purchase</span>
                   <span className="text-xs font-bold text-violet-300 tabular-nums">
-                    {pickedTracks.length} of {songsAllowed}
+                    {slotsUsed} of {tierSongs}
                   </span>
                 </div>
-                {songsAllowed < tierSongs && (
-                  <p className="text-[11px] text-amber-300">
-                    This tier includes {tierSongs} songs, but this host only lets you add {songsAllowed} right now.
-                  </p>
-                )}
-                <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                  {selectedTrack && (
-                    <li className="flex items-center gap-3 p-2.5 rounded-lg border border-violet-500/50 bg-zinc-950/60">
-                      <input type="checkbox" checked disabled className="h-4 w-4 rounded text-violet-600" aria-label={`${selectedTrack.songName} (first song)`} />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-100">{selectedTrack.songName}</span>
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-500">First</span>
-                    </li>
-                  )}
-                  {tracks
-                    .filter((t) => t.id !== selectedTrack?.id)
-                    .map((t) => {
-                      const checked = extraTrackIds.includes(t.id);
-                      const full = !checked && pickedTracks.length >= songsAllowed;
-                      return (
-                        <li key={t.id}>
-                          <label
-                            className={`flex items-center gap-3 p-2.5 rounded-lg border transition-colors ${
-                              checked ? "border-violet-500/50 bg-zinc-950/60" : "border-zinc-800 bg-zinc-950/30"
-                            } ${full ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:border-zinc-700"}`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              disabled={full}
-                              onChange={() => toggleExtraTrack(t.id)}
-                              className="h-4 w-4 rounded border-zinc-700 bg-zinc-950 text-violet-600 focus:ring-violet-500"
-                            />
-                            <span className="min-w-0 flex-1 truncate text-sm text-zinc-200">{t.songName}</span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                </ul>
-                {tracks.length < 2 && (
-                  <p className="text-[11px] text-zinc-400">
-                    Add more songs to your library to use every slot in this purchase.
-                  </p>
-                )}
-                {pickedTracks.length < songsAllowed && (
-                  <p className="text-[11px] text-zinc-400">
-                    You can pick {songsAllowed - pickedTracks.length} more. Songs you don't pick now
-                    can't be added to this purchase later.
-                  </p>
-                )}
-                <p className="text-[11px] text-zinc-500">
-                  The artist you chose above is used for every song.
+                <p className="text-[11px] text-zinc-400">
+                  Song 1 is <b className="text-zinc-200">{selectedTrack?.songName}</b>. Use the others for more of your songs,
+                  a song already in the queue, a random free-line song, or leave them empty.
                 </p>
+                <PrioritySlotsPicker
+                  key={selectedTier.tierSnapshotId}
+                  sessionId={sessionId}
+                  slotCount={tierSongs - 1}
+                  ownLimit={Math.max(0, songsAllowed - 1)}
+                  tracks={tracks.filter((t) => t.id !== selectedTrack?.id)}
+                  tierName={selectedTier.name}
+                  tierRank={selectedTier.priorityRank ?? 0}
+                  onChange={setSlotPick}
+                />
+                <p className="text-[11px] text-zinc-500">The artist you chose above is used for your own songs.</p>
               </div>
             )}
 
@@ -852,7 +805,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 type="button"
                 variant="primary"
                 isLoading={isSubmitting}
-                disabled={!selectedTier || !selectedTier.available || isSubmitting}
+                disabled={!selectedTier || !selectedTier.available || isSubmitting || (!isFreeSubmission && tierSongs > 1 && !slotPick.confirmedEmpty)}
                 onClick={handleConfirmSubmission}
                 className="gap-2"
               >
@@ -861,8 +814,8 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 ) : (
                   <>
                     <CreditCard className="h-4 w-4" />
-                    {pickedTracks.length > 1
-                      ? `Pay ${formatCents(selectedTier?.priceCents || 0)} for ${pickedTracks.length} songs`
+                    {tierSongs > 1
+                      ? `Pay ${formatCents(selectedTier?.priceCents || 0)} for ${slotsUsed} song${slotsUsed === 1 ? "" : "s"}`
                       : `Proceed to Payment (${formatCents(selectedTier?.priceCents || 0)})`}
                   </>
                 )}
