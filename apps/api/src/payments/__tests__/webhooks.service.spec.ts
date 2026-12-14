@@ -54,6 +54,9 @@ describe("WebhooksService", () => {
     },
     liveSession: {
       update: vi.fn().mockResolvedValue({ lastEventSequence: 1 }),
+      // The live is still on (no restart while paying)
+      findUnique: vi.fn().mockResolvedValue({ status: "LIVE", stationId: "st_1" }),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     queueEvent: {
       create: vi.fn(),
@@ -298,7 +301,7 @@ describe("WebhooksService", () => {
           liveSession: { id: "ls_1", station: { hostId: "host_profile_1" } },
         },
       });
-      mockPrisma.livePriorityTierSnapshot.findUnique.mockResolvedValue({ id: "ts_15", priorityRank: 2 });
+      mockPrisma.livePriorityTierSnapshot.findUnique.mockResolvedValue({ id: "ts_15", priorityRank: 2, liveSessionId: "ls_1", priorityTierId: "tier_vip" });
       mockPrisma.userLiveSubmissionUsage.findUnique.mockResolvedValue({ id: "usage_1" });
 
       await service.processEvent(
@@ -456,6 +459,50 @@ describe("WebhooksService", () => {
         where: { id: "tip_1" },
         data: { refundedCents: 1000, status: "REFUNDED" },
       });
+    });
+  });
+
+  describe("paid after the host restarted their live", () => {
+    it("moves the paid songs and the purchase's picks into the live that's on now", async () => {
+      const tx: any = {
+        payment: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: "pay_1",
+            status: "CREATED",
+            submission: { id: "sub_1", liveSessionId: "old", bundleId: null, queueEntry: { id: "qe_1", liveSessionId: "old", carryoverFromSessionId: null } },
+          }),
+        },
+        liveSession: {
+          findUnique: vi.fn().mockResolvedValue({ status: "ENDED", stationId: "st_1" }),
+          findFirst: vi.fn().mockResolvedValue({ id: "new" }),
+        },
+        submission: { findUnique: vi.fn().mockResolvedValue({ priorityTierSnapshot: { priorityTierId: "tier_pj" } }), update: vi.fn() },
+        queueEntry: { update: vi.fn() },
+        livePriorityTierSnapshot: {
+          findMany: vi.fn().mockResolvedValue([{ id: "pj_new", priorityTierId: "tier_pj", priorityRank: 1 }]),
+          findUnique: vi.fn().mockResolvedValue({ liveSessionId: "old", priorityTierId: "tier_pj" }),
+          findFirst: vi.fn().mockResolvedValue({ id: "pj_new" }),
+        },
+        priorityBoost: { findMany: vi.fn().mockResolvedValue([{ id: "b1", tierSnapshotId: "pj_old" }]), update: vi.fn() },
+      };
+      await (service as any).followRestartedLive(tx, "pi_1");
+      expect(tx.queueEntry.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: "qe_1" }, data: expect.objectContaining({ liveSessionId: "new", carryoverFromSessionId: "old", priorityRank: 1 }) }),
+      );
+      expect(tx.submission.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ liveSessionId: "new", priorityTierSnapshotId: "pj_new" }) }),
+      );
+      expect(tx.priorityBoost.update).toHaveBeenCalledWith({ where: { id: "b1" }, data: { liveSessionId: "new", tierSnapshotId: "pj_new" } });
+    });
+
+    it("leaves things alone while the host is offline (carry-over brings them along later)", async () => {
+      const tx: any = {
+        payment: { findUnique: vi.fn().mockResolvedValue({ id: "pay_1", status: "CREATED", submission: { liveSessionId: "old", queueEntry: { id: "qe_1" } } }) },
+        liveSession: { findUnique: vi.fn().mockResolvedValue({ status: "ENDED", stationId: "st_1" }), findFirst: vi.fn().mockResolvedValue(null) },
+        queueEntry: { update: vi.fn() },
+      };
+      await (service as any).followRestartedLive(tx, "pi_1");
+      expect(tx.queueEntry.update).not.toHaveBeenCalled();
     });
   });
 });
