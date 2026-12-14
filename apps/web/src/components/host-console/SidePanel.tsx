@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { OverlayPreview } from "@/components/overlay/OverlayPreview";
+import { AlertPopup, UpNextList, WIDGET_KEYFRAMES } from "@/components/overlay/StreamWidgets";
 import { OVERLAY_STYLES, type OverlayStyle } from "@/lib/overlay-styles";
 import type { HostQueueEntry, HostTopSupportersResponse } from "@platform/types";
 import { Check, ChevronDown, Copy, History, MonitorPlay, HeartHandshake, Loader2 } from "lucide-react";
@@ -160,11 +161,81 @@ function Section({
 
 const OVERLAY_PREFS_KEY = "thequeue.overlay";
 
+type OverlayKind = "now" | "next" | "alerts";
+
+const OVERLAY_KINDS: { id: OverlayKind; label: string; blurb: string }[] = [
+  { id: "now", label: "Now playing", blurb: "The loaded song's artwork, title, artist and priority." },
+  { id: "next", label: "Up next", blurb: "The next few songs in your queue, with their priority tier." },
+  { id: "alerts", label: "Alerts", blurb: "Pops up with a chime when someone tips or buys a priority spot." },
+];
+
+const SAMPLE_UP_NEXT = [
+  { id: "1", songName: "Glass Rivers", artistName: "Havenwell", isPriority: true, tierName: "Gold", colorSlot: "TIER_COLOR_2" },
+  { id: "2", songName: "Night Bus Home", artistName: "Mara Quinn", isPriority: false, tierName: "Free line", colorSlot: "FREE_LINE" },
+  { id: "3", songName: "Static Bloom", artistName: "Lowlight", isPriority: false, tierName: "Free line", colorSlot: "FREE_LINE" },
+  { id: "4", songName: "Paper Moons", artistName: "June & the Wires", isPriority: false, tierName: "Free line", colorSlot: "FREE_LINE" },
+  { id: "5", songName: "Afterglow", artistName: "Kites", isPriority: false, tierName: "Free line", colorSlot: "FREE_LINE" },
+];
+
+const SAMPLE_ALERT = {
+  id: "sample",
+  kind: "TIP" as const,
+  name: "Mara",
+  amountCents: 1000,
+  currency: "USD",
+  message: "Love the show!",
+  tierName: null,
+  colorSlot: null,
+  songName: null,
+  at: "",
+};
+
+/** Shrinks a full-size overlay widget to fit the side panel */
+function ScaledPreview({ width, children }: { width: number; children: React.ReactNode }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  const inner = React.useRef<HTMLDivElement>(null);
+  const [scale, setScale] = React.useState(0.5);
+  const [height, setHeight] = React.useState(0);
+  React.useEffect(() => {
+    const el = box.current;
+    const content = inner.current;
+    if (!el || !content) return;
+    const fit = () => {
+      setScale(Math.min(1, (el.clientWidth - 16) / width));
+      setHeight(content.offsetHeight);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    ro.observe(content);
+    return () => ro.disconnect();
+  }, [width]);
+  return (
+    <div
+      ref={box}
+      className="overflow-hidden rounded-lg p-2"
+      style={{ background: "repeating-conic-gradient(#27272a 0% 25%, #18181b 0% 50%) 50% / 16px 16px" }}
+      aria-label="Overlay preview"
+    >
+      <div style={{ height: height * scale }}>
+        <div ref={inner} style={{ transform: `scale(${scale})`, transformOrigin: "top left", width }}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
+  const [kind, setKind] = React.useState<OverlayKind>("now");
   const [layout, setLayout] = React.useState<"wide" | "square">("wide");
   const [style, setStyle] = React.useState<OverlayStyle>("glass");
   const [showTier, setShowTier] = React.useState(true);
+  const [count, setCount] = React.useState(3);
+  const [showAmount, setShowAmount] = React.useState(true);
+  const [sound, setSound] = React.useState(true);
   const [copied, setCopied] = React.useState(false);
+  const [testState, setTestState] = React.useState<"idle" | "sending" | "sent" | "error">("idle");
 
   // Remember the host's last pick on this computer
   React.useEffect(() => {
@@ -173,21 +244,40 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
       if (saved.layout === "wide" || saved.layout === "square") setLayout(saved.layout);
       if (OVERLAY_STYLES.some((s) => s.id === saved.style)) setStyle(saved.style);
       if (typeof saved.showTier === "boolean") setShowTier(saved.showTier);
+      if (OVERLAY_KINDS.some((k) => k.id === saved.kind)) setKind(saved.kind);
+      if (Number.isInteger(saved.count) && saved.count >= 1 && saved.count <= 5) setCount(saved.count);
+      if (typeof saved.showAmount === "boolean") setShowAmount(saved.showAmount);
+      if (typeof saved.sound === "boolean") setSound(saved.sound);
     } catch {
       /* storage unavailable */
     }
   }, []);
   React.useEffect(() => {
     try {
-      localStorage.setItem(OVERLAY_PREFS_KEY, JSON.stringify({ layout, style, showTier }));
+      localStorage.setItem(OVERLAY_PREFS_KEY, JSON.stringify({ layout, style, showTier, kind, count, showAmount, sound }));
     } catch {
       /* storage unavailable */
     }
-  }, [layout, style, showTier]);
+  }, [layout, style, showTier, kind, count, showAmount, sound]);
 
-  const params = new URLSearchParams({ layout, style });
-  if (!showTier) params.set("tier", "0");
-  const path = `/overlay/${stationSlug}?${params.toString()}`;
+  const params = new URLSearchParams({ style });
+  let path: string;
+  if (kind === "next") {
+    params.set("count", String(count));
+    if (!showTier) params.set("tier", "0");
+    path = `/overlay/${stationSlug}/up-next?${params.toString()}`;
+  } else if (kind === "alerts") {
+    if (!showAmount) params.set("amount", "0");
+    if (!sound) params.set("sound", "0");
+    path = `/overlay/${stationSlug}/alerts?${params.toString()}`;
+  } else {
+    params.set("layout", layout);
+    if (!showTier) params.set("tier", "0");
+    path = `/overlay/${stationSlug}?${params.toString()}`;
+  }
+  const size =
+    kind === "next" ? `440 × ${110 + count * 54}` : kind === "alerts" ? "600 × 180" : layout === "wide" ? "620 × 180" : "360 × 520";
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${path}`);
@@ -197,20 +287,62 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
       /* clipboard blocked */
     }
   };
+  const sendTest = async () => {
+    setTestState("sending");
+    try {
+      await api.host.sendOverlayTestAlert();
+      setTestState("sent");
+    } catch {
+      setTestState("error");
+    }
+    setTimeout(() => setTestState("idle"), 4000);
+  };
   const current = OVERLAY_STYLES.find((s) => s.id === style)!;
+  const kindInfo = OVERLAY_KINDS.find((k) => k.id === kind)!;
 
   return (
     <section className="p-4 space-y-3">
       <div className="flex items-center gap-2">
         <MonitorPlay className="h-3.5 w-3.5 text-violet-300" />
-        <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Stream overlay</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Stream overlays</span>
+      </div>
+
+      <div className="grid grid-cols-3 rounded-lg border border-zinc-800 p-0.5" role="tablist" aria-label="Overlay">
+        {OVERLAY_KINDS.map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            role="tab"
+            aria-selected={kind === k.id}
+            onClick={() => setKind(k.id)}
+            className={`h-8 rounded-md text-[11px] font-semibold ${
+              kind === k.id ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+            }`}
+          >
+            {k.label}
+          </button>
+        ))}
       </div>
       <p className="text-xs text-zinc-500 leading-relaxed">
-        Shows the loaded song&apos;s artwork, title, artist and priority on a see-through background. Add it as a
-        browser source in OBS or TikTok Live Studio.
+        {kindInfo.blurb} See-through background: add it as a browser source in OBS or TikTok Live Studio.
       </p>
 
-      <OverlayPreview style={style} layout={layout} showTier={showTier} />
+      {kind === "now" && <OverlayPreview style={style} layout={layout} showTier={showTier} />}
+      {kind === "next" && (
+        <ScaledPreview width={440}>
+          <div className="p-5">
+            <UpNextList items={SAMPLE_UP_NEXT.slice(0, count)} style={style} showTier={showTier} waiting={count + 4} emptyText="" />
+          </div>
+        </ScaledPreview>
+      )}
+      {kind === "alerts" && (
+        <ScaledPreview width={600}>
+          <style>{WIDGET_KEYFRAMES}</style>
+          <div className="p-5">
+            <AlertPopup alert={SAMPLE_ALERT} style={style} showAmount={showAmount} />
+          </div>
+        </ScaledPreview>
+      )}
 
       <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
         <label className="block">
@@ -227,33 +359,74 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
             ))}
           </select>
         </label>
-        <div className="inline-flex rounded-lg border border-zinc-800 p-0.5 h-9" role="group" aria-label="Overlay shape">
-          {(["wide", "square"] as const).map((l) => (
-            <button
-              key={l}
-              type="button"
-              onClick={() => setLayout(l)}
-              aria-pressed={layout === l}
-              className={`px-3 rounded-md text-[11px] font-semibold capitalize ${
-                layout === l ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
-              }`}
+        {kind === "now" && (
+          <div className="inline-flex rounded-lg border border-zinc-800 p-0.5 h-9" role="group" aria-label="Overlay shape">
+            {(["wide", "square"] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => setLayout(l)}
+                aria-pressed={layout === l}
+                className={`px-3 rounded-md text-[11px] font-semibold capitalize ${
+                  layout === l ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
+        {kind === "next" && (
+          <label className="block">
+            <span className="text-[11px] font-semibold text-zinc-400">Songs</span>
+            <select
+              value={count}
+              onChange={(e) => setCount(Number(e.target.value))}
+              className="mt-1 h-9 px-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-100"
             >
-              {l}
-            </button>
-          ))}
-        </div>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
-      <p className="-mt-1 text-[11px] text-zinc-500">{current.blurb}</p>
+      {kind === "now" && <p className="-mt-1 text-[11px] text-zinc-500">{current.blurb}</p>}
 
-      <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={showTier}
-          onChange={(e) => setShowTier(e.target.checked)}
-          className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 accent-violet-500"
-        />
-        Show priority tier (in the tier&apos;s color)
-      </label>
+      {kind !== "alerts" ? (
+        <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={showTier}
+            onChange={(e) => setShowTier(e.target.checked)}
+            className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 accent-violet-500"
+          />
+          Show priority tier (in the tier&apos;s color)
+        </label>
+      ) : (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showAmount}
+              onChange={(e) => setShowAmount(e.target.checked)}
+              className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 accent-violet-500"
+            />
+            Show amounts
+          </label>
+          <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={sound}
+              onChange={(e) => setSound(e.target.checked)}
+              className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 accent-violet-500"
+            />
+            Play a chime
+          </label>
+        </div>
+      )}
 
       <div className="flex gap-2">
         <button
@@ -272,9 +445,25 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
           Open
         </Link>
       </div>
+      {kind === "alerts" && (
+        <button
+          type="button"
+          onClick={sendTest}
+          disabled={testState === "sending"}
+          className="w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-lg border border-violet-500/50 text-xs font-semibold text-violet-200 hover:bg-violet-500/10 disabled:opacity-50"
+        >
+          {testState === "sent"
+            ? "Test alert sent. Check your overlay."
+            : testState === "error"
+              ? "Couldn't send. Try again."
+              : testState === "sending"
+                ? "Sending…"
+                : "Send test alert"}
+        </button>
+      )}
       <p className="text-[11px] text-zinc-500">
-        Browser source size: {layout === "wide" ? "620 × 180" : "360 × 520"}. Changing the design means copying the
-        new link into OBS.
+        Browser source size: {size}.{kind === "alerts" ? " Turn on “Control audio via OBS” to hear the chime." : ""} Changing
+        a setting means copying the new link into OBS.
       </p>
     </section>
   );

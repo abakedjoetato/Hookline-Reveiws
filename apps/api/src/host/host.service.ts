@@ -788,6 +788,11 @@ export class HostService {
   // Station
   // ==========================================================================
 
+  /** Marks a test alert for the stream overlay to pick up on its next poll */
+  async sendOverlayTestAlert(stationId: string) {
+    await this.prisma.station.update({ where: { id: stationId }, data: { overlayTestAlertAt: new Date() } });
+  }
+
   async getStation(userId: string): Promise<HostStationDetail> {
     const { hostProfile, station } = await this.requireApprovedHost(userId);
     const live = await this.activeSessionFor(station.id);

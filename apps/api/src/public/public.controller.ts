@@ -56,6 +56,19 @@ export class PublicController {
     return this.publicService.getOverlay(hostname);
   }
 
+  /** Alerts overlay: tips and priority purchases since ?since= (the last poll's "now") */
+  @Get("overlay/:hostname/alerts")
+  getOverlayAlerts(@Param("hostname") hostname: string, @Query("since") since?: string) {
+    return this.publicService.getOverlayAlerts(hostname, since);
+  }
+
+  /** Up next overlay: the next ?count= songs (1-5, default 3) */
+  @Get("overlay/:hostname/up-next")
+  getOverlayUpNext(@Param("hostname") hostname: string, @Query("count") count?: string) {
+    const n = Number.parseInt(count ?? "3", 10);
+    return this.publicService.getOverlayUpNext(hostname, Number.isFinite(n) ? n : 3);
+  }
+
   /** The playing song's artwork for the overlay (404 once it stops playing). */
   @Get("overlay/:hostname/artwork/:entryId")
   async getOverlayArtwork(

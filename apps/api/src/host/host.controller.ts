@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -98,6 +99,15 @@ export class HostController {
   async weeklyTop3(@Req() req: RequestWithUser, @Query("date") date?: string) {
     const { station } = await this.host.requireApprovedHost(req.user.id);
     return this.liveSessions.getWeeklyTop3(station.id, date ? new Date(date) : undefined);
+  }
+
+  /** Shows a test pop-up on the host's alerts overlay */
+  @Post("station/overlay-test-alert")
+  @HttpCode(200)
+  async overlayTestAlert(@Req() req: RequestWithUser) {
+    const { station } = await this.host.requireApprovedHost(req.user.id);
+    await this.host.sendOverlayTestAlert(station.id);
+    return { success: true };
   }
 
   @Get("station/blocked")
