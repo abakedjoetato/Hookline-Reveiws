@@ -58,6 +58,7 @@ describe("PublicService", () => {
     liveSession: { findFirst: vi.fn(), findMany: vi.fn() },
     hostPayoutAccount: { findFirst: vi.fn().mockResolvedValue({ chargesEnabled: true }) },
     queueEntry: { findUnique: vi.fn() },
+    stationFollow: { count: vi.fn().mockResolvedValue(0) },
     user: { findFirst: vi.fn() },
   };
   const host = {

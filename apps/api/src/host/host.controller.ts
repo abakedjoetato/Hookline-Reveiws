@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -33,6 +34,8 @@ import { clientIp, userAgent } from "../common/request-meta";
 import { LiveSessionsService } from "../live-sessions/live-sessions.service";
 import { HostService } from "./host.service";
 import { HostEarningsService } from "./host-earnings.service";
+import { FollowsService } from "../follows/follows.service";
+import type { ScheduleSlotInput } from "@platform/types";
 
 /** Host onboarding, station management and income: /api/v1/host/... */
 @Controller("host")
@@ -42,6 +45,7 @@ export class HostController {
     private readonly host: HostService,
     private readonly earnings: HostEarningsService,
     private readonly liveSessions: LiveSessionsService,
+    private readonly follows: FollowsService,
   ) {}
 
   // ---- Onboarding ---------------------------------------------------------
@@ -99,6 +103,19 @@ export class HostController {
   async weeklyTop3(@Req() req: RequestWithUser, @Query("date") date?: string) {
     const { station } = await this.host.requireApprovedHost(req.user.id);
     return this.liveSessions.getWeeklyTop3(station.id, date ? new Date(date) : undefined);
+  }
+
+  /** Weekly schedule shown on the station page (followers get reminders) */
+  @Get("station/schedule")
+  async getSchedule(@Req() req: RequestWithUser) {
+    const { station } = await this.host.requireApprovedHost(req.user.id);
+    return this.follows.schedule(station.id);
+  }
+
+  @Put("station/schedule")
+  async setSchedule(@Req() req: RequestWithUser, @Body() body: { timeZone?: string; slots?: ScheduleSlotInput[] }) {
+    const { station } = await this.host.requireApprovedHost(req.user.id);
+    return this.follows.setSchedule(station.id, body?.slots ?? [], body?.timeZone ?? "");
   }
 
   /** Shows a test pop-up on the host's alerts overlay */
