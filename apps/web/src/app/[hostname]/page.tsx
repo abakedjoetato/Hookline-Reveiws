@@ -417,7 +417,6 @@ export default function StationVanityPage() {
                 In queue{" "}
                 <span className="text-zinc-200 font-semibold tabular-nums">
                   {station.queueCount ?? 0}
-                  <span className="text-zinc-500 font-normal"> / {station.maxQueueSize}</span>
                 </span>
               </span>
               <span className="flex items-center gap-1.5">

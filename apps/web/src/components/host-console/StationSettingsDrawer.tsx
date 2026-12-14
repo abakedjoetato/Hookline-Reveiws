@@ -158,7 +158,6 @@ function SettingsForm({
     acceptedContentRules: station.acceptedContentRules || "",
     explicitContentAllowed: station.explicitContentAllowed ?? true,
     maxTrackDurationSeconds: station.maxTrackDurationSeconds || 600,
-    maxQueueSize: Math.min(station.maxQueueSize || 100, 200),
     ...initial,
     liveTitle: initial.liveTitle ?? "",
   });
@@ -184,7 +183,6 @@ function SettingsForm({
         discordUrl: form.discordUrl.trim() || null,
         explicitContentAllowed: form.explicitContentAllowed,
         maxTrackDurationSeconds: Number(form.maxTrackDurationSeconds),
-        maxQueueSize: Number(form.maxQueueSize),
         repeatsAllowed: form.repeatsAllowed,
         duplicateTracksAllowed: form.duplicateTracksAllowed,
       };
@@ -305,16 +303,6 @@ function SettingsForm({
                 max={1800}
                 value={form.maxTrackDurationSeconds}
                 onChange={(e) => set("maxTrackDurationSeconds", Number(e.target.value))}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Max queue size" hint="Up to 200 tracks waiting.">
-              <input
-                type="number"
-                min={1}
-                max={200}
-                value={form.maxQueueSize}
-                onChange={(e) => set("maxQueueSize", Number(e.target.value))}
                 className={inputClass}
               />
             </Field>
