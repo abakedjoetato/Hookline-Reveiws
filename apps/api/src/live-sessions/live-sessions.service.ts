@@ -19,6 +19,7 @@ import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
 import { appendQueueEvent } from "./queue-events";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
 import { waitingCountsByStation } from "./queue-counts";
+import { autoEndsAt } from "./idle-end";
 
 /** Station setting holding the PriorityTier id that a free skip boosts songs to. */
 export const FREE_SKIP_TIER_KEY = "free_skip.tier_id";
@@ -550,6 +551,8 @@ export class LiveSessionsService {
     return {
       queueRevision: session.queueRevision,
       currentQueueEntryId: session.currentQueueEntryId,
+      lastPlayedAt: session.lastPlaybackActivityAt?.toISOString() ?? null,
+      autoEndsAt: autoEndsAt(session).toISOString(),
       active: active.map(toEntry),
       history: history.map(toEntry),
       tiers: tiers.map((t) => ({
@@ -1131,7 +1134,6 @@ export class LiveSessionsService {
         data: {
           queueRevision: { increment: 1 },
           currentQueueEntryId: null,
-          lastPlaybackActivityAt: new Date(),
         },
       });
 
