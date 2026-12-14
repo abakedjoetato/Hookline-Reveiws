@@ -167,6 +167,29 @@ export class AdminBadgesService {
     return { success: true };
   }
 
+  /** One person's Top Host status and which custom badges they have */
+  async recognitionFor(userId: string): Promise<import("@platform/types").AdminUserRecognition> {
+    const [host, badges, awards] = await Promise.all([
+      this.prisma.hostProfile.findUnique({ where: { userId }, select: { id: true } }),
+      this.prisma.customBadge.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" } }),
+      this.prisma.customBadgeAward.findMany({ where: { userId }, select: { badgeId: true, note: true } }),
+    ]);
+    const mine = new Map(awards.map((a) => [a.badgeId, a.note]));
+    return {
+      hostProfileId: host?.id ?? null,
+      trust: host ? await this.badges.trustForHost(host.id) : null,
+      badges: badges.map((b) => ({
+        id: b.id,
+        name: b.name,
+        description: b.description,
+        imageUrl: imageUrl(b.imageKey),
+        audience: b.audience as BadgeAudience,
+        awarded: mine.has(b.id),
+        note: mine.get(b.id) ?? null,
+      })),
+    };
+  }
+
   async revoke(id: string, userId: string) {
     await this.prisma.customBadgeAward.deleteMany({ where: { badgeId: id, userId } });
     return { success: true };
@@ -201,6 +224,13 @@ export class AdminBadgesController {
   @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
   update(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string, @Body() body: any) {
     return this.svc.update(req.user.id, id, body ?? {});
+  }
+
+  /** One person's Top Host status and badges (for the Users & Artists page) */
+  @Get("users/:userId")
+  @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
+  recognition(@Param("userId", ParseUUIDPipe) userId: string) {
+    return this.svc.recognitionFor(userId);
   }
 
   @Get(":id/awards")

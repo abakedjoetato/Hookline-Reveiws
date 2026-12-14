@@ -5,6 +5,7 @@ import type { AdminHostSummary, HostTrustOverride } from "@platform/types";
 import { Check, Crown, Loader2, Search, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
+import { TOP_HOST_PERKS } from "./UserRecognition";
 
 const OPTIONS: { value: HostTrustOverride; label: string; hint: string }[] = [
   { value: "AUTO", label: "Automatic", hint: "Trusted when they meet the requirements" },
@@ -57,15 +58,17 @@ export function TrustedHostsPanel() {
   };
 
   return (
-    <section className="space-y-3">
+    <section id="top-hosts" className="space-y-3 scroll-mt-24">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
-            <Crown className="h-5 w-5 text-amber-400" /> Trusted hosts
+            <Crown className="h-5 w-5 text-amber-400" /> Top Hosts (Trusted)
           </h2>
-          <p className="text-xs text-zinc-400 max-w-xl">
-            Hosts earn Top Host after 3 months, 1,000 songs played and a 3.5+ star average. Set Always or Never to fix it
-            permanently. Trusted hosts get a gold ring and Top Host plaque and are listed first.
+          <p className="text-xs text-zinc-400 max-w-xl">{TOP_HOST_PERKS}</p>
+          <p className="text-xs text-zinc-500 max-w-xl mt-1">
+            Hosts earn it automatically after 3 months hosting, 1,000 songs played and a 3.5+ star average. Pick
+            &quot;Always trusted&quot; to make someone a Top Host permanently, whatever their numbers, or &quot;Never
+            trusted&quot; to keep it off. You can also do this from anyone&apos;s page in Users &amp; Artists.
           </p>
         </div>
         <label className="relative">

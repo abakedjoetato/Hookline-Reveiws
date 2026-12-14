@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   Flag,
   Award,
+  Crown,
 } from "lucide-react";
 
 export default function AdminDashboardPage() {
@@ -67,8 +68,17 @@ export default function AdminDashboardPage() {
       color: "from-red-600 to-rose-700",
     },
     {
+      title: "Top Hosts (Trusted)",
+      description:
+        "See every host's progress to Top Host and make anyone a Top Host permanently. Top Hosts are listed first in the LIVE menu and on Live Stations, with a gold outline and a Top Host plaque.",
+      href: "/admin/hosts#top-hosts",
+      icon: Crown,
+      badge: "Hosts",
+      color: "from-yellow-500 to-amber-600",
+    },
+    {
       title: "Badges",
-      description: "Upload artwork for any badge level, create your own badges, and award them to artists and hosts by hand.",
+      description: "Upload artwork for any badge level, create your own badges, and award them by hand. You can also give badges and Top Host from anyone's page in Users & Artists.",
       href: "/admin/badges",
       icon: Award,
       badge: "Community",

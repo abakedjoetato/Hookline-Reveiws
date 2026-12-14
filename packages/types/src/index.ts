@@ -2241,3 +2241,19 @@ export interface QueueBoostInfo {
   /** Picked at random from the free line by a multi-song purchase */
   random: boolean;
 }
+
+/** Admin: one person's Top Host status and hand-awarded badges */
+export interface AdminUserRecognition {
+  /** Their host profile, when they're a host (Top Host only applies to hosts) */
+  hostProfileId: string | null;
+  trust: HostTrustStatus | null;
+  badges: {
+    id: string;
+    name: string;
+    description: string;
+    imageUrl: string | null;
+    audience: BadgeAudience;
+    awarded: boolean;
+    note: string | null;
+  }[];
+}

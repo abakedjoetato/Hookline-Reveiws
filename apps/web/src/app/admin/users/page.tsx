@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AdminUserDetail, AdminUserSummary, Role } from "@platform/types";
 import { ArrowLeft, Ban, Loader2, LogOut, Search, ShieldAlert, Trash2, UserCheck, UserX, X } from "lucide-react";
 import { useAuth } from "@/providers/AuthProvider";
+import { UserRecognition } from "@/components/admin/UserRecognition";
 import { api } from "@/lib/api";
 import { ArtistLinkChip } from "@/components/MusicLink";
 
@@ -271,6 +272,11 @@ function UserDrawer({
                   </span>
                 ))}
               </div>
+
+              {/* Top Host and badges */}
+              <section className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+                <UserRecognition userId={detail.id} username={detail.username} />
+              </section>
 
               {/* Account actions */}
               <section className="space-y-2">

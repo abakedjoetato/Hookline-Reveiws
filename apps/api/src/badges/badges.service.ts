@@ -91,7 +91,7 @@ function fromLadder(category: keyof typeof BADGE_LADDERS, value: number): Badge 
 /** Every built-in badge at every level (for the admin artwork screen) */
 export function builtInBadgeCatalogue(): (Badge & { audience: "ARTIST" | "HOST" })[] {
   const out: (Badge & { audience: "ARTIST" | "HOST" })[] = [
-    { id: "top-host", category: "top-host", label: "Top Host", description: "Trusted host", tier: 5, audience: "HOST" },
+    { id: "top-host", category: "top-host", label: "Top Host", description: "Trusted host: listed first among live stations, with a gold outline", tier: 5, audience: "HOST" },
     { id: "rating-4.5", category: "rating", label: "Highly Rated", description: "Rated 4.5+ stars by 20+ listeners", tier: 4, audience: "HOST" },
   ];
   for (const [category, l] of Object.entries(BADGE_LADDERS)) {
@@ -288,8 +288,8 @@ export class BadgesService {
         label: "Top Host",
         description:
           trust.source === "admin"
-            ? "Trusted host, chosen by TheQueue"
-            : "Trusted host: 3+ months hosting, 1,000+ songs played and well rated",
+            ? "Trusted host, chosen by TheQueue. Listed first among live stations, with a gold outline."
+            : "Trusted host: 3+ months hosting, 1,000+ songs played and well rated. Listed first among live stations, with a gold outline.",
         tier: 5,
       });
     }
