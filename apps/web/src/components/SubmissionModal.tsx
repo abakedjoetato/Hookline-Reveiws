@@ -54,6 +54,9 @@ function reasonText(reason: string): string {
     ARTIST_ACTIVE_LIMIT_REACHED: "You have as many songs waiting as this host allows. Add more once one plays.",
     ARTIST_TOTAL_LIMIT_REACHED: "You've sent as many songs as this host allows this broadcast",
     LINE_FULL: "Full right now. It opens again as songs play.",
+    THIS_ARTIST_ACTIVE_LIMIT_REACHED: "This artist has as many songs waiting as this host allows for one artist. Add more once one plays.",
+    THIS_ARTIST_TOTAL_LIMIT_REACHED: "This artist has sent as many songs as this host allows for one artist this broadcast",
+    THIS_ARTIST_FREE_LIMIT_REACHED: "This artist has used this host's free songs for one artist this broadcast",
   };
   return map[reason] ?? reason.replace(/_/g, " ").toLowerCase();
 }
@@ -171,11 +174,14 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
 
   const handleTrackSelect = (track: TrackSummary) => {
     setSelectedTrack(track);
-    if (track.artistIdentityId && identities.some((i) => i.id === track.artistIdentityId)) {
+    // Your default artist unless you pick another; then the song's own artist
+    const defaultId = identities.find((i) => i.isDefault)?.id;
+    if (defaultId) {
+      setSelectedArtistId(defaultId);
+    } else if (track.artistIdentityId && identities.some((i) => i.id === track.artistIdentityId)) {
       setSelectedArtistId(track.artistIdentityId);
     } else {
-      const defaultId = identities.find((i) => i.isDefault)?.id;
-      setSelectedArtistId(defaultId || (identities.length > 0 ? identities[0].id : "none"));
+      setSelectedArtistId(identities.length > 0 ? identities[0].id : "none");
     }
   };
 
@@ -237,6 +243,43 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     setError(null);
     setStep("SELECT_TIER");
   };
+
+  // The host may limit each artist: recheck what's open for the artist picked
+  React.useEffect(() => {
+    if (!isOpen || step !== "SELECT_TIER") return;
+    let alive = true;
+    api.liveSessions
+      .getSubmissionEligibility(sessionId, selectedArtistId === "none" ? null : selectedArtistId)
+      .then((fresh) => {
+        if (!alive) return;
+        setEligibility(fresh);
+        // Keep the line they picked if it's still open, else the first open one
+        const same = isFreeSubmission
+          ? fresh.free
+          : fresh.priorityTiers?.find((t) => t.tierSnapshotId === selectedTier?.tierSnapshotId) ?? null;
+        if (same?.available) {
+          setSelectedTier(same);
+          return;
+        }
+        const firstPaid = fresh.priorityTiers?.find((t) => t.available) ?? null;
+        if (fresh.free?.available) {
+          setIsFreeSubmission(true);
+          setSelectedTier(fresh.free);
+        } else if (firstPaid) {
+          setIsFreeSubmission(false);
+          setSelectedTier(firstPaid);
+        } else if (same) {
+          setSelectedTier(same); // nothing open: show why on the line they picked
+        }
+      })
+      .catch(() => {
+        /* keep what we had; the server checks again on submit */
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, step, selectedArtistId, sessionId]);
 
   const handleConfirmSubmission = async () => {
     if (!selectedTrack) {
@@ -344,13 +387,6 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       }
     >
       <div className="space-y-6">
-        {error && (
-          <div className="flex items-center gap-2 p-3 bg-red-950/50 border border-red-800 rounded-md text-red-300 text-sm">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
         {(step === "SELECT_TRACK" || step === "SELECT_TIER") && (liveTitle || moreInfo) && (
           <HostInfo liveTitle={liveTitle} moreInfo={moreInfo} />
         )}
@@ -793,6 +829,12 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
             </div>
 
             {/* Actions */}
+            {error && (
+              <div role="alert" className="flex items-center gap-2 p-3 bg-red-950/50 border border-red-800 rounded-md text-red-300 text-sm">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between pt-4 border-t border-zinc-800">
               <Button
                 type="button"
@@ -882,13 +924,19 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                       <TrackItem
                         key={track.id}
                         track={track}
-                        onSelect={(t) => setSelectedTrack(t)}
+                        onSelect={(t) => handleTrackSelect(t)}
                         isSelected={selectedTrack?.id === track.id}
                       />
                     ))}
                   </div>
                 )}
 
+                {error && (
+                  <div role="alert" className="flex items-center gap-2 p-3 bg-red-950/50 border border-red-800 rounded-md text-red-300 text-sm">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
                   <Button type="button" variant="ghost" onClick={onClose}>
                     Cancel

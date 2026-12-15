@@ -13,9 +13,14 @@ import { artistLimitStatus, readArtistLimits } from "./artist-limits";
 export class SubmissionEligibilityService {
   constructor(private readonly prisma: PrismaClient) {}
 
+  /**
+   * What this person can send right now. With an artist profile, that
+   * artist's own limits apply too (the tighter of the two wins).
+   */
   async getEligibility(
     userId: string,
     liveSessionId: string,
+    artistIdentityId?: string | null,
   ): Promise<SubmissionEligibilityResponse> {
     const liveSession = await this.prisma.liveSession.findUnique({
       where: { id: liveSessionId },
@@ -285,17 +290,54 @@ export class SubmissionEligibilityService {
 
     // The host's per-person limits apply across every line
     const artistLimits = await artistLimitStatus(this.prisma, userId, liveSessionId, limits);
-    if (artistLimits.remaining === 0) {
-      const reason =
-        artistLimits.maxActive !== null && artistLimits.activeCount >= artistLimits.maxActive
-          ? SubmissionEligibilityReason.ARTIST_ACTIVE_LIMIT_REACHED
-          : SubmissionEligibilityReason.ARTIST_TOTAL_LIMIT_REACHED;
+    const capAll = (reason: SubmissionEligibilityReason) => {
       const cap = (t: TierEligibilityInfo): TierEligibilityInfo =>
         t.available ? { ...t, available: false, reason } : t;
       Object.assign(freeInfo, cap(freeInfo));
       // Paid songs skip the limits unless the host counts them
       if (artistLimits.appliesToPaid) {
         for (let i = 0; i < priorityTiers.length; i++) priorityTiers[i] = cap(priorityTiers[i]);
+      }
+    };
+    if (artistLimits.remaining === 0) {
+      capAll(
+        artistLimits.maxActive !== null && artistLimits.activeCount >= artistLimits.maxActive
+          ? SubmissionEligibilityReason.ARTIST_ACTIVE_LIMIT_REACHED
+          : SubmissionEligibilityReason.ARTIST_TOTAL_LIMIT_REACHED,
+      );
+    }
+
+    // …and the chosen artist's own limits, counted for that artist profile only
+    const artistSet = limits.artistMaxActive !== null || limits.artistMaxTotal !== null || limits.artistFreePerLive !== null;
+    if (artistIdentityId && artistSet) {
+      const forArtist = await artistLimitStatus(
+        this.prisma,
+        { artistIdentityId },
+        liveSessionId,
+        {
+          maxActivePerArtist: limits.artistMaxActive,
+          maxTotalPerArtist: limits.artistMaxTotal,
+          paidCountsTowardLimits: limits.paidCountsTowardLimits,
+        },
+      );
+      artistLimits.artist = { ...forArtist, maxFree: limits.artistFreePerLive };
+      if (forArtist.remaining !== null) {
+        artistLimits.remaining =
+          artistLimits.remaining === null ? forArtist.remaining : Math.min(artistLimits.remaining, forArtist.remaining);
+      }
+      if (forArtist.remaining === 0) {
+        capAll(
+          forArtist.maxActive !== null && forArtist.activeCount >= forArtist.maxActive
+            ? SubmissionEligibilityReason.THIS_ARTIST_ACTIVE_LIMIT_REACHED
+            : SubmissionEligibilityReason.THIS_ARTIST_TOTAL_LIMIT_REACHED,
+        );
+      }
+      if (
+        freeInfo.available &&
+        limits.artistFreePerLive !== null &&
+        (forArtist.freeCount ?? 0) >= limits.artistFreePerLive
+      ) {
+        Object.assign(freeInfo, { available: false, reason: SubmissionEligibilityReason.THIS_ARTIST_FREE_LIMIT_REACHED });
       }
     }
 
@@ -317,6 +359,25 @@ export class SubmissionEligibilityService {
       free: freeInfo,
       priorityTiers,
       artistLimits,
+    };
+  }
+
+  /** Room left for one artist under the host's per-artist limits (null when none are set) */
+  async artistRoom(liveSessionId: string, artistIdentityId: string) {
+    const session = await this.prisma.liveSession.findUnique({
+      where: { id: liveSessionId },
+      select: { station: { select: { settings: true } } },
+    });
+    const limits = readArtistLimits(session?.station?.settings ?? []);
+    if (limits.artistMaxActive === null && limits.artistMaxTotal === null && limits.artistFreePerLive === null) return null;
+    const status = await artistLimitStatus(this.prisma, { artistIdentityId }, liveSessionId, {
+      maxActivePerArtist: limits.artistMaxActive,
+      maxTotalPerArtist: limits.artistMaxTotal,
+      paidCountsTowardLimits: limits.paidCountsTowardLimits,
+    });
+    return {
+      remaining: status.remaining,
+      freeLeft: limits.artistFreePerLive === null ? null : Math.max(0, limits.artistFreePerLive - (status.freeCount ?? 0)),
     };
   }
 }

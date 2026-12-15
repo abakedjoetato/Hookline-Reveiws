@@ -862,6 +862,10 @@ export const updateStationSchema = z.object({
   maxActivePerArtist: perArtistLimitSchema,
   maxTotalPerArtist: perArtistLimitSchema,
   freeTracksPerArtist: perArtistLimitSchema,
+  // Each artist (one artist profile); null = unlimited
+  artistMaxActive: perArtistLimitSchema,
+  artistMaxTotal: perArtistLimitSchema,
+  artistFreePerLive: perArtistLimitSchema,
   paidCountsTowardLimits: z.boolean().optional(),
   // Station priority tier for the Free skip button; null clears it
   freeSkipTierId: z.string().uuid().nullable().optional(),

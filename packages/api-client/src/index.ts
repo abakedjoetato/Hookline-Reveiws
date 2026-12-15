@@ -153,9 +153,10 @@ export class ApiClient {
         `/live-sessions/${id}/weekly-top3${date ? `?date=${encodeURIComponent(date)}` : ""}`,
       ),
 
-    getSubmissionEligibility: (id: string) =>
+    /** What you can send right now; with an artist, that artist's own limits count too */
+    getSubmissionEligibility: (id: string, artistIdentityId?: string | null) =>
       this.get<import("@platform/types").SubmissionEligibilityResponse>(
-        `/live-sessions/${id}/submission-eligibility`,
+        `/live-sessions/${id}/submission-eligibility${artistIdentityId ? `?artistIdentityId=${artistIdentityId}` : ""}`,
       ),
 
     createSubmission: (

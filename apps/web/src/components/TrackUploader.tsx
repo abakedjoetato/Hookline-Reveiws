@@ -101,8 +101,8 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
       return;
     }
 
-    if (selectedFile.size > 100 * 1024 * 1024) {
-      setError("Audio file must be under 100MB");
+    if (selectedFile.size > 75 * 1024 * 1024) {
+      setError("Audio files must be 75 MB or smaller");
       return;
     }
 
@@ -240,13 +240,6 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {error && (
-        <div className="flex items-center gap-2 p-3 bg-red-950/50 border border-red-800 rounded-md text-red-300 text-sm">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
       {/* Upload a file, or paste a link */}
       <div role="tablist" aria-label="How to add your track" className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-zinc-900 border border-zinc-800">
         {(
@@ -334,7 +327,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
             Click to upload or drag & drop audio file
           </p>
           <p className="text-xs text-zinc-500 mt-1">
-            MP3, WAV, FLAC, AAC up to 100MB
+            MP3, WAV, FLAC, AAC up to 75 MB
           </p>
           <input
             ref={fileInputRef}
@@ -547,6 +540,13 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         <div className="flex items-center gap-2 text-xs text-violet-400 bg-violet-950/30 p-3 rounded-md border border-violet-900/50">
           <Loader2 className="h-4 w-4 animate-spin shrink-0" />
           <span>{uploadProgress}</span>
+        </div>
+      )}
+
+      {error && (
+        <div role="alert" className="flex items-center gap-2 p-3 bg-red-950/50 border border-red-800 rounded-md text-red-300 text-sm">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 

@@ -26,6 +26,9 @@ import {
   UploadIntentStatus,
 } from "@platform/types";
 import { IMAGE_MIME_EXTENSIONS, MAX_IMAGE_BYTES } from "../storage/images.service";
+
+/** Largest song upload, in MB */
+export const AUDIO_LIMIT_MB = 75;
 import { MediaProcessingQueueService } from "./media-processing-queue.service";
 import { UploadIntentRepository } from "./intents/upload-intent.repository";
 
@@ -79,14 +82,18 @@ export class TracksService {
     return identity.id;
   }
 
+  /** Audio files: 75 MB */
   private uploadLimitBytes(): number {
-    const mb = parseInt(process.env.GLOBAL_UPLOAD_LIMIT_MB || "50", 10);
-    return (Number.isFinite(mb) && mb > 0 ? mb : 50) * 1024 * 1024;
+    return AUDIO_LIMIT_MB * 1024 * 1024;
+  }
+
+  private audioTooLarge(): string {
+    return `Audio files must be ${Math.round(this.uploadLimitBytes() / (1024 * 1024))} MB or smaller`;
   }
 
   async createUploadUrl(userId: string, dto: CreateTrackUploadUrlDto) {
     if (dto.fileSize > this.uploadLimitBytes()) {
-      throw new BadRequestException("File size exceeds limit.");
+      throw new BadRequestException(this.audioTooLarge());
     }
     if (!ALLOWED_AUDIO_MIME_TYPES.has(dto.mimeType.toLowerCase())) {
       throw new BadRequestException(
@@ -195,13 +202,14 @@ export class TracksService {
     }
 
     // The presigned PUT can't enforce size, so check what actually landed
+    // (this is the song itself: the audio limit applies, not the artwork one)
     const head = await this.storageService.headObject(intent.objectKey);
     const exists = Boolean(head);
-    if (head && head.contentLength > MAX_IMAGE_BYTES) {
-      // Bad artwork shouldn't take the track itself out of service
+    if (head && head.contentLength > this.uploadLimitBytes()) {
       await this.storageService.deleteObject(intent.objectKey).catch(() => undefined);
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);
-      throw new BadRequestException("Artwork must be 5 MB or smaller");
+      await this.trackRepo.update(trackId, { processingState: ProcessingState.FAILED });
+      throw new BadRequestException(this.audioTooLarge());
     }
     if (!exists) {
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);

@@ -1,5 +1,6 @@
 "use client";
 
+import { tierHex } from "@/lib/overlay-styles";
 import * as React from "react";
 import type { HostQueueEntry, HostQueueResponse } from "@platform/types";
 import {
@@ -345,6 +346,7 @@ function QueueRow({
         ]
       : [];
 
+  const tint = entry.isPriority ? tierHex(entry.colorSlot) : null;
   return (
     <article
       draggable={Boolean(drag)}
@@ -386,10 +388,22 @@ function QueueRow({
             ? "shadow-[0_3px_0_0_rgb(139_92_246)]"
             : ""
       } ${
-        isNext
-          ? "border-violet-500/60 bg-violet-500/10"
-          : "border-zinc-800/80 bg-zinc-900/60 hover:border-zinc-700"
+        tint
+          ? `${isNext ? "ring-2 ring-violet-500/70" : ""} hover:brightness-110`
+          : isNext
+            ? "border-violet-500/60 bg-violet-500/10"
+            : "border-zinc-800/80 bg-zinc-900/60 hover:border-zinc-700"
       }`}
+      // Priority songs take their tier's color, so the queue reads at a glance
+      style={
+        tint
+          ? {
+              borderColor: `${tint}cc`,
+              background: `linear-gradient(90deg, ${tint}4d 0%, ${tint}26 45%, ${tint}12 100%)`,
+              boxShadow: `inset 4px 0 0 0 ${tint}`,
+            }
+          : undefined
+      }
     >
       <div className="flex items-start gap-2.5">
         <span

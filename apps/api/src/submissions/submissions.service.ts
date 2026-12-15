@@ -279,7 +279,7 @@ export class SubmissionsService {
       const songs: PreparedSong[] = [];
       const note = cleanHostNote(dto.noteToHost);
       for (const trackId of trackIds) {
-        const song = await this.prepareSong(userId, trackId, chosenIdentity);
+        const song = await this.prepareSong(userId, trackId, chosenIdentity, true);
         song.snapshot.userProvidedHostNote = note;
         songs.push(song);
       }
@@ -287,11 +287,33 @@ export class SubmissionsService {
       const eligibility = await this.eligibilityService.getEligibility(
         userId,
         liveSessionId,
+        songs[0]?.artistIdentityId ?? null,
       );
 
       // Per-person limits: every song in the purchase takes a place. Paid
       // songs skip them unless the host counts them.
       const limitsApply = !dto.tierSnapshotId || Boolean(eligibility.artistLimits?.appliesToPaid);
+
+      // Each artist's own limits, for every artist in the purchase
+      const byArtist = new Map<string, number>();
+      for (const song of songs) {
+        if (song.artistIdentityId) byArtist.set(song.artistIdentityId, (byArtist.get(song.artistIdentityId) ?? 0) + 1);
+      }
+      for (const [artistIdentityId, count] of byArtist) {
+        const forArtist = await this.eligibilityService.artistRoom(liveSessionId, artistIdentityId);
+        if (!forArtist) continue;
+        const artistName = songs.find((x) => x.artistIdentityId === artistIdentityId)?.snapshot.artistName ?? "This artist";
+        if (limitsApply && forArtist.remaining !== null && count > forArtist.remaining) {
+          throw new ConflictException(
+            forArtist.remaining === 0
+              ? `${artistName} has reached this host's limit for one artist`
+              : `This host lets ${artistName} add ${forArtist.remaining} more song${forArtist.remaining === 1 ? "" : "s"} right now`,
+          );
+        }
+        if (!dto.tierSnapshotId && forArtist.freeLeft !== null && forArtist.freeLeft < count) {
+          throw new ConflictException(`${artistName} has used this host's free songs for one artist this live`);
+        }
+      }
       const remaining = limitsApply ? eligibility.artistLimits?.remaining ?? null : null;
       if (remaining !== null && songs.length > remaining) {
         throw new ConflictException(
@@ -654,6 +676,8 @@ export class SubmissionsService {
     userId: string,
     trackId: string,
     chosenIdentity: { id: string; artistName: string } | null | undefined,
+    /** New submissions: no artist chosen means your default artist */
+    preferDefault = false,
   ): Promise<PreparedSong> {
     const track = await this.prisma.track.findUnique({
       where: { id: trackId },
@@ -686,14 +710,20 @@ export class SubmissionsService {
 
     let artistIdentityId: string | null = null;
     let artistName = track.songName || "Independent Artist";
-    if (chosenIdentity) {
-      artistIdentityId = chosenIdentity.id;
-      artistName = chosenIdentity.artistName;
-    } else if (chosenIdentity === undefined && track.artistIdentityId) {
-      artistIdentityId = track.artistIdentityId;
-      if (track.artistIdentity && !track.artistIdentity.deletedAt) {
-        artistName = track.artistIdentity.artistName;
-      }
+    // No artist chosen: your default artist, else the song's own artist
+    const fallback =
+      chosenIdentity === undefined
+        ? (preferDefault
+            ? await this.prisma.artistIdentity.findFirst({ where: { userId, isDefault: true, deletedAt: null } })
+            : null) ??
+          (track.artistIdentityId && track.artistIdentity && !track.artistIdentity.deletedAt
+            ? { id: track.artistIdentityId, artistName: track.artistIdentity.artistName }
+            : null)
+        : null;
+    const artist = chosenIdentity ?? fallback;
+    if (artist) {
+      artistIdentityId = artist.id;
+      artistName = artist.artistName;
     }
 
     return {

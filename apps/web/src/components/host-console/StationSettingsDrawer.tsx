@@ -45,6 +45,9 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   maxActivePerArtist: null,
   maxTotalPerArtist: null,
   freeTracksPerArtist: 1,
+  artistMaxActive: null,
+  artistMaxTotal: null,
+  artistFreePerLive: null,
   paidCountsTowardLimits: false,
   liveTitle: null,
   freeSkipTierId: null,
@@ -204,6 +207,9 @@ function SettingsForm({
         maxActivePerArtist: form.maxActivePerArtist,
         maxTotalPerArtist: form.maxTotalPerArtist,
         freeTracksPerArtist: form.freeTracksPerArtist,
+        artistMaxActive: form.artistMaxActive,
+        artistMaxTotal: form.artistMaxTotal,
+        artistFreePerLive: form.artistFreePerLive,
         paidCountsTowardLimits: form.paidCountsTowardLimits,
       };
     } else {
@@ -412,10 +418,17 @@ function SettingsForm({
       {tab === "limits" && (
         <>
           <p className="text-sm text-zinc-400">
-            How many songs each person can send you. These count per account (not per artist name)
-            and apply straight away, even mid-broadcast.
+            Set limits for each person (their account) and for each artist. Both apply, and whichever is
+            reached first wins. Changes apply straight away, even mid-broadcast.
           </p>
-          <div className="space-y-5">
+          <section className="space-y-5 rounded-xl border border-zinc-800 p-4" aria-labelledby="limits-person">
+            <div>
+              <h3 id="limits-person" className="text-sm font-bold text-zinc-100">Each person</h3>
+              <p className="text-[11px] text-zinc-500">
+                Counts everything one account sends, under any of their artists, so a second artist doesn&apos;t get
+                around it.
+              </p>
+            </div>
             <LimitField
               label="Songs in your queue at once"
               hint="Once someone hits this, they wait for one of theirs to play before adding another."
@@ -434,12 +447,39 @@ function SettingsForm({
               value={form.freeTracksPerArtist}
               onChange={(v) => set("freeTracksPerArtist", v)}
             />
-          </div>
+          </section>
+          <section className="space-y-5 rounded-xl border border-zinc-800 p-4" aria-labelledby="limits-artist">
+            <div>
+              <h3 id="limits-artist" className="text-sm font-bold text-zinc-100">Each artist</h3>
+              <p className="text-[11px] text-zinc-500">
+                Counts songs under one artist profile. Useful when one person sends for several artists. Two
+                people with the same artist name are separate artists.
+              </p>
+            </div>
+            <LimitField
+              label="Songs in your queue at once"
+              hint="Per artist. Leave unlimited to only use the person limits."
+              value={form.artistMaxActive}
+              onChange={(v) => set("artistMaxActive", v)}
+            />
+            <LimitField
+              label="Songs per broadcast"
+              hint="Per artist, played or not."
+              value={form.artistMaxTotal}
+              onChange={(v) => set("artistMaxTotal", v)}
+            />
+            <LimitField
+              label="Free-line songs per broadcast"
+              hint="Per artist. Paid songs don't use these up."
+              value={form.artistFreePerLive}
+              onChange={(v) => set("artistFreePerLive", v)}
+            />
+          </section>
           <div className="pt-4 border-t border-zinc-800">
             <Toggle
               checked={form.paidCountsTowardLimits}
               onChange={(v) => set("paidCountsTowardLimits", v)}
-              label="Paid priority songs count toward these limits"
+              label="Paid priority songs count toward these limits (person and artist)"
               hint={
                 form.paidCountsTowardLimits
                   ? "On: paid songs use up the same places, and someone at the limit can't buy more until one plays."
