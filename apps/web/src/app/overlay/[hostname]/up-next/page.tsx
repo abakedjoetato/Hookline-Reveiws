@@ -68,6 +68,7 @@ export default function UpNextOverlayPage() {
             showTier={showTier}
             waiting={data.waiting}
             emptyText={`Queue's open! Send your song at ${site}/${hostname}`}
+            defaultArtworkUrl={data.defaultArtworkUrl}
           />
         </div>
       ) : null}

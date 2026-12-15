@@ -371,6 +371,8 @@ export interface HostQueueEntry extends PublicQueueEntry {
   artistNote?: string | null;
   /** Someone else paid to move this song up */
   boostedBy?: QueueBoostInfo | null;
+  /** This song's artwork; null means show the site's default artwork */
+  artworkUrl?: string | null;
 }
 
 /** A priority tier in this broadcast, for the host's "change priority" picker. */
@@ -1554,7 +1556,7 @@ export interface AdminUserDetail extends AdminUserSummary {
 }
 
 export interface AdminUserActionDto {
-  action: "SUSPEND" | "UNSUSPEND" | "REVOKE_SESSIONS";
+  action: "SUSPEND" | "UNSUSPEND" | "REVOKE_SESSIONS" | "VERIFY_EMAIL";
   reason: string;
 }
 
@@ -2073,9 +2075,13 @@ export interface OverlayUpNextItem {
   isPriority: boolean;
   tierName: string | null;
   colorSlot: string;
+  /** Song artwork (404s when the song has none; then use defaultArtworkUrl) */
+  artworkUrl?: string | null;
 }
 
 export interface OverlayUpNextResponse {
+  /** Site default artwork for songs without their own */
+  defaultArtworkUrl?: string | null;
   stationName: string;
   isLive: boolean;
   items: OverlayUpNextItem[];
@@ -2269,4 +2275,12 @@ export interface AdminUserRecognition {
     awarded: boolean;
     note: string | null;
   }[];
+}
+
+/** Admin: is outgoing email set up? */
+export interface AdminEmailStatus {
+  configured: boolean;
+  /** Mail server host (no password), or null when not set */
+  host: string | null;
+  from: string;
 }

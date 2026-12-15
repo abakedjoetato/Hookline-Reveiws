@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { AdminUserDetail, AdminUserSummary, Role } from "@platform/types";
-import { ArrowLeft, Ban, Loader2, LogOut, Search, ShieldAlert, Trash2, UserCheck, UserX, X } from "lucide-react";
+import { ArrowLeft, Ban, Loader2, LogOut, MailCheck, Search, ShieldAlert, Trash2, UserCheck, UserX, X } from "lucide-react";
 import { useAuth } from "@/providers/AuthProvider";
 import { UserRecognition } from "@/components/admin/UserRecognition";
 import { api } from "@/lib/api";
@@ -214,6 +214,7 @@ function UserDrawer({
   const [detail, setDetail] = React.useState<AdminUserDetail | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
+  const [verifying, setVerifying] = React.useState(false);
   const [confirm, setConfirm] = React.useState<Confirm | null>(null);
 
   const reload = React.useCallback(async () => {
@@ -271,7 +272,45 @@ function UserDrawer({
                     {r.replace(/_/g, " ").toLowerCase()}
                   </span>
                 ))}
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded border ${
+                    detail.emailVerified
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                      : "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                  }`}
+                >
+                  {detail.emailVerified ? "Email verified" : "Email not verified"}
+                </span>
               </div>
+
+              {!detail.emailVerified && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+                  <p className="text-xs text-zinc-300">
+                    Their verification email may not have reached them. You can verify their email for them.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={verifying}
+                    onClick={async () => {
+                      setVerifying(true);
+                      setError(null);
+                      try {
+                        const res = await api.admin.moderateUser(detail.id, { action: "VERIFY_EMAIL", reason: "Verified by an admin" });
+                        setNotice(res.message || "Email marked as verified");
+                        await reload();
+                      } catch (e) {
+                        setError((e as { message?: string })?.message || "Couldn't verify their email");
+                      } finally {
+                        setVerifying(false);
+                      }
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    {verifying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MailCheck className="h-3.5 w-3.5" />}
+                    Mark email verified
+                  </button>
+                </div>
+              )}
 
               {/* Top Host and badges */}
               <section className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">

@@ -8,6 +8,7 @@ import "@fontsource/bebas-neue";
 import "@fontsource/instrument-serif/400.css";
 import type { OverlayAlert, OverlayUpNextItem } from "@platform/types";
 import { tierHex, type OverlayStyle } from "@/lib/overlay-styles";
+import { SongArt } from "@/components/SongArt";
 
 /**
  * Alerts and Up next for the stream overlays (/overlay/<station>/alerts and
@@ -170,12 +171,15 @@ export function UpNextList({
   showTier = true,
   waiting,
   emptyText,
+  defaultArtworkUrl,
 }: {
   items: OverlayUpNextItem[];
   style: OverlayStyle;
   showTier?: boolean;
   waiting: number;
   emptyText: string;
+  /** Site default art for songs without their own */
+  defaultArtworkUrl?: string | null;
 }) {
   const light = style === "vinyl";
   const accent = items[0]?.isPriority ? tierHex(items[0].colorSlot) : "#8b5cf6";
@@ -204,6 +208,17 @@ export function UpNextList({
                   style={{ background: `${c}33`, color: light ? "#1d1712" : "#fff", border: `1.5px solid ${c}` }}
                 >
                   {i + 1}
+                </span>
+                <span className="h-9 w-9 shrink-0 overflow-hidden rounded-md" style={{ border: `1px solid ${c}66` }}>
+                  <SongArt
+                    sources={[it.artworkUrl, defaultArtworkUrl]}
+                    className="h-full w-full object-cover"
+                    fallback={
+                      <span className="flex h-full w-full items-center justify-center" style={{ background: `${c}33` }}>
+                        <ListMusic className="h-4 w-4" style={{ color: c }} aria-hidden />
+                      </span>
+                    }
+                  />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-[15px] font-semibold leading-tight ${light ? "text-[#1d1712]" : "text-white"}`}>

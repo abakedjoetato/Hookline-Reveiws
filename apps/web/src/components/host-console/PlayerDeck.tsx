@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { ArtistLinkChip, PlatformIcon } from "@/components/MusicLink";
 import { formatDuration, tierTint } from "./useConsoleData";
+import { SongArt } from "@/components/SongArt";
+import { useTheme } from "@/providers/ThemeProvider";
 
 const VOLUME_KEY = "thequeue.console.volume";
 const AUTOLOAD_KEY = "thequeue.console.autoload";
@@ -460,25 +462,25 @@ function IconButton({
 }
 
 function Artwork({ url, hasTrack, platform }: { url: string | null; hasTrack: boolean; platform?: string }) {
+  const { defaultArtworkUrl } = useTheme();
+  const empty = (
+    <div className="h-full w-full flex flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_30%_20%,rgba(139,92,246,0.35),transparent_55%),radial-gradient(circle_at_80%_90%,rgba(16,185,129,0.18),transparent_50%)]">
+      <div className="h-20 w-20 rounded-full border border-violet-400/30 bg-zinc-950/60 flex items-center justify-center">
+        {platform ? (
+          <PlatformIcon platform={platform} className="h-9 w-9 text-violet-200" />
+        ) : (
+          <Music2 className="h-9 w-9 text-violet-200" />
+        )}
+      </div>
+      <p className="text-xs font-bold uppercase tracking-[0.25em] text-violet-200/70">
+        {hasTrack ? "No artwork" : "TheQueue"}
+      </p>
+    </div>
+  );
   return (
     <div className="relative aspect-square w-full max-w-[22rem] mx-auto overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/60">
-      {url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" className="h-full w-full object-cover" />
-      ) : (
-        <div className="h-full w-full flex flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_30%_20%,rgba(139,92,246,0.35),transparent_55%),radial-gradient(circle_at_80%_90%,rgba(16,185,129,0.18),transparent_50%)]">
-          <div className="h-20 w-20 rounded-full border border-violet-400/30 bg-zinc-950/60 flex items-center justify-center">
-            {platform ? (
-              <PlatformIcon platform={platform} className="h-9 w-9 text-violet-200" />
-            ) : (
-              <Music2 className="h-9 w-9 text-violet-200" />
-            )}
-          </div>
-          <p className="text-xs font-bold uppercase tracking-[0.25em] text-violet-200/70">
-            {hasTrack ? "No artwork" : "TheQueue"}
-          </p>
-        </div>
-      )}
+      {/* The song's own art, else the site's default art (only while a song is loaded) */}
+      <SongArt sources={hasTrack ? [url, defaultArtworkUrl] : [url]} className="h-full w-full object-cover" fallback={empty} />
     </div>
   );
 }

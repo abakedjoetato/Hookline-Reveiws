@@ -57,7 +57,7 @@ describe("PublicService", () => {
     hostSlugHistory: { findFirst: vi.fn() },
     liveSession: { findFirst: vi.fn(), findMany: vi.fn() },
     hostPayoutAccount: { findFirst: vi.fn().mockResolvedValue({ chargesEnabled: true }) },
-    queueEntry: { findUnique: vi.fn() },
+    queueEntry: { findUnique: vi.fn(), findFirst: vi.fn() },
     stationFollow: { count: vi.fn().mockResolvedValue(0) },
     user: { findFirst: vi.fn() },
   };
@@ -245,10 +245,19 @@ describe("PublicService", () => {
       expect(overlay.nowPlaying?.artworkUrl).toBeNull();
     });
 
-    it("only serves artwork for the song playing right now", async () => {
+    it("only serves artwork for the song playing now or waiting in this live", async () => {
       prisma.station.findFirst.mockResolvedValue(station);
       prisma.liveSession.findFirst.mockResolvedValue({ id: "live-1", currentQueueEntryId: "another-entry" });
+      prisma.queueEntry.findFirst.mockResolvedValue(null);
       expect(await service.resolveOverlayArtwork("nightshift", playing("k").id)).toBeNull();
+      expect(prisma.queueEntry.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ liveSessionId: "live-1" }) }),
+      );
+
+      // A song waiting in the queue (Up next overlay)
+      prisma.queueEntry.findFirst.mockResolvedValue({ id: playing("k").id });
+      prisma.queueEntry.findUnique.mockResolvedValue(playing("tracks/art/cover.png"));
+      expect(await service.resolveOverlayArtwork("nightshift", playing("k").id)).toBe("https://s3/art.png");
 
       prisma.liveSession.findFirst.mockResolvedValue({ id: "live-1", currentQueueEntryId: playing("k").id });
       prisma.queueEntry.findUnique.mockResolvedValue(playing("tracks/art/cover.png"));

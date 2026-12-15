@@ -4,9 +4,11 @@ import {
   NodemailerMailDeliveryService,
   InMemoryMailDeliveryService,
 } from "./mail.service";
+import { AdminEmailController } from "./admin-email.controller";
 
 @Module({
   imports: [ConfigModule],
+  controllers: [AdminEmailController],
   providers: [
     InMemoryMailDeliveryService,
     NodemailerMailDeliveryService,
@@ -27,6 +29,6 @@ import {
       ],
     },
   ],
-  exports: ["MailDeliveryService", InMemoryMailDeliveryService],
+  exports: ["MailDeliveryService", InMemoryMailDeliveryService, NodemailerMailDeliveryService],
 })
 export class MailModule {}

@@ -34,6 +34,8 @@ import {
   Flag,
 } from "lucide-react";
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
+import { SongArt } from "@/components/SongArt";
+import { useTheme } from "@/providers/ThemeProvider";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
 
 export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority" | "requeue" | "report";
@@ -419,6 +421,7 @@ function QueueRow({
             aria-hidden
           />
         )}
+        <QueueThumb entry={entry} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
@@ -649,6 +652,7 @@ function NowPlayingRow({ entry }: { entry: HostQueueEntry }) {
       <span className="mt-0.5 h-7 w-7 shrink-0 rounded-md bg-violet-600/30 text-violet-200 flex items-center justify-center">
         <AudioLines className="h-4 w-4" />
       </span>
+      <QueueThumb entry={entry} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
         <p className="text-xs text-zinc-400 truncate">
@@ -687,6 +691,7 @@ function HistoryRow({
   const busy = busyKey === `requeue:${entry.id}`;
   return (
     <article className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 p-2.5 flex items-start gap-2.5">
+      <QueueThumb entry={entry} size="h-9 w-9" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-zinc-200 truncate">{entry.songName}</p>
         <p className="text-xs text-zinc-500 truncate">
@@ -713,5 +718,23 @@ function HistoryRow({
         )}
       </div>
     </article>
+  );
+}
+
+/** Small square of the song's artwork (or the site's default art) on queue cards */
+function QueueThumb({ entry, size = "h-10 w-10" }: { entry: HostQueueEntry; size?: string }) {
+  const { defaultArtworkUrl } = useTheme();
+  return (
+    <span className={`${size} shrink-0 overflow-hidden rounded-md border border-zinc-800 bg-zinc-800`}>
+      <SongArt
+        sources={[entry.artworkUrl, defaultArtworkUrl]}
+        className="h-full w-full object-cover"
+        fallback={
+          <span className="flex h-full w-full items-center justify-center text-zinc-500">
+            <Music className="h-4 w-4" aria-hidden />
+          </span>
+        }
+      />
+    </span>
   );
 }

@@ -25,6 +25,8 @@ interface ThemeContextType {
   primaryLogoUrl: string | null;
   alternateLogoUrl: string | null;
   faviconUrl: string | null;
+  /** Site-wide artwork for songs that have none */
+  defaultArtworkUrl: string | null;
   tokens: ThemeTokens;
   isLoading: boolean;
   refreshTheme: () => Promise<void>;
@@ -36,6 +38,7 @@ const ThemeContext = createContext<ThemeContextType>({
   primaryLogoUrl: null,
   alternateLogoUrl: null,
   faviconUrl: null,
+  defaultArtworkUrl: null,
   tokens: DEFAULT_THEME_TOKENS,
   isLoading: false,
   refreshTheme: async () => {},
@@ -126,6 +129,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         primaryLogoUrl: themeConfig.primaryLogoUrl,
         alternateLogoUrl: themeConfig.alternateLogoUrl,
         faviconUrl: themeConfig.faviconUrl,
+        defaultArtworkUrl: themeConfig.defaultArtworkUrl ?? null,
         tokens: themeConfig.tokens,
         isLoading,
         refreshTheme: fetchTheme,

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
+import { EmailStatusCard } from "@/components/admin/EmailStatusCard";
 import { Role } from "@platform/types";
 import {
   Shield,
@@ -158,6 +159,8 @@ export default function AdminDashboardPage() {
           </Link>
         </div>
       </div>
+
+      <EmailStatusCard />
 
       {/* Admin Modules Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

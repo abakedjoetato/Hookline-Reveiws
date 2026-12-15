@@ -24,6 +24,17 @@ export class NodemailerMailDeliveryService implements MailDeliveryService {
     });
   }
 
+  /** Whether a mail server is set up (SMTP_HOST); without one, no email can be sent */
+  status() {
+    const host = process.env.SMTP_HOST || null;
+    return { configured: Boolean(host), host, from: this.fromAddress };
+  }
+
+  async sendTestEmail(email: string): Promise<void> {
+    const text = "This is a test email from TheQueue. If you got it, email is working.";
+    await this.sendMail(email, "TheQueue test email", text, `<p>${text}</p>`);
+  }
+
   async sendEmailVerification(email: string, rawToken: string): Promise<void> {
     const verificationUrl = `${this.configService.get<string>("NEXT_PUBLIC_WEB_URL")}/verify-email?token=${rawToken}`;
 
@@ -83,7 +94,7 @@ export class NodemailerMailDeliveryService implements MailDeliveryService {
         `Failed to send email to ${to} (Subject: ${subject})`,
         error instanceof Error ? error.stack : String(error),
       );
-      throw new Error("Failed to deliver email");
+      throw new Error(`Failed to deliver email: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 }

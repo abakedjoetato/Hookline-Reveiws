@@ -446,6 +446,9 @@ export class ApiClient {
     logout: () => this.post<{ success: boolean }>("/auth/logout"),
     verifyEmail: (data: { token: string }) =>
       this.post<{ success: boolean; message?: string }>("/auth/verify-email", data),
+    /** Sends a fresh verification link to the signed-in person's email */
+    resendVerification: () =>
+      this.post<{ success: boolean; message?: string }>("/auth/send-verification", {}),
     requestPasswordReset: (data: { email: string }) =>
       this.post<{ success: boolean; message?: string }>("/auth/forgot-password", data),
     confirmPasswordReset: (data: { token: string; password: string }) =>
@@ -843,6 +846,10 @@ export class ApiClient {
         `/admin/users/${id}/action`,
         data,
       ),
+    /** Is outgoing email set up? */
+    getEmailStatus: () => this.get<import("@platform/types").AdminEmailStatus>("/admin/system/email"),
+    /** Sends a test email to the signed-in admin */
+    sendTestEmail: () => this.post<{ success: boolean; sentTo: string }>("/admin/system/email/test", {}),
     /** Permanent platform ban: signs them out, blocks sign-in and removes their uploaded media. */
     banUser: (id: string, data: { internalReason: string; userVisibleReason?: string; reasonCode?: string }) =>
       this.post<{ success: boolean }>(`/admin/users/${id}/ban`, data),

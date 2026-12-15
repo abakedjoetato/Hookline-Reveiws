@@ -299,7 +299,14 @@ export class PublicService {
     const feed = live
       ? await upNext(this.prisma, live.id, live.currentQueueEntryId ?? null, count)
       : { items: [], waiting: 0 };
-    return { stationName: station.stationName, isLive: Boolean(live), ...feed };
+    const theme = await this.customization.getPublic().catch(() => null);
+    return {
+      stationName: station.stationName,
+      isLive: Boolean(live),
+      ...feed,
+      items: feed.items.map((it) => ({ ...it, artworkUrl: `/api/v1/overlay/${station.slug}/artwork/${it.id}` })),
+      defaultArtworkUrl: theme?.defaultArtworkUrl ?? null,
+    };
   }
 
   /** Storage key of a queue entry's artwork: the submitted snapshot, else the track's latest. */
@@ -334,7 +341,15 @@ export class PublicService {
   async resolveOverlayArtwork(hostname: string, entryId: string): Promise<string | null> {
     const station = await this.resolveStation(hostname);
     const live = await this.onAirSession(station.id);
-    if (!live || live.currentQueueEntryId !== entryId) return null;
+    if (!live) return null;
+    if (live.currentQueueEntryId !== entryId) {
+      // Songs waiting in this live (Up next overlay) may show their artwork too
+      const waiting = await this.prisma.queueEntry.findFirst({
+        where: { id: entryId, liveSessionId: live.id, status: { in: [QueueStatus.NEXT, QueueStatus.QUEUED] } },
+        select: { id: true },
+      });
+      if (!waiting) return null;
+    }
     const key = await this.artworkKeyFor(entryId);
     if (!key || !(await this.storage.verifyObjectExists(key))) return null;
     return this.storage.createPresignedDownload(key, 60 * 60);
