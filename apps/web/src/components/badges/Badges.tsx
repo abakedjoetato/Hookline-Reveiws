@@ -42,47 +42,76 @@ const ICON: Record<BadgeCategory, React.ElementType> = {
   custom: Award,
 };
 
-/** The badge's picture: admin artwork when uploaded, otherwise the default design */
-export function BadgeIcon({ badge, size = "md" }: { badge: Badge; size?: "md" | "lg" }) {
+/** The badge's picture: admin artwork when uploaded (shown whole, no ring), otherwise the default design */
+export function BadgeIcon({ badge, size = "md" }: { badge: Badge; size?: "md" | "lg" | "xl" }) {
   const t = TIER_STYLE[badge.tier];
   const Icon = ICON[badge.category] ?? Award;
-  const box = size === "lg" ? "h-14 w-14" : "h-8 w-8";
+  const box = size === "xl" ? "h-24 w-24 sm:h-28 sm:w-28" : size === "lg" ? "h-14 w-14" : "h-8 w-8";
   if (badge.imageUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={badge.imageUrl} alt="" className={`${box} shrink-0 rounded-full object-cover ring-1 ${t.ring}`} />
+      <img
+        src={badge.imageUrl}
+        alt=""
+        className={`${box} shrink-0 object-contain ${size === "xl" ? "drop-shadow-[0_6px_18px_rgba(0,0,0,0.55)]" : ""}`}
+      />
     );
   }
+  const iconSize = size === "xl" ? "h-11 w-11 sm:h-12 sm:w-12" : size === "lg" ? "h-7 w-7" : "h-4 w-4";
   return (
-    <span className={`relative flex ${box} shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ${t.ring}`}>
-      <Icon className={`${size === "lg" ? "h-7 w-7" : "h-4 w-4"} ${t.text}`} aria-hidden />
-      {badge.tier === 5 && <Gem className="absolute -right-1 -top-1 h-3 w-3 text-fuchsia-200" aria-hidden />}
+    <span className={`relative flex ${box} shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${t.bg}`}>
+      <Icon className={`${iconSize} ${t.text}`} aria-hidden />
+      {badge.tier === 5 && <Gem className={`absolute right-[8%] top-[8%] ${size === "xl" ? "h-5 w-5" : "h-3 w-3"} text-fuchsia-200`} aria-hidden />}
     </span>
   );
 }
 
-export function BadgeChip({ badge }: { badge: Badge }) {
+/** One badge: big picture, name in capitals underneath; tap to see what it's for */
+export function BadgeTile({ badge }: { badge: Badge }) {
   const t = TIER_STYLE[badge.tier];
+  const [open, setOpen] = React.useState(false);
   return (
-    <li
-      title={`${badge.description} · ${t.name}`}
-      className={`flex items-center gap-2.5 rounded-xl bg-gradient-to-br ${t.bg} ring-1 ${t.ring} px-3 py-2`}
-    >
-      <BadgeIcon badge={badge} />
-      <span className="min-w-0">
-        <span className={`block text-xs font-bold leading-tight ${t.text}`}>{badge.label}</span>
-        <span className="block text-[10px] text-zinc-400 leading-tight mt-0.5">{badge.description}</span>
-      </span>
+    <li className="flex flex-col items-center text-center">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        title={`${badge.description} · ${t.name}`}
+        className="group flex flex-col items-center gap-3 rounded-2xl p-1 outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+      >
+        <span className="transition-transform duration-200 group-hover:scale-105">
+          <BadgeIcon badge={badge} size="xl" />
+        </span>
+        <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-zinc-300 leading-tight">{badge.label}</span>
+      </button>
+      {open && (
+        <span className="mt-1 max-w-[12rem] text-[11px] leading-snug text-zinc-400">
+          {badge.description} · <span className={t.text}>{t.name}</span>
+        </span>
+      )}
     </li>
   );
 }
 
-export function BadgeList({ badges, empty }: { badges: Badge[] | undefined; empty?: string }) {
+/** Badges as a grid of big icons with their names underneath */
+export function BadgeList({
+  badges,
+  empty,
+  narrow = false,
+}: {
+  badges: Badge[] | undefined;
+  empty?: string;
+  /** Two across, for narrow side panels */
+  narrow?: boolean;
+}) {
   if (!badges?.length) return empty ? <p className="text-sm text-zinc-500">{empty}</p> : null;
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Badges">
+    <ul
+      className={`grid gap-x-4 gap-y-7 py-2 ${narrow ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}`}
+      aria-label="Badges"
+    >
       {badges.map((b) => (
-        <BadgeChip key={b.id} badge={b} />
+        <BadgeTile key={b.id} badge={b} />
       ))}
     </ul>
   );
