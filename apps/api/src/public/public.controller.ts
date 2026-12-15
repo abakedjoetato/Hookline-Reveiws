@@ -82,6 +82,12 @@ export class PublicController {
     res.redirect(302, url);
   }
 
+  /** Top-bar people search (?q=), up to 8 matches */
+  @Get("people/search")
+  searchPeople(@Query("q") q?: string) {
+    return this.publicService.searchPeople(q ?? "");
+  }
+
   @Get("profile/:username")
   getProfile(@Param("username") username: string) {
     return this.publicService.getProfile(username);

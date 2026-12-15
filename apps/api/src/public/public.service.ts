@@ -12,6 +12,7 @@ import {
 import type {
   PublicQueueEntry,
   PublicStationDetail,
+  PeopleSearchResult,
   PublicUserProfile,
   StationSummary,
   TrackSummary,
@@ -426,6 +427,73 @@ export class PublicService {
       rating: trust.rating,
       hostBadges: await this.badges.hostBadgesFull(trust, host?.userId ?? null),
     };
+  }
+
+  /**
+   * Top-bar people search: matches username, display name or a public artist
+   * name. Exact and starts-with matches come first, then live hosts.
+   */
+  async searchPeople(rawQuery: string): Promise<PeopleSearchResult[]> {
+    const q = (rawQuery ?? "").trim().replace(/^@/, "").slice(0, 50);
+    if (q.length < 1) return [];
+    const contains = { contains: q, mode: "insensitive" as const };
+    const users = await this.prisma.user.findMany({
+      where: {
+        deletedAt: null,
+        accountStatus: { in: VISIBLE_ACCOUNT_STATES },
+        OR: [
+          { username: contains },
+          { displayName: contains },
+          { artistIdentities: { some: { artistName: contains, isPublic: true, deletedAt: null } } },
+        ],
+      },
+      take: 25,
+      orderBy: { username: "asc" },
+      select: {
+        username: true,
+        displayName: true,
+        profile: { select: { avatarUrl: true } },
+        artistIdentities: {
+          where: { artistName: contains, isPublic: true, deletedAt: null },
+          select: { artistName: true },
+          take: 2,
+        },
+        hostProfile: {
+          select: {
+            isApproved: true,
+            stations: {
+              where: { deletedAt: null, isPublicVisible: true },
+              select: { id: true, stationName: true, slug: true },
+              take: 1,
+            },
+          },
+        },
+      },
+    });
+    const lower = q.toLowerCase();
+    const results = await Promise.all(
+      users.map(async (u) => {
+        const station = u.hostProfile?.isApproved ? u.hostProfile.stations[0] : undefined;
+        const isLive = station ? Boolean(await this.onAirSession(station.id)) : false;
+        const names = [u.username, u.displayName, ...u.artistIdentities.map((a) => a.artistName)].map((n) => n.toLowerCase());
+        const rank = names.some((n) => n === lower) ? 0 : names.some((n) => n.startsWith(lower)) ? 1 : 2;
+        return {
+          rank,
+          isLive,
+          result: {
+            username: u.username,
+            displayName: u.displayName,
+            avatarUrl: u.profile?.avatarUrl ?? null,
+            artistNames: u.artistIdentities.map((a) => a.artistName),
+            host: station ? { stationName: station.stationName, stationSlug: station.slug, isLive } : null,
+          } satisfies PeopleSearchResult,
+        };
+      }),
+    );
+    return results
+      .sort((a, b) => a.rank - b.rank || Number(b.isLive) - Number(a.isLive))
+      .slice(0, 8)
+      .map((r) => r.result);
   }
 
   async getProfile(username: string): Promise<PublicUserProfile> {

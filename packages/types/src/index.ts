@@ -2284,3 +2284,14 @@ export interface AdminEmailStatus {
   host: string | null;
   from: string;
 }
+
+/** One person in the top-bar search */
+export interface PeopleSearchResult {
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  /** Their public artist names that matched the search */
+  artistNames: string[];
+  /** Set when they host a public station */
+  host: { stationName: string; stationSlug: string; isLive: boolean } | null;
+}
