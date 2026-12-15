@@ -57,7 +57,7 @@ describe("PublicService", () => {
     hostSlugHistory: { findFirst: vi.fn() },
     liveSession: { findFirst: vi.fn(), findMany: vi.fn() },
     hostPayoutAccount: { findFirst: vi.fn().mockResolvedValue({ chargesEnabled: true }) },
-    queueEntry: { findUnique: vi.fn() },
+    queueEntry: { findUnique: vi.fn(), findFirst: vi.fn() },
     stationFollow: { count: vi.fn().mockResolvedValue(0) },
     user: { findFirst: vi.fn() },
   };
@@ -248,7 +248,7 @@ describe("PublicService", () => {
     it("only serves artwork for the song playing now or waiting in this live", async () => {
       prisma.station.findFirst.mockResolvedValue(station);
       prisma.liveSession.findFirst.mockResolvedValue({ id: "live-1", currentQueueEntryId: "another-entry" });
-      prisma.queueEntry.findFirst = vi.fn().mockResolvedValue(null);
+      prisma.queueEntry.findFirst.mockResolvedValue(null);
       expect(await service.resolveOverlayArtwork("nightshift", playing("k").id)).toBeNull();
       expect(prisma.queueEntry.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining({ liveSessionId: "live-1" }) }),
