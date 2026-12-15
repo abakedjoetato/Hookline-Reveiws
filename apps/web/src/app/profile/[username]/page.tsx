@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Button, Badge, Card } from "@platform/ui";
 import { PublicUserProfile, TrackSummary } from "@platform/types";
 import { api } from "@/lib/api";
-import { BadgeChip, StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
+import { BadgeList, StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
 import {
   User,
   Music,
@@ -396,14 +396,7 @@ export default function PublicUserProfilePage() {
   );
 }
 
-/** Badges stacked in one column (the profile's side panel is narrow) */
+/** Badges two across (the profile's side panel is narrow) */
 function BadgeListColumn({ badges, empty }: { badges: import("@platform/types").Badge[] | undefined; empty?: string }) {
-  if (!badges?.length) return empty ? <p className="text-xs text-zinc-500">{empty}</p> : null;
-  return (
-    <ul className="space-y-2" aria-label="Badges">
-      {badges.map((b) => (
-        <BadgeChip key={b.id} badge={b} />
-      ))}
-    </ul>
-  );
+  return <BadgeList badges={badges} empty={empty} narrow />;
 }
