@@ -521,6 +521,9 @@ export class ApiClient {
   public profiles = {
     get: (username: string) =>
       this.get<import("@platform/types").PublicUserProfile>(`/profile/${username}`),
+    /** Top-bar people search: up to 8 people matching a name or artist name */
+    searchPeople: (q: string) =>
+      this.get<import("@platform/types").PeopleSearchResult[]>(`/people/search?q=${encodeURIComponent(q)}`),
   };
 
   // Host Overlays API

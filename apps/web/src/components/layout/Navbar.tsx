@@ -7,6 +7,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { LiveDropdown } from "./LiveDropdown";
 import { NotificationBell } from "./NotificationBell";
+import { PeopleSearch } from "./PeopleSearch";
 import {
   LayoutDashboard,
   Radio,
@@ -19,6 +20,7 @@ import {
   Settings,
   LogOut,
   ChevronDown,
+  Search,
   Menu,
   X,
   Sparkles,
@@ -40,6 +42,9 @@ export function Navbar() {
     api.mod.stations().then(setModerating).catch(() => setModerating([]));
   }, [user]);
   const { siteName, primaryLogoUrl } = useTheme();
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Close the phone search row when moving to another page
+  useEffect(() => setSearchOpen(false), [pathname]);
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -124,6 +129,22 @@ export function Navbar() {
 
         {/* Right Section: LIVE Dropdown & Auth Controls */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* People search: a box on wide screens, a button that opens a search row otherwise */}
+          <div className="hidden lg:block w-56 xl:w-72">
+            <PeopleSearch />
+          </div>
+          <button
+            type="button"
+            onClick={() => setSearchOpen((v) => !v)}
+            aria-label="Search people"
+            aria-expanded={searchOpen}
+            className={`lg:hidden p-2 rounded-lg transition-colors ${
+              searchOpen ? "text-violet-300 bg-zinc-900" : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900"
+            }`}
+          >
+            <Search className="h-5 w-5" />
+          </button>
+
           {/* Live Stations Dropdown Widget */}
           <LiveDropdown />
           {isAuthenticated && user && <NotificationBell />}
@@ -368,6 +389,12 @@ export function Navbar() {
           </button>
         </div>
       </div>
+
+      {searchOpen && (
+        <div className="lg:hidden border-t border-zinc-800/80 px-4 py-3 sm:px-6">
+          <PeopleSearch autoFocus onDone={() => setSearchOpen(false)} />
+        </div>
+      )}
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
