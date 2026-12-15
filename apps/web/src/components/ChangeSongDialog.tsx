@@ -1,5 +1,6 @@
 "use client";
 
+import { IMAGE_SIZE_HINT } from "@/lib/image-limits";
 import * as React from "react";
 import Link from "next/link";
 import type { TrackSummary, UserSubmissionSummary } from "@platform/types";
@@ -232,7 +233,7 @@ export function ChangeSongDialog({
                 />
               </div>
               <div className="flex-1 space-y-2 text-xs text-zinc-500">
-                <p>PNG, JPG, WebP or GIF, up to 5 MB. Square works best.</p>
+                <p>{IMAGE_SIZE_HINT} Square works best.</p>
                 {submission.customArtwork && (
                   <button
                     type="button"

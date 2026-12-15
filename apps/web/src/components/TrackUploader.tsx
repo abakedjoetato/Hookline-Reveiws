@@ -1,5 +1,6 @@
 "use client";
 
+import { IMAGE_SIZE_HINT, imageTooBig } from "@/lib/image-limits";
 import * as React from "react";
 import { Button, Input, Checkbox, Card, Badge } from "@platform/ui";
 import { UploadCloud, Music, CheckCircle2, AlertCircle, Loader2, X, Sparkles, Link2, FileAudio } from "lucide-react";
@@ -27,8 +28,9 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
       setError("Artwork must be a PNG, JPG, WebP or GIF image");
       return;
     }
-    if (f.size > 5 * 1024 * 1024) {
-      setError("Artwork must be 5 MB or smaller");
+    const tooBig = imageTooBig(f, "Artwork");
+    if (tooBig) {
+      setError(tooBig);
       return;
     }
     setError(null);
@@ -509,7 +511,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
               </button>
             )}
           </div>
-          <p className="text-[11px] text-zinc-500">PNG, JPG, WebP or GIF, up to 5 MB. Hosts see it while your track plays.</p>
+          <p className="text-[11px] text-zinc-500">{IMAGE_SIZE_HINT} Hosts see it while your track plays.</p>
         </div>
         <input
           ref={artworkInputRef}

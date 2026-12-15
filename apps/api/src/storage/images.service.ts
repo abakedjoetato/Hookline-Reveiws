@@ -20,6 +20,22 @@ export const PUBLIC_IMAGE_PREFIX = "public-images";
 export const PUBLIC_IMAGE_PATH = "/api/v1/media/image";
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** Animated GIFs are much bigger than still pictures, so they get more room */
+export const MAX_GIF_BYTES = 15 * 1024 * 1024;
+
+/** Size limit for an image, by its type or its file name (.gif → GIF limit) */
+export function imageLimitBytes(mimeOrKey: string | null | undefined): number {
+  const v = (mimeOrKey || "").toLowerCase();
+  return v === "image/gif" || v.endsWith(".gif") ? MAX_GIF_BYTES : MAX_IMAGE_BYTES;
+}
+
+/** "Images must be 5 MB or smaller" / "GIFs must be 15 MB or smaller" */
+export function imageLimitMessage(mimeOrKey: string | null | undefined, noun = "Images"): string {
+  const limit = imageLimitBytes(mimeOrKey);
+  return limit === MAX_GIF_BYTES
+    ? `GIFs must be ${MAX_GIF_BYTES / 1024 / 1024} MB or smaller`
+    : `${noun} must be ${MAX_IMAGE_BYTES / 1024 / 1024} MB or smaller`;
+}
 
 export const IMAGE_MIME_EXTENSIONS: Record<string, string> = {
   "image/png": ".png",
@@ -67,8 +83,8 @@ export class ImagesService {
     const mime = (input.mimeType || "").toLowerCase();
     const ext = IMAGE_MIME_EXTENSIONS[mime];
     if (!ext) throw new BadRequestException("Upload a PNG, JPG, WebP or GIF image");
-    if (input.fileSize !== undefined && input.fileSize > MAX_IMAGE_BYTES) {
-      throw new BadRequestException("Images must be 5 MB or smaller");
+    if (input.fileSize !== undefined && input.fileSize > imageLimitBytes(mime)) {
+      throw new BadRequestException(imageLimitMessage(mime));
     }
     const presigned = await this.storage.createPresignedUpload(
       this.folder(purpose, userId),
@@ -80,7 +96,7 @@ export class ImagesService {
       uploadUrl: presigned.url,
       objectKey: presigned.objectKey,
       imageUrl: this.urlFor(presigned.objectKey)!,
-      maxBytes: MAX_IMAGE_BYTES,
+      maxBytes: imageLimitBytes(mime),
     };
   }
 
@@ -101,9 +117,9 @@ export class ImagesService {
     }
     const head = await this.storage.headObject(key);
     if (!head) throw new BadRequestException("The picture didn't finish uploading. Try again.");
-    if (head.contentLength > MAX_IMAGE_BYTES) {
+    if (head.contentLength > imageLimitBytes(key)) {
       await this.storage.deleteObject(key).catch(() => undefined);
-      throw new BadRequestException("Images must be 5 MB or smaller");
+      throw new BadRequestException(imageLimitMessage(key));
     }
     return key;
   }
