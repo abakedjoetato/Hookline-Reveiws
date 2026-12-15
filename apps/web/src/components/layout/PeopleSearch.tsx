@@ -16,6 +16,7 @@ export function PeopleSearch({ autoFocus = false, onDone }: { autoFocus?: boolea
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PeopleSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -36,10 +37,15 @@ export function PeopleSearch({ autoFocus = false, onDone }: { autoFocus?: boolea
         .searchPeople(q)
         .then((r) => {
           if (stale) return;
+          setFailed(false);
           setResults(r);
           setActive(r.length ? 0 : -1);
         })
-        .catch(() => !stale && setResults([]))
+        .catch(() => {
+          if (stale) return;
+          setFailed(true);
+          setResults([]);
+        })
         .finally(() => !stale && setLoading(false));
     }, 180);
     return () => {
@@ -181,7 +187,7 @@ export function PeopleSearch({ autoFocus = false, onDone }: { autoFocus?: boolea
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-3 text-sm text-zinc-500">{loading ? "Searching…" : `No one found for “${q}”`}</p>
+            <p className="px-4 py-3 text-sm text-zinc-500">{loading ? "Searching…" : failed ? "Search isn't working right now. Please try again in a moment." : `No one found for “${q}”`}</p>
           )}
         </div>
       )}
