@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { OverlayPreview } from "@/components/overlay/OverlayPreview";
 import { AlertPopup, UpNextList, WIDGET_KEYFRAMES } from "@/components/overlay/StreamWidgets";
+import { useTheme } from "@/providers/ThemeProvider";
 import { OVERLAY_STYLES, type OverlayStyle } from "@/lib/overlay-styles";
 import type { HostQueueEntry, HostTopSupportersResponse } from "@platform/types";
 import { Check, ChevronDown, Copy, History, MonitorPlay, HeartHandshake, Loader2 } from "lucide-react";
@@ -227,6 +228,7 @@ function ScaledPreview({ width, children }: { width: number; children: React.Rea
 }
 
 function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
+  const { defaultArtworkUrl } = useTheme();
   const [kind, setKind] = React.useState<OverlayKind>("now");
   const [layout, setLayout] = React.useState<"wide" | "square">("wide");
   const [style, setStyle] = React.useState<OverlayStyle>("glass");
@@ -331,7 +333,7 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
       {kind === "next" && (
         <ScaledPreview width={440}>
           <div className="p-5">
-            <UpNextList items={SAMPLE_UP_NEXT.slice(0, count)} style={style} showTier={showTier} waiting={count + 4} emptyText="" />
+            <UpNextList items={SAMPLE_UP_NEXT.slice(0, count)} style={style} showTier={showTier} waiting={count + 4} emptyText="" defaultArtworkUrl={defaultArtworkUrl} />
           </div>
         </ScaledPreview>
       )}

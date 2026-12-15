@@ -68,6 +68,9 @@ export class AdminUsersController {
         body.reason,
       );
     }
+    if (body.action === "VERIFY_EMAIL") {
+      return this.adminUsersService.markEmailVerified(targetUserId, req.user.id, body.reason);
+    }
     return { success: false, message: "Unsupported action" };
   }
 

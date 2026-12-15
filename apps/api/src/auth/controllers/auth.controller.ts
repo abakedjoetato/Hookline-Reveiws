@@ -8,6 +8,7 @@ import {
   Query,
   UseGuards,
   BadRequestException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { Request, Response } from "express";
 import { Throttle } from "@nestjs/throttler";
@@ -142,8 +143,17 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post("send-verification")
   async resendVerification(@Req() req: RequestWithUser) {
-    await this.authService.resendEmailVerification(req.user.id, clientIp(req));
-    return { success: true, message: "If your email is unverified, a new link has been sent." };
+    try {
+      await this.authService.resendEmailVerification(req.user.id, clientIp(req));
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith("Failed to deliver email")) {
+        throw new ServiceUnavailableException(
+          "We couldn't send the email right now. Please try again later, or contact support to verify your account.",
+        );
+      }
+      throw e;
+    }
+    return { success: true, message: "A new verification link is on its way. Check your inbox and spam folder." };
   }
 
   @PublicRoute()

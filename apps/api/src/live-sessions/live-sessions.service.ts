@@ -1,5 +1,14 @@
 import { queuePositions } from "./queue-position";
 import { ownsSong } from "../submissions/song-ownership";
+
+/** Storage key of a song's artwork: what was sent with it, else the track's latest */
+function artworkKeyOf(sub: {
+  trackSnapshot?: { artworkS3Key?: string | null } | null;
+  sourceTrack?: { artworks?: { masterObjectKey?: string | null; originalObjectKey?: string | null }[] } | null;
+}): string | null {
+  const latest = sub.sourceTrack?.artworks?.[0];
+  return sub.trackSnapshot?.artworkS3Key || latest?.masterObjectKey || latest?.originalObjectKey || null;
+}
 import { randomInt } from "node:crypto";
 import { QueueOrderingService } from "./queue-ordering/queue-ordering.service";
 import { LiveSessionsEventService } from "./live-sessions-event.service";
@@ -480,7 +489,13 @@ export class LiveSessionsService {
     const include = {
       submission: {
         include: {
-          sourceTrack: { include: { artistIdentity: true } },
+          sourceTrack: {
+            include: {
+              artistIdentity: true,
+              // Latest artwork, for songs sent without any
+              artworks: { orderBy: { createdAt: "desc" as const }, take: 1, select: { masterObjectKey: true, originalObjectKey: true } },
+            },
+          },
           trackSnapshot: true,
           priorityTierSnapshot: true,
           artistIdentity: true,
@@ -520,6 +535,15 @@ export class LiveSessionsService {
     // Who boosted each waiting song, when it isn't theirs
     const boostedBy = await this.boostersFor(active.map((e) => ({ entryId: e.id, sub: e.submission })));
 
+    // Each song's artwork (signed for 2 hours); none means the site's default artwork shows
+    const artworkUrls = new Map<string, string>();
+    if (this.storage) {
+      for (const e of active) {
+        const key = artworkKeyOf(e.submission as any);
+        if (key) artworkUrls.set(e.id, await this.storage.createPresignedDownload(key, 2 * 60 * 60));
+      }
+    }
+
     const toEntry = (entry: (typeof active)[number]): import("@platform/types").HostQueueEntry => {
       const sub = entry.submission;
       const snap = sub.trackSnapshot;
@@ -554,6 +578,7 @@ export class LiveSessionsService {
         songChangedAt: sub.songChangedAt ?? null,
         artistNote: snap?.userProvidedHostNote ?? null,
         boostedBy: boostedBy.get(entry.id) ?? null,
+        artworkUrl: artworkUrls.get(entry.id) ?? null,
       };
     };
 
@@ -735,11 +760,19 @@ export class LiveSessionsService {
       ? await this.prisma.trackMediaVersion.findUnique({ where: { id: snap.mediaVersionId } })
       : await this.prisma.trackMediaVersion.findFirst({ where: { trackId: sourceTrackId, isCurrent: true } });
     const audioKey = media?.processedObjectKey || media?.originalObjectKey;
+    // The artwork sent with the song, else the song's latest artwork
+    let artworkKey = snap?.artworkS3Key ?? null;
+    if (!artworkKey) {
+      const latest = await this.prisma.trackArtwork.findFirst({
+        where: { trackId: sourceTrackId },
+        orderBy: { createdAt: "desc" },
+        select: { masterObjectKey: true, originalObjectKey: true },
+      });
+      artworkKey = latest?.masterObjectKey || latest?.originalObjectKey || null;
+    }
     return {
       audioUrl: audioKey ? await this.storage!.createPresignedDownload(audioKey, 2 * 60 * 60) : undefined,
-      artworkUrl: snap?.artworkS3Key
-        ? await this.storage!.createPresignedDownload(snap.artworkS3Key, 2 * 60 * 60)
-        : null,
+      artworkUrl: artworkKey ? await this.storage!.createPresignedDownload(artworkKey, 2 * 60 * 60) : null,
     };
   }
 

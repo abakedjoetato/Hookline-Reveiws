@@ -1111,7 +1111,7 @@ export const adminUserFilterSchema = z.object({
 export type AdminUserFilterInput = z.infer<typeof adminUserFilterSchema>;
 
 export const adminUserActionSchema = z.object({
-  action: z.enum(["SUSPEND", "UNSUSPEND", "REVOKE_SESSIONS"]),
+  action: z.enum(["SUSPEND", "UNSUSPEND", "REVOKE_SESSIONS", "VERIFY_EMAIL"]),
   reason: z.string().min(3, "Reason must be at least 3 characters").max(500),
 });
 

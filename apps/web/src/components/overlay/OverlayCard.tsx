@@ -107,6 +107,10 @@ function Artwork({
   style?: React.CSSProperties;
 }) {
   const [index, setIndex] = React.useState(0);
+  // A new song starts from its own art again (a broken image on the last song
+  // must not leave this one without the default art)
+  const key = sources.join("|");
+  React.useEffect(() => setIndex(0), [key]);
   const src = sources[index];
   if (!src) {
     return (

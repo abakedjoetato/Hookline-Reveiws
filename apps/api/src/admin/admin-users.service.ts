@@ -282,6 +282,28 @@ export class AdminUsersService {
     return { success: true, message: "User unsuspended successfully" };
   }
 
+  /** Mark someone's email as verified by hand (when the email can't reach them) */
+  async markEmailVerified(targetUserId: string, adminUserId: string, reason?: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: targetUserId } });
+    if (!user) throw new NotFoundException("User not found");
+    if (user.emailVerified) return { success: true, message: "Their email was already verified" };
+    const status =
+      user.accountStatus === AccountStatus.PENDING_EMAIL_VERIFICATION ? AccountStatus.ACTIVE : user.accountStatus;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: targetUserId }, data: { emailVerified: true, accountStatus: status } });
+      await this.auditLogsService.logAction({
+        actingAdminUserId: adminUserId,
+        actionType: "USER_EMAIL_VERIFIED_BY_ADMIN",
+        targetEntityType: "User",
+        targetEntityId: targetUserId,
+        beforeState: { emailVerified: false, accountStatus: user.accountStatus },
+        afterState: { emailVerified: true, accountStatus: status },
+        reason: reason || "Verified by an admin",
+      });
+    });
+    return { success: true, message: "Email marked as verified" };
+  }
+
   async revokeUserSessions(
     targetUserId: string,
     adminUserId: string,
