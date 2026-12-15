@@ -7,6 +7,9 @@ describe("artist limits", () => {
       maxActivePerArtist: null,
       maxTotalPerArtist: null,
       freeTracksPerArtist: 1,
+      artistMaxActive: null,
+      artistMaxTotal: null,
+      artistFreePerLive: null,
       paidCountsTowardLimits: false,
     });
     expect(
@@ -16,7 +19,23 @@ describe("artist limits", () => {
         { key: "limits.free_tracks_per_artist", value: "0" },
         { key: "limits.paid_counts", value: "true" },
       ]),
-    ).toEqual({ maxActivePerArtist: 3, maxTotalPerArtist: null, freeTracksPerArtist: null, paidCountsTowardLimits: true });
+    ).toEqual({
+      maxActivePerArtist: 3,
+      maxTotalPerArtist: null,
+      freeTracksPerArtist: null,
+      artistMaxActive: null,
+      artistMaxTotal: null,
+      artistFreePerLive: null,
+      paidCountsTowardLimits: true,
+    });
+    // Each artist's own limits
+    expect(
+      readArtistLimits([
+        { key: "limits.artist.max_active", value: "2" },
+        { key: "limits.artist.max_total", value: "5" },
+        { key: "limits.artist.free_per_live", value: "1" },
+      ]),
+    ).toMatchObject({ artistMaxActive: 2, artistMaxTotal: 5, artistFreePerLive: 1, freeTracksPerArtist: 1 });
     expect(encodeArtistLimit(null)).toBe("0");
     expect(encodeArtistLimit(4)).toBe("4");
   });
@@ -73,5 +92,24 @@ describe("artist limits", () => {
       paidCountsTowardLimits: true,
     });
     expect(all.activeCount).toBe(2);
+  });
+});
+
+describe("each artist's own limits", () => {
+  it("counts only songs under that artist profile, free songs included", async () => {
+    const prisma: any = {
+      submission: {
+        findMany: vi.fn().mockResolvedValue([
+          { isPriority: false, submittedAt: new Date(), priorityGrantedByHostAt: null, queueEntry: { status: "QUEUED" }, payments: [] },
+          { isPriority: false, submittedAt: new Date(), priorityGrantedByHostAt: null, queueEntry: { status: "MOVED_TO_HISTORY" }, payments: [] },
+        ]),
+      },
+    };
+    const st = await artistLimitStatus(prisma, { artistIdentityId: "art_9" }, "live1", { maxActivePerArtist: 1, maxTotalPerArtist: 3 });
+    expect(prisma.submission.findMany.mock.calls[0][0].where).toEqual({ artistIdentityId: "art_9", liveSessionId: "live1" });
+    expect(st).toMatchObject({ activeCount: 1, totalCount: 2, freeCount: 2, remaining: 0 });
+    // A person is still counted by their account
+    await artistLimitStatus(prisma, "user_1", "live1", { maxActivePerArtist: null, maxTotalPerArtist: null });
+    expect(prisma.submission.findMany.mock.calls[1][0].where).toEqual({ submittingUserId: "user_1", liveSessionId: "live1" });
   });
 });

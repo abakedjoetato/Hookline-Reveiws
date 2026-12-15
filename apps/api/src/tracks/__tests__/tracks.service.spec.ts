@@ -80,12 +80,17 @@ describe("TracksService", () => {
 
     service = module.get<TracksService>(TracksService);
 
-    // Reset env vars before each test
-    process.env.GLOBAL_UPLOAD_LIMIT_MB = "50";
   });
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe("song file size", () => {
+    it("allows songs up to 75 MB and says the audio limit (not the artwork one) when over", async () => {
+      const big = { songName: "T", artistName: "A", originalFilename: "t.wav", mimeType: "audio/wav", fileSize: 76 * 1024 * 1024 };
+      await expect(service.createUploadUrl("user1", big)).rejects.toThrow("Audio files must be 75 MB or smaller");
+    });
   });
 
   describe("createUploadUrl", () => {
@@ -191,6 +196,30 @@ describe("TracksService", () => {
           objectKey: "key",
         },
       );
+    });
+
+    it("accepts a 36 MB WAV (songs were wrongly held to the 5 MB artwork limit)", async () => {
+      mockIntentRepo.findById.mockResolvedValue({
+        id: "intent1", userId: "user1", trackId: "track1", status: UploadIntentStatus.PENDING,
+        type: UploadIntentType.TRACK_AUDIO, expiresAt: new Date(Date.now() + 10000), objectKey: "key", mimeType: "audio/wav", originalFilename: "song.wav", fileSize: 36_162_430,
+      });
+      mockTrackRepo.findById.mockResolvedValue({ id: "track1", userId: "user1" });
+      mockMediaRepo.findCurrentByTrackId.mockResolvedValue(null);
+      mockStorageService.headObject.mockResolvedValue({ contentLength: 36_162_430, contentType: "audio/wav" });
+      mockMediaRepo.create.mockResolvedValue({ id: "media1" });
+      const result = await service.completeUpload("user1", "track1", "intent1");
+      expect(result.success).toBe(true);
+    });
+
+    it("refuses a song over 75 MB that landed anyway, with the audio message", async () => {
+      mockIntentRepo.findById.mockResolvedValue({
+        id: "intent1", userId: "user1", trackId: "track1", status: UploadIntentStatus.PENDING,
+        type: UploadIntentType.TRACK_AUDIO, expiresAt: new Date(Date.now() + 10000), objectKey: "key", mimeType: "audio/wav", originalFilename: "song.wav", fileSize: 1000,
+      });
+      mockTrackRepo.findById.mockResolvedValue({ id: "track1", userId: "user1" });
+      mockStorageService.headObject.mockResolvedValue({ contentLength: 80 * 1024 * 1024, contentType: "audio/wav" });
+      mockStorageService.deleteObject = vi.fn().mockResolvedValue(undefined);
+      await expect(service.completeUpload("user1", "track1", "intent1")).rejects.toThrow("Audio files must be 75 MB or smaller");
     });
   });
 

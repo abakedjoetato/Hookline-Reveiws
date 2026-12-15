@@ -489,6 +489,10 @@ export enum SubmissionEligibilityReason {
   ARTIST_TOTAL_LIMIT_REACHED = "ARTIST_TOTAL_LIMIT_REACHED",
   /** The host's cap on songs waiting at once is reached; opens again as songs play */
   LINE_FULL = "LINE_FULL",
+  /** The chosen artist is at this host's per-artist limits */
+  THIS_ARTIST_ACTIVE_LIMIT_REACHED = "THIS_ARTIST_ACTIVE_LIMIT_REACHED",
+  THIS_ARTIST_TOTAL_LIMIT_REACHED = "THIS_ARTIST_TOTAL_LIMIT_REACHED",
+  THIS_ARTIST_FREE_LIMIT_REACHED = "THIS_ARTIST_FREE_LIMIT_REACHED",
 }
 
 /** Someone a host has blocked from submitting to their station. */
@@ -519,10 +523,14 @@ export interface ArtistLimitStatus {
   maxTotal: number | null;
   activeCount: number;
   totalCount: number;
+  /** Free-line songs sent this broadcast */
+  freeCount?: number;
   /** How many more songs this person can add right now; null = no limit. */
   remaining: number | null;
   /** False: the limits only cover free-line songs; paid songs skip them. */
   appliesToPaid: boolean;
+  /** The chosen artist's own limits, when the host set any */
+  artist?: (ArtistLimitStatus & { maxFree: number | null }) | null;
 }
 
 export interface SubmissionEligibilityResponse {
@@ -972,7 +980,12 @@ export interface HostStationSettings {
   maxTotalPerArtist: number | null;
   /** Free-line songs per person per broadcast. null = unlimited. */
   freeTracksPerArtist: number | null;
-  /** Whether paid priority songs count toward (and are held back by) the two limits above. */
+  /** Each artist (one artist profile), across free and paid. null = unlimited. */
+  artistMaxActive: number | null;
+  artistMaxTotal: number | null;
+  /** Free-line songs per artist per broadcast. null = unlimited. */
+  artistFreePerLive: number | null;
+  /** Whether paid priority songs count toward (and are held back by) the limits above. */
   paidCountsTowardLimits: boolean;
   /** The current broadcast's title when live, else the saved title for the next one. */
   liveTitle: string | null;

@@ -3,18 +3,24 @@ import { PaymentStatus } from "@platform/database";
 import { ArtistLimitStatus, QueueStatus } from "@platform/types";
 
 /**
- * Per-person submission limits a host sets for their station. They're stored
- * in station_settings (key/value) and read live, so a change applies
- * immediately, even in the middle of a broadcast.
+ * Submission limits a host sets for their station, in two separate sets:
+ * - each person (account): every song they send, under any artist;
+ * - each artist: songs under one artist profile. Two people with the same
+ *   artist name are separate artists, so nobody can use up another's limit.
+ * Both apply; whichever is tighter wins. Stored in station_settings
+ * (key/value) and read live, so a change applies straight away, even
+ * mid-broadcast. By default they only cover free-line songs; the host can
+ * switch on "paid priority songs count too".
  *
- * Limits count per account, so a second artist name doesn't get around them.
- * By default they only cover free-line songs; the host can switch on
- * "paid priority songs count too".
+ * (The person keys keep their old "per_artist" names so saved settings carry over.)
  */
 export const ARTIST_LIMIT_KEYS = {
   maxActivePerArtist: "limits.max_active_per_artist",
   maxTotalPerArtist: "limits.max_total_per_artist",
   freeTracksPerArtist: "limits.free_tracks_per_artist",
+  artistMaxActive: "limits.artist.max_active",
+  artistMaxTotal: "limits.artist.max_total",
+  artistFreePerLive: "limits.artist.free_per_live",
 } as const;
 
 export type ArtistLimitKey = keyof typeof ARTIST_LIMIT_KEYS;
@@ -44,6 +50,10 @@ export function readArtistLimits(rows: SettingRow[]) {
     maxActivePerArtist: read(ARTIST_LIMIT_KEYS.maxActivePerArtist) ?? null,
     maxTotalPerArtist: read(ARTIST_LIMIT_KEYS.maxTotalPerArtist) ?? null,
     freeTracksPerArtist: free === undefined ? DEFAULT_FREE_TRACKS_PER_ARTIST : free,
+    // Each artist: no limit unless the host sets one
+    artistMaxActive: read(ARTIST_LIMIT_KEYS.artistMaxActive) ?? null,
+    artistMaxTotal: read(ARTIST_LIMIT_KEYS.artistMaxTotal) ?? null,
+    artistFreePerLive: read(ARTIST_LIMIT_KEYS.artistFreePerLive) ?? null,
     paidCountsTowardLimits: rows.find((r) => r.key === PAID_COUNTS_KEY)?.value === "true",
   };
 }
@@ -70,7 +80,8 @@ const PAID_STATUSES: string[] = [
  */
 export async function artistLimitStatus(
   prisma: PrismaClient,
-  userId: string,
+  /** A person (their account) or one artist profile */
+  who: string | { artistIdentityId: string },
   liveSessionId: string,
   limits: {
     maxActivePerArtist: number | null;
@@ -80,7 +91,10 @@ export async function artistLimitStatus(
 ): Promise<ArtistLimitStatus> {
   const appliesToPaid = Boolean(limits.paidCountsTowardLimits);
   const submissions = await prisma.submission.findMany({
-    where: { submittingUserId: userId, liveSessionId },
+    where: {
+      ...(typeof who === "string" ? { submittingUserId: who } : { artistIdentityId: who.artistIdentityId }),
+      liveSessionId,
+    },
     select: {
       isPriority: true,
       submittedAt: true,
@@ -93,6 +107,7 @@ export async function artistLimitStatus(
   const holdCutoff = Date.now() - CHECKOUT_HOLD_MS;
   let activeCount = 0;
   let totalCount = 0;
+  let freeCount = 0;
   for (const s of submissions) {
     const status = s.queueEntry?.status as string | undefined;
     const inCheckout =
@@ -107,6 +122,9 @@ export async function artistLimitStatus(
       s.isPriority && !paid && !inCheckout &&
       (status === QueueStatus.AWAITING_PAYMENT || s.payments.length > 0);
     if (failedCheckout) continue;
+
+    // Free-line songs this broadcast (for "free songs per broadcast")
+    if (!paid && !inCheckout && !s.isPriority && status !== QueueStatus.AWAITING_PAYMENT) freeCount++;
 
     // Paid songs skip the limits unless the host counts them. A song the host
     // moved up as a favour (no payment) still counts as a free song.
@@ -126,6 +144,7 @@ export async function artistLimitStatus(
     maxTotal: limits.maxTotalPerArtist,
     activeCount,
     totalCount,
+    freeCount,
     remaining: left.length ? Math.max(0, Math.min(...left)) : null,
     appliesToPaid,
   };

@@ -38,6 +38,8 @@ describe("SubmissionsService", () => {
       }),
     },
     artistIdentity: {
+      // No default artist set (each test can override)
+      findFirst: vi.fn().mockResolvedValue(null),
       findUnique: vi.fn().mockResolvedValue({
         id: "art_1",
         userId: "user_1",
@@ -91,6 +93,7 @@ describe("SubmissionsService", () => {
 
   const mockEligibilityService = {
     getEligibility: vi.fn(),
+    artistRoom: vi.fn().mockResolvedValue(null),
   };
 
   const mockQueueOrderingService = {

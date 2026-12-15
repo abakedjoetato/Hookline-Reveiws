@@ -8,6 +8,7 @@ import {
   Req,
   Headers,
   BadRequestException,
+  Query,
 } from "@nestjs/common";
 import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 import { SubmissionsService } from "./submissions.service";
@@ -67,8 +68,12 @@ export class SubmissionsController {
   ) {}
 
   @Get(":id/submission-eligibility")
-  async getEligibility(@Req() req: RequestWithUser, @Param("id") id: string) {
-    return this.eligibilityService.getEligibility(req.user.id, id);
+  async getEligibility(
+    @Req() req: RequestWithUser,
+    @Param("id") id: string,
+    @Query("artistIdentityId") artistIdentityId?: string,
+  ) {
+    return this.eligibilityService.getEligibility(req.user.id, id, artistIdentityId || null);
   }
 
   /** Boost someone else's waiting song: tiers it can move to, and the cost */

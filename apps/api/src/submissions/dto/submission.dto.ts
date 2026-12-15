@@ -15,6 +15,9 @@ export enum SubmissionEligibilityReason {
   ARTIST_TOTAL_LIMIT_REACHED = "ARTIST_TOTAL_LIMIT_REACHED",
   /** The host's cap on songs waiting at once is reached; opens again as songs play */
   LINE_FULL = "LINE_FULL",
+  THIS_ARTIST_ACTIVE_LIMIT_REACHED = "THIS_ARTIST_ACTIVE_LIMIT_REACHED",
+  THIS_ARTIST_TOTAL_LIMIT_REACHED = "THIS_ARTIST_TOTAL_LIMIT_REACHED",
+  THIS_ARTIST_FREE_LIMIT_REACHED = "THIS_ARTIST_FREE_LIMIT_REACHED",
 }
 
 export interface TierEligibilityInfo {
