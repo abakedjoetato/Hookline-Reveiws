@@ -745,6 +745,11 @@ export class ApiClient {
     getBadgeAwards: (id: string) => this.get<import("@platform/types").AdminBadgeAward[]>(`/admin/badges/${id}/awards`),
     awardBadge: (id: string, username: string, note?: string) =>
       this.post<{ success: boolean }>(`/admin/badges/${id}/awards`, { username, note }),
+    /** Everyone, A to Z, for the badge award pick list */
+    getBadgePeople: () => this.get<import("@platform/types").AdminBadgePerson[]>("/admin/badges/people"),
+    /** Give one badge to many people at once */
+    awardBadgeToMany: (id: string, userIds: string[], note?: string) =>
+      this.post<{ success: boolean; awarded: number; alreadyHad: number }>(`/admin/badges/${id}/awards/bulk`, { userIds, note }),
     revokeBadge: (id: string, userId: string) => this.delete<{ success: boolean }>(`/admin/badges/${id}/awards/${userId}`),
 
     /** Trusted ("Top Host"): AUTO = earned, ALWAYS = permanent, NEVER */
