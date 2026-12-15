@@ -16,7 +16,7 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
 import { AdminPermission, Role } from "@platform/types";
-import type { AdminBadgeAward, AdminBuiltInBadge, AdminCustomBadge, BadgeAudience } from "@platform/types";
+import type { AdminBadgeAward, AdminBadgePerson, AdminBuiltInBadge, AdminCustomBadge, BadgeAudience } from "@platform/types";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { AuthorizationGuard } from "../auth/guards/authorization.guard";
 import { RequiredPermissions, RequiredRoles } from "../auth/decorators/auth.decorators";
@@ -167,6 +167,53 @@ export class AdminBadgesService {
     return { success: true };
   }
 
+  /** Everyone who can be given a badge, A to Z by name (banned and deleted accounts left out) */
+  async people(): Promise<AdminBadgePerson[]> {
+    const users = await this.prisma.user.findMany({
+      where: { deletedAt: null, accountStatus: { notIn: ["BANNED", "DELETION_PENDING"] } },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        profile: { select: { avatarUrl: true } },
+        hostProfile: { select: { id: true } },
+      },
+      take: 5000,
+    });
+    return users
+      .map((u) => ({
+        userId: u.id,
+        username: u.username,
+        displayName: u.displayName || u.username,
+        avatarUrl: u.profile?.avatarUrl ?? null,
+        isHost: Boolean(u.hostProfile),
+      }))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, undefined, { sensitivity: "base" }) || a.username.localeCompare(b.username));
+  }
+
+  /** Give a custom badge to several people at once (people who already have it keep it) */
+  async awardMany(adminId: string, id: string, input: { userIds?: string[]; note?: string }) {
+    const badge = await this.prisma.customBadge.findUnique({ where: { id } });
+    if (!badge || badge.archivedAt) throw new NotFoundException("Badge not found");
+    const ids = [...new Set((input.userIds ?? []).filter((x) => typeof x === "string"))].slice(0, 1000);
+    if (!ids.length) throw new BadRequestException("Pick at least one person");
+    const users = await this.prisma.user.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true } });
+    const already = await this.prisma.customBadgeAward.findMany({
+      where: { badgeId: id, userId: { in: users.map((u) => u.id) } },
+      select: { userId: true },
+    });
+    const have = new Set(already.map((a) => a.userId));
+    const note = (input.note ?? "").trim().slice(0, 200) || null;
+    const fresh = users.filter((u) => !have.has(u.id));
+    if (fresh.length) {
+      await this.prisma.customBadgeAward.createMany({
+        data: fresh.map((u) => ({ id: generateUuidV7(), badgeId: id, userId: u.id, note, awardedById: adminId })),
+        skipDuplicates: true,
+      });
+    }
+    return { success: true, awarded: fresh.length, alreadyHad: have.size };
+  }
+
   /** One person's Top Host status and which custom badges they have */
   async recognitionFor(userId: string): Promise<import("@platform/types").AdminUserRecognition> {
     const [host, badges, awards] = await Promise.all([
@@ -231,6 +278,24 @@ export class AdminBadgesController {
   @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
   recognition(@Param("userId", ParseUUIDPipe) userId: string) {
     return this.svc.recognitionFor(userId);
+  }
+
+  /** Everyone, A to Z, for the award pick list */
+  @Get("people")
+  @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
+  people() {
+    return this.svc.people();
+  }
+
+  /** Give one badge to many people */
+  @Post(":id/awards/bulk")
+  @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
+  awardMany(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: { userIds?: string[]; note?: string },
+  ) {
+    return this.svc.awardMany(req.user.id, id, body ?? {});
   }
 
   @Get(":id/awards")

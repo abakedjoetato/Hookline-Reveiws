@@ -1934,6 +1934,15 @@ export interface AdminCustomBadge {
   archived: boolean;
 }
 
+/** Admin badge awarding: one person in the A to Z pick list */
+export interface AdminBadgePerson {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isHost: boolean;
+}
+
 export interface AdminBadgeAward {
   userId: string;
   username: string;
