@@ -25,7 +25,7 @@ import {
   UploadIntentType,
   UploadIntentStatus,
 } from "@platform/types";
-import { IMAGE_MIME_EXTENSIONS, MAX_IMAGE_BYTES } from "../storage/images.service";
+import { IMAGE_MIME_EXTENSIONS, imageLimitBytes, imageLimitMessage } from "../storage/images.service";
 
 /** Largest song upload, in MB */
 export const AUDIO_LIMIT_MB = 75;
@@ -396,8 +396,8 @@ export class TracksService {
     if (!IMAGE_MIME_EXTENSIONS[dto.mimeType?.toLowerCase()]) {
       throw new BadRequestException("Upload a PNG, JPG, WebP or GIF image");
     }
-    if (dto.fileSize > MAX_IMAGE_BYTES) {
-      throw new BadRequestException("Artwork must be 5 MB or smaller");
+    if (dto.fileSize > imageLimitBytes(dto.mimeType)) {
+      throw new BadRequestException(imageLimitMessage(dto.mimeType, "Artwork"));
     }
 
     const presigned = await this.storageService.createPresignedUpload(
@@ -483,11 +483,11 @@ export class TracksService {
     // The presigned PUT can't enforce size, so check what actually landed
     const head = await this.storageService.headObject(intent.objectKey);
     const exists = Boolean(head);
-    if (head && head.contentLength > MAX_IMAGE_BYTES) {
+    if (head && head.contentLength > imageLimitBytes(intent.mimeType || intent.objectKey)) {
       // Bad artwork shouldn't take the track itself out of service
       await this.storageService.deleteObject(intent.objectKey).catch(() => undefined);
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);
-      throw new BadRequestException("Artwork must be 5 MB or smaller");
+      throw new BadRequestException(imageLimitMessage(intent.mimeType || intent.objectKey, "Artwork"));
     }
     if (!exists) {
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);

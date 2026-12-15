@@ -1,9 +1,9 @@
 "use client";
 
+import { IMAGE_SIZE_HINT, imageTooBig } from "@/lib/image-limits";
 import * as React from "react";
 import { ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 
 export interface UploadTarget {
@@ -64,8 +64,9 @@ export function ImageUpload({
       setError(accept === ACCEPT ? "Use a PNG, JPG, WebP or GIF image" : "That file type isn't supported here");
       return;
     }
-    if (file.size > MAX_BYTES) {
-      setError("Images must be 5 MB or smaller");
+    const tooBig = imageTooBig(file);
+    if (tooBig) {
+      setError(tooBig);
       return;
     }
     const local = URL.createObjectURL(file);
@@ -190,7 +191,7 @@ export function ImageUpload({
             </button>
           )}
         </div>
-        <p className="text-[11px] text-zinc-500">PNG, JPG, WebP or GIF, up to 5 MB.</p>
+        <p className="text-[11px] text-zinc-500">{IMAGE_SIZE_HINT}</p>
         {error && <p className="text-[11px] text-rose-400">{error}</p>}
       </div>
 

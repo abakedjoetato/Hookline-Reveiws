@@ -22,24 +22,33 @@ export class ArtworkProcessor {
       const stream = await this.storageService.getObjectStream(objectKey);
       const buffer = await this.streamToBuffer(stream);
 
-      // 2. Validate and get metadata with sharp
-      const image = sharp(buffer);
+      // 2. Validate and get metadata with sharp. Animated images (GIF,
+      // animated WebP) are read with every frame so they stay animated.
+      const probe = await sharp(buffer).metadata();
+      const animated = (probe.pages ?? 1) > 1;
+      const image = sharp(buffer, { animated, limitInputPixels: 268402689 });
       const metadata = await image.metadata();
+      // For animations, height is every frame stacked; one frame is pageHeight
+      const width = metadata.width;
+      const height = animated ? (metadata.pageHeight ?? metadata.height) : metadata.height;
 
-      if (!metadata.width || !metadata.height) {
+      if (!width || !height) {
         throw new Error("Invalid image dimensions");
       }
 
-      // 3. Generate thumbnail (e.g., 300x300, webp)
+      // 3. Generate thumbnail (300x300, webp; animated stays animated)
       const thumbnailBuffer = await image
+        .clone()
         .resize(300, 300, { fit: "cover" })
-        .webp({ quality: 80 })
+        .webp({ quality: 80, ...(animated ? { loop: 0, effort: 2 } : {}) })
         .toBuffer();
 
-      // 4. Generate master (e.g., max 1200x1200, webp)
+      // 4. Generate master (max 1200x1200, or 600 for animations to keep them light)
+      const masterMax = animated ? 600 : 1200;
       const masterBuffer = await image
-        .resize(1200, 1200, { fit: "inside", withoutEnlargement: true })
-        .webp({ quality: 90 })
+        .clone()
+        .resize(masterMax, masterMax, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality: animated ? 80 : 90, ...(animated ? { loop: 0, effort: 2 } : {}) })
         .toBuffer();
 
       // 5. Upload derivatives
@@ -68,8 +77,8 @@ export class ArtworkProcessor {
       await this.prisma.trackArtwork.update({
         where: { id: artworkId },
         data: {
-          width: metadata.width,
-          height: metadata.height,
+          width,
+          height,
           thumbnailObjectKey,
           masterObjectKey,
           blurHash,
