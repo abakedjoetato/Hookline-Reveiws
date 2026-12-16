@@ -73,6 +73,12 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
   const [error, setError] = React.useState<string | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  // iPhone / iPad (iPadOS reports itself as a Mac with a touch screen)
+  const [isIOS, setIsIOS] = React.useState(false);
+  React.useEffect(() => {
+    const ua = navigator.userAgent;
+    setIsIOS(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+  }, []);
 
   React.useEffect(() => {
     api.artists.list().then((list) => {
@@ -100,7 +106,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
   const handleFileSelected = (selectedFile: File) => {
     // Validate audio file
     if (!isAudioFile(selectedFile)) {
-      setError("Please select an audio file: MP3, WAV, FLAC, AAC, M4A or OGG");
+      setError(`"${selectedFile.name}" isn't an audio file we can take. Choose an MP3, WAV, FLAC, AAC, M4A or OGG file.`);
       return;
     }
 
@@ -311,14 +317,15 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
           )}
         </div>
       ) : !file ? (
-        <div
+        // A real <label> around the file input: the phone opens its own picker
+        // directly (more reliable on iPhone than clicking a hidden input from code)
+        <label
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragging(true);
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
           className={`flex flex-col items-center justify-center p-8 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${
             isDragging
               ? "border-violet-500 bg-violet-950/20"
@@ -327,23 +334,33 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         >
           <UploadCloud className="h-10 w-10 text-zinc-400 mb-3" />
           <p className="text-sm font-medium text-zinc-200">
-            Click to upload or drag & drop audio file
+            {isIOS ? "Tap to choose a song from Files" : "Click to upload or drag & drop audio file"}
           </p>
           <p className="text-xs text-zinc-500 mt-1">
             MP3, WAV, FLAC, AAC, M4A or OGG, up to 75 MB
           </p>
+          {isIOS && (
+            <p className="mt-3 max-w-xs text-center text-[11px] leading-snug text-violet-200/80">
+              Tip: tap <span className="font-semibold">Browse</span> at the bottom of the picker to open the folder your songs are in,
+              like <span className="font-semibold">Downloads</span>.
+            </p>
+          )}
           <input
             ref={fileInputRef}
             type="file"
-            accept={AUDIO_ACCEPT}
-            className="hidden"
+            // iPhones and iPads get no type filter: Safari turns audio filters into
+            // video ones and greys out MP3s (WebKit bug 242110). The file is checked
+            // after it's picked instead.
+            accept={isIOS ? undefined : AUDIO_ACCEPT}
+            aria-label="Choose an audio file"
+            className="sr-only"
             onChange={(e) => {
-              if (e.target.files && e.target.files[0]) {
-                handleFileSelected(e.target.files[0]);
-              }
+              const picked = e.target.files?.[0];
+              e.target.value = ""; // so choosing the same file again still works
+              if (picked) handleFileSelected(picked);
             }}
           />
-        </div>
+        </label>
       ) : (
         <div className="flex items-center justify-between p-4 bg-zinc-900 border border-zinc-800 rounded-lg">
           <div className="flex items-center gap-3">
