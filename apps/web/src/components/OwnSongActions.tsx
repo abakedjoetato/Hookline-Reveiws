@@ -30,7 +30,7 @@ export function OwnSongActions({
         <button
           type="button"
           onClick={() => onChange(submission)}
-          title="Change the song or its artwork"
+          title="Change the song, its name or its artwork"
           aria-label={`Change ${submission.songName}`}
           className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-sky-500/40 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/10"
         >

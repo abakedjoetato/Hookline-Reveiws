@@ -18,7 +18,7 @@ import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
 import { UpgradeSubmissionDto } from "./dto/upgrade-submission.dto";
 import { ZodBody } from "../common/zod-validation.pipe";
-import { changeSubmissionArtworkSchema, swapSubmissionSongSchema } from "@platform/validation";
+import { changeSubmissionArtworkSchema, renameSubmissionSchema, swapSubmissionSongSchema } from "@platform/validation";
 
 @Controller("submissions")
 @UseGuards(SessionGuard, ThrottlerGuard)
@@ -61,6 +61,17 @@ export class UserSubmissionsController {
     @Body(new ZodBody(changeSubmissionArtworkSchema)) body: { imageKey: string | null },
   ) {
     return this.submissionsService.changeArtwork(req.user.id, submissionId, body.imageKey);
+  }
+
+  /** Rename a waiting song as it shows in the host's queue (artist owner only) */
+  @Patch(":submissionId/details")
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  async renameSong(
+    @Req() req: RequestWithUser,
+    @Param("submissionId", ParseUUIDPipe) submissionId: string,
+    @Body(new ZodBody(renameSubmissionSchema)) body: { songName?: string; artistName?: string },
+  ) {
+    return this.submissionsService.renameSong(req.user.id, submissionId, body);
   }
 
   @Get(":submissionId/upgrade-options")

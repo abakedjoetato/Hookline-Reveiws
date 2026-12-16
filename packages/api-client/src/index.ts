@@ -300,6 +300,9 @@ export class ApiClient {
   // Submissions API
   public submissions = {
     /** Swap a waiting song for another track from your library (you must own its artist) */
+    /** Rename a waiting song as it shows in the host's queue */
+    renameSong: (submissionId: string, data: { songName?: string; artistName?: string }) =>
+      this.patch<{ success: boolean; songName: string; artistName: string }>(`/submissions/${submissionId}/details`, data),
     swapSong: (submissionId: string, sourceTrackId: string) =>
       this.patch<{ success: boolean; songName: string; artistName: string }>(`/submissions/${submissionId}/song`, {
         sourceTrackId,
