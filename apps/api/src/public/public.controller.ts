@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { PublicService } from "./public.service";
 import { SiteCustomizationService } from "./site-customization.service";
 import { ImagesService } from "../storage/images.service";
+import type { StorageService } from "../storage/storage.interface";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
 
@@ -69,17 +70,21 @@ export class PublicController {
     return this.publicService.getOverlayUpNext(hostname, Number.isFinite(n) ? n : 3);
   }
 
-  /** The playing song's artwork for the overlay (404 once it stops playing). */
+  /**
+   * The artwork of a song the overlay shows (playing, or waiting in this live);
+   * 404 once it's gone. Sent directly, never as an expiring storage link, so a
+   * browser source left open for hours keeps working. Short cache: an artist
+   * can change their song's artwork while it waits.
+   */
   @Get("overlay/:hostname/artwork/:entryId")
   async getOverlayArtwork(
     @Param("hostname") hostname: string,
     @Param("entryId", ParseUUIDPipe) entryId: string,
     @Res() res: Response,
   ) {
-    const url = await this.publicService.resolveOverlayArtwork(hostname, entryId);
-    if (!url) throw new NotFoundException("No artwork");
-    res.setHeader("Cache-Control", "public, max-age=300");
-    res.redirect(302, url);
+    const key = await this.publicService.overlayArtworkKey(hostname, entryId);
+    if (!key) throw new NotFoundException("No artwork");
+    await sendStoredFile(res, this.publicService.store, key, "public, max-age=60");
   }
 
   /** Top-bar people search (?q=), up to 8 matches */
@@ -103,23 +108,56 @@ export class PublicController {
     return this.images.createUploadUrl(req.user.id, body ?? {});
   }
 
-  /** Redirects to a short-lived link for an uploaded profile/artist/station picture. */
+  /**
+   * An uploaded profile, artist, station or badge picture. Sent directly (not
+   * as an expiring storage link, which broke pictures on pages left open over
+   * an hour). Every upload has its own name, so it can be kept for good.
+   */
   @Get("media/image/*")
   async getPublicImage(@Req() req: Request, @Res() res: Response) {
-    const objectKey = String((req.params as Record<string, string>)[0] ?? "");
-    const url = await this.images.resolvePublic(objectKey);
-    if (!url) throw new NotFoundException("Image not found");
-    res.setHeader("Cache-Control", "public, max-age=300");
-    res.redirect(302, url);
+    const key = this.images.publicImageKey(String((req.params as Record<string, string>)[0] ?? ""));
+    if (!key) throw new NotFoundException("Image not found");
+    await sendStoredFile(res, this.images.store, key, FOREVER);
   }
 
-  /** Redirects to a short-lived storage link for an uploaded logo, favicon or artwork. */
+  /** An uploaded logo, favicon or default artwork, sent directly (see above) */
   @Get("media/public/*")
   async getPublicMedia(@Req() req: Request, @Res() res: Response) {
-    const objectKey = String((req.params as Record<string, string>)[0] ?? "");
-    const url = await this.customization.resolvePublicAsset(objectKey);
-    if (!url) throw new NotFoundException("Asset not found");
-    res.setHeader("Cache-Control", "public, max-age=300");
-    res.redirect(302, url);
+    const key = this.customization.publicAssetKey(String((req.params as Record<string, string>)[0] ?? ""));
+    if (!key) throw new NotFoundException("Asset not found");
+    await sendStoredFile(res, this.images.store, key, FOREVER);
   }
+}
+
+/** Uploaded files never change under the same name (each upload gets a new one) */
+const FOREVER = "public, max-age=31536000, immutable";
+
+/**
+ * Sends a stored file to the browser. Falls back to a short-lived redirect
+ * (not cached) if this storage can't be read directly.
+ */
+async function sendStoredFile(res: Response, store: StorageService, key: string, cacheControl: string) {
+  if (!store.getObject) {
+    if (!(await store.verifyObjectExists(key))) throw new NotFoundException("Not found");
+    res.setHeader("Cache-Control", "no-store");
+    return res.redirect(302, await store.createPresignedDownload(key, 60 * 60));
+  }
+  const file = await store.getObject(key);
+  if (!file) throw new NotFoundException("Not found");
+  const ext = key.split(".").pop()?.toLowerCase() ?? "";
+  const byExt: Record<string, string> = { gif: "image/gif", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", ico: "image/x-icon" };
+  const type = file.contentType.startsWith("image/") ? file.contentType : byExt[ext] ?? file.contentType;
+  res.setHeader("Content-Type", type);
+  if (file.contentLength) res.setHeader("Content-Length", String(file.contentLength));
+  if (file.eTag) res.setHeader("ETag", file.eTag);
+  res.setHeader("Cache-Control", cacheControl);
+  // Pictures may be shown by other sites' pages too (e.g. an OBS browser source)
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  if (type === "image/svg+xml") res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
+  await new Promise<void>((resolve, reject) => {
+    file.body.on("error", reject);
+    res.on("finish", resolve);
+    res.on("close", resolve);
+    file.body.pipe(res);
+  });
 }

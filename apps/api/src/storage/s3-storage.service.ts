@@ -14,6 +14,7 @@ import {
   StorageService,
   PresignedUrlResponse,
   ObjectMetadata,
+  StoredObject,
 } from "./storage.interface";
 import * as path from "path";
 
@@ -187,6 +188,23 @@ export class S3StorageService implements StorageService, OnModuleInit {
         return null;
       }
       this.logger.error(`Error heading object ${objectKey}: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getObject(objectKey: string): Promise<StoredObject | null> {
+    try {
+      const res = await this.s3Client.send(new GetObjectCommand({ Bucket: this.bucket, Key: objectKey }));
+      if (!res.Body) return null;
+      return {
+        body: res.Body as NodeJS.ReadableStream,
+        contentType: res.ContentType || "application/octet-stream",
+        contentLength: res.ContentLength,
+        eTag: res.ETag,
+      };
+    } catch (error: any) {
+      if (error?.name === "NoSuchKey" || error?.name === "NotFound" || error?.$metadata?.httpStatusCode === 404) return null;
+      this.logger.error(`Error reading object ${objectKey}: ${error.message}`);
       throw error;
     }
   }

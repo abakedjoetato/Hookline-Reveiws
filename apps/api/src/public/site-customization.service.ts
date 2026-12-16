@@ -235,13 +235,19 @@ export class SiteCustomizationService {
    * Short-lived download link for a branding asset. Only keys under the
    * site-asset prefix are served, so this can't be used to read track audio.
    */
-  async resolvePublicAsset(objectKey: string): Promise<string | null> {
+  /** The storage key for a site asset link (logo, favicon, artwork), or null if it isn't one */
+  publicAssetKey(objectKey: string): string | null {
     const valid =
       objectKey.startsWith(`${SITE_ASSET_PREFIX}/`) &&
       !objectKey.includes("..") &&
       /^[a-zA-Z0-9/_.-]+$/.test(objectKey);
-    if (!valid) return null;
-    if (!(await this.storage.verifyObjectExists(objectKey))) return null;
-    return this.storage.createPresignedDownload(objectKey, 60 * 60);
+    return valid ? objectKey : null;
+  }
+
+  async resolvePublicAsset(objectKey: string): Promise<string | null> {
+    const key = this.publicAssetKey(objectKey);
+    if (!key) return null;
+    if (!(await this.storage.verifyObjectExists(key))) return null;
+    return this.storage.createPresignedDownload(key, 60 * 60);
   }
 }

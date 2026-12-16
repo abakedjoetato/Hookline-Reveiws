@@ -340,6 +340,13 @@ export class PublicService {
    * now. Only that track's art is served, so other private artwork isn't exposed.
    */
   async resolveOverlayArtwork(hostname: string, entryId: string): Promise<string | null> {
+    const key = await this.overlayArtworkKey(hostname, entryId);
+    if (!key || !(await this.storage.verifyObjectExists(key))) return null;
+    return this.storage.createPresignedDownload(key, 60 * 60);
+  }
+
+  /** The stored artwork for a song the overlay may show (playing, or waiting in this live) */
+  async overlayArtworkKey(hostname: string, entryId: string): Promise<string | null> {
     const station = await this.resolveStation(hostname);
     const live = await this.onAirSession(station.id);
     if (!live) return null;
@@ -351,9 +358,12 @@ export class PublicService {
       });
       if (!waiting) return null;
     }
-    const key = await this.artworkKeyFor(entryId);
-    if (!key || !(await this.storage.verifyObjectExists(key))) return null;
-    return this.storage.createPresignedDownload(key, 60 * 60);
+    return this.artworkKeyFor(entryId);
+  }
+
+  /** The storage service, for sending artwork to the browser directly */
+  get store(): StorageService {
+    return this.storage;
   }
 
   /**
