@@ -1,5 +1,5 @@
 import { queuePositions } from "./queue-position";
-import { ownsSong } from "../submissions/song-ownership";
+import { ownedSongsWhere, ownsSong } from "../submissions/song-ownership";
 
 /** Storage key of a song's artwork: what was sent with it, else the track's latest */
 function artworkKeyOf(sub: {
@@ -831,7 +831,8 @@ export class LiveSessionsService {
       where: {
         liveSessionId,
         status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT, QueueStatus.PLAYING] },
-        submission: { submittingUserId: userId },
+        // Yours: sent by you or under your track or artist
+        submission: ownedSongsWhere(userId),
       },
       select: {
         id: true,

@@ -24,3 +24,18 @@ export const OWNERSHIP_INCLUDE = {
   sourceTrack: { select: { userId: true, artistIdentity: { select: { userId: true } } } },
   artistIdentity: { select: { userId: true } },
 } as const;
+
+/**
+ * Prisma "where" for songs a person owns (the database version of ownsSong):
+ * they sent it, or the track or the artist it's under is theirs.
+ */
+export function ownedSongsWhere(userId: string) {
+  return {
+    OR: [
+      { submittingUserId: userId },
+      { sourceTrack: { userId } },
+      { sourceTrack: { artistIdentity: { userId } } },
+      { artistIdentity: { userId, deletedAt: null } },
+    ],
+  };
+}

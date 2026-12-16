@@ -4,7 +4,7 @@ import * as React from "react";
 import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
 import { Button, Badge, Card } from "@platform/ui";
-import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse, HostRatingSummary, MyQueuePosition } from "@platform/types";
+import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse, HostRatingSummary, MyQueuePosition, UserSubmissionSummary } from "@platform/types";
 import { RESERVED_SLUGS } from "@platform/validation";
 import { api } from "@/lib/api";
 import {
@@ -25,6 +25,9 @@ import {
   Flag,
 } from "lucide-react";
 import { PublicQueueView } from "@/components/PublicQueueView";
+import { OwnSongActions } from "@/components/OwnSongActions";
+import { ChangeSongDialog } from "@/components/ChangeSongDialog";
+import { UpgradeModal } from "@/components/UpgradeModal";
 import { SubmissionModal } from "@/components/SubmissionModal";
 import { QueuePositionPill } from "@/components/QueuePositionPill";
 import { useAuth } from "@/providers/AuthProvider";
@@ -138,6 +141,12 @@ export default function StationVanityPage() {
     api.mod.check(hostname).then((r) => setIsModerator(r.moderator)).catch(() => setIsModerator(false));
   }, [user, hostname]);
   const [myPositions, setMyPositions] = React.useState<MyQueuePosition[]>([]);
+  // Your songs in this live, with what you can do to each (change, upgrade)
+  const [mySubs, setMySubs] = React.useState<UserSubmissionSummary[]>([]);
+  const [changeTarget, setChangeTarget] = React.useState<UserSubmissionSummary | null>(null);
+  const [upgradeTarget, setUpgradeTarget] = React.useState<UserSubmissionSummary | null>(null);
+  const [songNotice, setSongNotice] = React.useState<string | null>(null);
+  const subForEntry = (queueEntryId: string) => mySubs.find((s) => s.queueEntry?.id === queueEntryId);
 
   const fetchQueue = React.useCallback(async () => {
     if (!sessionId) return;
@@ -146,7 +155,10 @@ export default function StationVanityPage() {
     } catch {
       /* keep showing the last queue we had */
     }
-    if (user) api.liveSessions.getMyPositions(sessionId).then(setMyPositions).catch(() => {});
+    if (user) {
+      api.liveSessions.getMyPositions(sessionId).then(setMyPositions).catch(() => {});
+      api.submissions.getMine(sessionId).then(setMySubs).catch(() => {});
+    }
   }, [sessionId, user]);
 
   React.useEffect(() => {
@@ -349,12 +361,24 @@ export default function StationVanityPage() {
                 <p className="text-xs font-bold uppercase tracking-wider text-violet-300">Your songs in line</p>
                 <ul className="space-y-2">
                   {myPositions.map((p) => (
-                    <li key={p.submissionId} className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-sm font-semibold text-zinc-100 truncate">{p.songName}</span>
-                      <QueuePositionPill position={p} />
+                    <li key={p.submissionId} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-sm font-semibold text-zinc-100 truncate">{p.songName}</span>
+                        <QueuePositionPill position={p} />
+                      </div>
+                      <OwnSongActions
+                        submission={mySubs.find((s) => s.id === p.submissionId)}
+                        onChange={setChangeTarget}
+                        onUpgrade={setUpgradeTarget}
+                      />
                     </li>
                   ))}
                 </ul>
+                {songNotice && (
+                  <p role="status" className="text-xs text-emerald-300">
+                    {songNotice}
+                  </p>
+                )}
               </div>
             )}
 
@@ -447,6 +471,9 @@ export default function StationVanityPage() {
               platformLabel={platform}
               hidden={queueHidden}
               highlightIds={new Set(myPositions.map((p) => p.queueEntryId))}
+              ownActions={(entryId) => (
+                <OwnSongActions compact submission={subForEntry(entryId)} onChange={setChangeTarget} onUpgrade={setUpgradeTarget} />
+              )}
             />
           ) : (
             <Card className="border-dashed border-zinc-800 p-8 text-center space-y-3 bg-zinc-900/30">
@@ -521,6 +548,20 @@ export default function StationVanityPage() {
           }}
         />
       )}
+      <ChangeSongDialog
+        submission={changeTarget}
+        onClose={() => setChangeTarget(null)}
+        onChanged={(text) => {
+          setSongNotice(text);
+          fetchQueue();
+        }}
+      />
+      <UpgradeModal
+        isOpen={Boolean(upgradeTarget)}
+        onClose={() => setUpgradeTarget(null)}
+        submission={upgradeTarget}
+        onUpgradeSuccess={() => fetchQueue()}
+      />
     </div>
   );
 }
