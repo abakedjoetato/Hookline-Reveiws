@@ -1,5 +1,6 @@
 "use client";
 
+import { AUDIO_ACCEPT, audioMimeFor, isAudioFile } from "@/lib/audio-types";
 import { IMAGE_SIZE_HINT, imageTooBig } from "@/lib/image-limits";
 import * as React from "react";
 import { Button, Input, Checkbox, Card, Badge } from "@platform/ui";
@@ -98,8 +99,8 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
 
   const handleFileSelected = (selectedFile: File) => {
     // Validate audio file
-    if (!selectedFile.type.startsWith("audio/") && !selectedFile.name.match(/\.(mp3|wav|flac|aac|m4a|ogg)$/i)) {
-      setError("Please select a valid audio file (.mp3, .wav, .flac, .aac, .ogg)");
+    if (!isAudioFile(selectedFile)) {
+      setError("Please select an audio file: MP3, WAV, FLAC, AAC, M4A or OGG");
       return;
     }
 
@@ -208,7 +209,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         bpm: bpm ? parseInt(bpm, 10) : undefined,
         musicalKey: musicalKey.trim() || undefined,
         originalFilename: file.name,
-        mimeType: file.type || "audio/mpeg",
+        mimeType: audioMimeFor(file),
         fileSize: file.size,
       });
 
@@ -218,7 +219,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         method: "PUT",
         body: file,
         headers: {
-          "Content-Type": file.type || "audio/mpeg",
+          "Content-Type": audioMimeFor(file),
         },
       });
 
@@ -329,12 +330,12 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
             Click to upload or drag & drop audio file
           </p>
           <p className="text-xs text-zinc-500 mt-1">
-            MP3, WAV, FLAC, AAC up to 75 MB
+            MP3, WAV, FLAC, AAC, M4A or OGG, up to 75 MB
           </p>
           <input
             ref={fileInputRef}
             type="file"
-            accept="audio/*"
+            accept={AUDIO_ACCEPT}
             className="hidden"
             onChange={(e) => {
               if (e.target.files && e.target.files[0]) {
