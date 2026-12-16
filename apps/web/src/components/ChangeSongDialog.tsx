@@ -26,7 +26,9 @@ export function ChangeSongDialog({
   onClose: () => void;
   onChanged: (message: string) => void;
 }) {
-  const [tab, setTab] = React.useState<"song" | "artwork">("song");
+  const [tab, setTab] = React.useState<"song" | "artwork" | "name">("song");
+  const [songName, setSongName] = React.useState("");
+  const [artistName, setArtistName] = React.useState("");
   const [tracks, setTracks] = React.useState<TrackSummary[] | null>(null);
   const [query, setQuery] = React.useState("");
   const [picked, setPicked] = React.useState<string | null>(null);
@@ -36,6 +38,8 @@ export function ChangeSongDialog({
   React.useEffect(() => {
     if (!submission) return;
     setTab("song");
+    setSongName(submission.songName);
+    setArtistName(submission.artistName);
     setPicked(null);
     setQuery("");
     setError(null);
@@ -111,7 +115,7 @@ export function ChangeSongDialog({
             changed it.
           </p>
           <div role="tablist" className="mt-4 inline-flex rounded-lg border border-zinc-800 p-0.5">
-            {(["song", "artwork"] as const).map((t) => (
+            {(["song", "name", "artwork"] as const).map((t) => (
               <button
                 key={t}
                 role="tab"
@@ -121,7 +125,7 @@ export function ChangeSongDialog({
                   tab === t ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
                 }`}
               >
-                {t === "song" ? "Swap song" : "Artwork"}
+                {t === "song" ? "Swap song" : t === "name" ? "Name" : "Artwork"}
               </button>
             ))}
           </div>
@@ -212,6 +216,68 @@ export function ChangeSongDialog({
               </button>
             </div>
           </>
+        ) : tab === "name" ? (
+          <form
+            className="p-5 space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const song = songName.trim();
+              const artist = artistName.trim();
+              if (!song || !artist) {
+                setError("Song name and artist name can't be empty.");
+                return;
+              }
+              run(
+                () => api.submissions.renameSong(submission.id, { songName: song, artistName: artist }),
+                `Saved. The host now sees "${song}" by ${artist}.`,
+              );
+            }}
+          >
+            <p className="text-sm text-zinc-400">
+              Fix how this song shows in {submission.stationName}&apos;s queue, player and stream overlays. It only changes
+              this submission, not the track in your library.
+            </p>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-zinc-300">Song name</span>
+              <input
+                value={songName}
+                onChange={(e) => setSongName(e.target.value)}
+                maxLength={200}
+                required
+                disabled={busy}
+                className="w-full h-10 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 focus:outline-none focus:border-violet-500"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-zinc-300">Artist name</span>
+              <input
+                value={artistName}
+                onChange={(e) => setArtistName(e.target.value)}
+                maxLength={200}
+                required
+                disabled={busy}
+                className="w-full h-10 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 focus:outline-none focus:border-violet-500"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-sm text-rose-400">
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={
+                busy ||
+                !songName.trim() ||
+                !artistName.trim() ||
+                (songName.trim() === submission.songName && artistName.trim() === submission.artistName)
+              }
+              className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 text-white text-sm font-bold hover:bg-violet-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              Save names
+            </button>
+          </form>
         ) : (
           <div className="p-5 space-y-4">
             <p className="text-sm text-zinc-400">

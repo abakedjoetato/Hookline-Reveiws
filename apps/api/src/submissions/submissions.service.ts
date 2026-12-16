@@ -202,6 +202,30 @@ export class SubmissionsService {
     return { success: true };
   }
 
+  /**
+   * Rename a waiting song as it shows in this host's queue, player and
+   * overlays. Only this queued song changes, not the track in the library.
+   */
+  async renameSong(userId: string, submissionId: string, input: { songName?: string; artistName?: string }) {
+    const sub = await this.editableSubmission(userId, submissionId);
+    if (!sub.trackSnapshot) throw new ConflictException("This song can't be renamed. Try swapping it instead.");
+    const songName = input.songName?.trim() || sub.trackSnapshot.songName;
+    const artistName = input.artistName?.trim() || sub.trackSnapshot.artistName;
+    if (songName === sub.trackSnapshot.songName && artistName === sub.trackSnapshot.artistName) {
+      return { success: true, songName, artistName };
+    }
+    const changes = [
+      songName !== sub.trackSnapshot.songName ? `song name to "${songName}"` : null,
+      artistName !== sub.trackSnapshot.artistName ? `artist name to "${artistName}"` : null,
+    ].filter(Boolean);
+    const revision = await this.prisma.$transaction(async (tx) => {
+      await tx.submissionTrackSnapshot.update({ where: { submissionId: sub.id }, data: { songName, artistName } });
+      return this.announceChange(tx, sub, userId, `Artist changed the ${changes.join(" and ")}`);
+    });
+    this.events?.emit(sub.liveSessionId, "queue.songChanged", { queueRevision: revision, entryId: sub.queueEntry!.id });
+    return { success: true, songName, artistName };
+  }
+
   async createSubmission(
     userId: string,
     liveSessionId: string,

@@ -1202,6 +1202,13 @@ export * from "./music-links";
 export const swapSubmissionSongSchema = z.object({
   sourceTrackId: z.string().uuid(),
 });
+/** Rename a waiting song as it shows in the host's queue (song name, artist name, or both) */
+export const renameSubmissionSchema = z
+  .object({
+    songName: z.string().trim().min(1, "Song name can't be empty").max(200).optional(),
+    artistName: z.string().trim().min(1, "Artist name can't be empty").max(200).optional(),
+  })
+  .refine((v) => v.songName !== undefined || v.artistName !== undefined, { message: "Nothing to change" });
 export const changeSubmissionArtworkSchema = z.object({
   /** Uploaded image key (purpose "submission-artwork"), or null to use the track's own artwork */
   imageKey: z.string().max(500).nullable(),
