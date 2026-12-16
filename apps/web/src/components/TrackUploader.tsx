@@ -73,6 +73,12 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
   const [error, setError] = React.useState<string | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  // iPhone / iPad (iPadOS reports itself as a Mac with a touch screen)
+  const [isIOS, setIsIOS] = React.useState(false);
+  React.useEffect(() => {
+    const ua = navigator.userAgent;
+    setIsIOS(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+  }, []);
 
   React.useEffect(() => {
     api.artists.list().then((list) => {
@@ -332,6 +338,12 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
           <p className="text-xs text-zinc-500 mt-1">
             MP3, WAV, FLAC, AAC, M4A or OGG, up to 75 MB
           </p>
+          {isIOS && (
+            <p className="mt-3 max-w-xs text-center text-[11px] leading-snug text-violet-200/80">
+              On iPhone: tap <span className="font-semibold">Browse</span> at the bottom, then open the folder your songs are in
+              (like <span className="font-semibold">Downloads</span>). Recents only shows files you opened lately.
+            </p>
+          )}
           <input
             ref={fileInputRef}
             type="file"

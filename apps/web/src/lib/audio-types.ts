@@ -14,7 +14,15 @@ const BY_EXTENSION: Record<string, string> = {
 };
 
 export const AUDIO_ACCEPT = [
-  ...Object.keys(BY_EXTENSION).map((ext) => `.${ext}`),
+  // Audio-only types. Left out on purpose: "audio/mp4" and WebM, which an
+  // iPhone also matches to video files, so videos showed up in the picker.
+  // M4A files are still covered by ".m4a" and "audio/x-m4a".
+  ".mp3",
+  ".wav",
+  ".flac",
+  ".aac",
+  ".m4a",
+  ".ogg",
   "audio/mpeg",
   "audio/mp3",
   "audio/wav",
@@ -23,14 +31,12 @@ export const AUDIO_ACCEPT = [
   "audio/flac",
   "audio/x-flac",
   "audio/aac",
-  "audio/mp4",
   "audio/x-m4a",
   "audio/m4a",
   "audio/ogg",
-  "audio/webm",
 ].join(",");
 
-const ALLOWED = new Set(AUDIO_ACCEPT.split(",").filter((t) => t.includes("/")));
+const ALLOWED = new Set([...AUDIO_ACCEPT.split(",").filter((t) => t.includes("/")), "audio/mp4", "audio/webm"]);
 
 function extensionOf(name: string): string {
   return (name.split(".").pop() || "").toLowerCase();
