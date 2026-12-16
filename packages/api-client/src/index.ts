@@ -309,9 +309,10 @@ export class ApiClient {
     changeArtwork: (submissionId: string, imageKey: string | null) =>
       this.patch<{ success: boolean }>(`/submissions/${submissionId}/artwork`, { imageKey }),
 
-    getMine: () =>
+    /** Your songs (sent by you or under your artist); pass a live to get just that one */
+    getMine: (liveSessionId?: string) =>
       this.get<import("@platform/types").UserSubmissionSummary[]>(
-        "/submissions/mine",
+        liveSessionId ? `/submissions/mine?liveSessionId=${liveSessionId}` : "/submissions/mine",
       ),
 
     /** Backed out of Stripe's checkout page: release the unpaid songs now. */

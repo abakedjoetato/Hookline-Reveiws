@@ -8,6 +8,7 @@ import {
   UseGuards,
   Req,
   Headers,
+  Query,
   BadRequestException,
   ParseUUIDPipe,
 } from "@nestjs/common";
@@ -24,9 +25,11 @@ import { changeSubmissionArtworkSchema, swapSubmissionSongSchema } from "@platfo
 export class UserSubmissionsController {
   constructor(private readonly submissionsService: SubmissionsService) {}
 
+  /** Your songs (sent by you or under your artist); ?liveSessionId= for one live */
   @Get("mine")
-  async getMySubmissions(@Req() req: RequestWithUser) {
-    return this.submissionsService.getMySubmissions(req.user.id);
+  async getMySubmissions(@Req() req: RequestWithUser, @Query("liveSessionId") liveSessionId?: string) {
+    const live = liveSessionId && /^[0-9a-f-]{36}$/i.test(liveSessionId) ? liveSessionId : undefined;
+    return this.submissionsService.getMySubmissions(req.user.id, live);
   }
 
   /** Backed out of Stripe's checkout page: release the unpaid songs now. */

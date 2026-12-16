@@ -24,6 +24,8 @@ interface PublicQueueViewProps {
   hidden?: boolean;
   /** Highlights the viewer's own submissions, when known. */
   highlightIds?: Set<string>;
+  /** Buttons for the viewer's own songs (change, upgrade) */
+  ownActions?: (queueEntryId: string) => React.ReactNode;
 }
 
 function formatDuration(seconds: number) {
@@ -58,6 +60,7 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
   platformLabel = "the stream",
   hidden,
   highlightIds,
+  ownActions,
 }) => {
   const [boosting, setBoosting] = React.useState<PublicQueueEntry | null>(null);
   const [reporting, setReporting] = React.useState<PublicQueueEntry | null>(null);
@@ -167,6 +170,7 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
                   <Clock className="h-3 w-3" />
                   {formatDuration(entry.durationSeconds)}
                 </span>
+                {mine && ownActions?.(entry.id)}
                 {!mine && (
                   <button
                     type="button"

@@ -1,5 +1,5 @@
 import { queuePositions } from "../live-sessions/queue-position";
-import { OWNERSHIP_INCLUDE, ownsSong } from "./song-ownership";
+import { OWNERSHIP_INCLUDE, ownedSongsWhere, ownsSong } from "./song-ownership";
 import { appendQueueEvent } from "../live-sessions/queue-events";
 import {
   Injectable,
@@ -762,7 +762,8 @@ export class SubmissionsService {
       include: { queueEntry: true, priorityTierSnapshot: true, liveSession: true, ...OWNERSHIP_INCLUDE },
     });
     if (!submission) throw new NotFoundException("Submission not found");
-    if (mode === "own" && submission.submittingUserId !== userId) {
+    // Your own song: you sent it, or it's under your track or artist
+    if (mode === "own" && !ownsSong(userId, submission)) {
       throw new ForbiddenException("Forbidden: You do not own this submission");
     }
     // Boosting is for other people's songs; your own move up from My Submissions
@@ -1063,9 +1064,11 @@ export class SubmissionsService {
 
   async getMySubmissions(
     userId: string,
+    liveSessionId?: string,
   ): Promise<import("@platform/types").UserSubmissionSummary[]> {
     const submissions = await this.prisma.submission.findMany({
-      where: { submittingUserId: userId },
+      // Songs you sent, and songs sent under your artist (you can change those)
+      where: { ...ownedSongsWhere(userId), ...(liveSessionId ? { liveSessionId } : {}) },
       orderBy: { submittedAt: "desc" },
       include: {
         liveSession: {
