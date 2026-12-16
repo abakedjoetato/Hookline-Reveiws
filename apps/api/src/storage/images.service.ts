@@ -125,13 +125,24 @@ export class ImagesService {
   }
 
   /** Signed download link for a public picture, or null if it isn't one. */
-  async resolvePublic(objectKey: string): Promise<string | null> {
+  /** The storage key for a public picture link, or null if it isn't one */
+  publicImageKey(objectKey: string): string | null {
     const valid =
       objectKey.startsWith(`${PUBLIC_IMAGE_PREFIX}/`) &&
       !objectKey.includes("..") &&
       /^[A-Za-z0-9/_.-]+$/.test(objectKey);
-    if (!valid) return null;
-    if (!(await this.storage.verifyObjectExists(objectKey))) return null;
-    return this.storage.createPresignedDownload(objectKey, 60 * 60);
+    return valid ? objectKey : null;
+  }
+
+  async resolvePublic(objectKey: string): Promise<string | null> {
+    const key = this.publicImageKey(objectKey);
+    if (!key) return null;
+    if (!(await this.storage.verifyObjectExists(key))) return null;
+    return this.storage.createPresignedDownload(key, 60 * 60);
+  }
+
+  /** The storage service, for sending pictures to the browser directly */
+  get store(): StorageService {
+    return this.storage;
   }
 }

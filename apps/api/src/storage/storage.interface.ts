@@ -30,4 +30,14 @@ export interface StorageService {
   deleteObject(objectKey: string): Promise<void>;
 
   verifyObjectExists(objectKey: string): Promise<boolean>;
+
+  /** Reads a stored file (null when it doesn't exist), to send it to the browser directly */
+  getObject?(objectKey: string): Promise<StoredObject | null>;
+}
+
+export interface StoredObject {
+  body: NodeJS.ReadableStream;
+  contentType: string;
+  contentLength?: number;
+  eTag?: string;
 }
