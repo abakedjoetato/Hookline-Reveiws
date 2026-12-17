@@ -25,7 +25,6 @@ import {
   X,
   Sparkles,
   Lock,
-  Compass,
   DollarSign,
 } from "lucide-react";
 import { Role } from "@platform/types";

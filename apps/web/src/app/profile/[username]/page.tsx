@@ -14,7 +14,6 @@ import {
   Globe,
   MapPin,
   Calendar,
-  Sparkles,
   Play,
   Pause,
   Clock,
@@ -36,7 +35,7 @@ export default function PublicUserProfilePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [copiedLink, setCopiedLink] = React.useState(false);
   const [playingTrackId, setPlayingTrackId] = React.useState<string | null>(null);
-  const [audioUrl, setAudioUrl] = React.useState<string | null>(null);
+  const [, setAudioUrl] = React.useState<string | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
   React.useEffect(() => {

@@ -34,6 +34,8 @@ jobs:
         run: npm run db:deploy
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Lint
+        run: npx turbo run lint
       - name: Typecheck
         run: npx turbo run typecheck --filter=api --filter=worker --filter=web
       - name: Unit and database tests

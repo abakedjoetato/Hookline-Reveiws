@@ -1,13 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import {
-  Dialog,
-  Button,
-  Badge,
-  Card,
-} from "@platform/ui";
+import { Dialog, Button, Badge } from "@platform/ui";
 import { UpgradeOptions, UserSubmissionSummary } from "@platform/types";
 
 type UpgradeOption = UpgradeOptions["options"][number];
@@ -23,16 +17,7 @@ function reasonText(reason: string): string {
   };
   return map[reason] ?? reason.replace(/_/g, " ").toLowerCase();
 }
-import {
-  Sparkles,
-  Music,
-  CheckCircle2,
-  AlertCircle,
-  ShieldCheck,
-  CreditCard,
-  Loader2,
-  Info,
-} from "lucide-react";
+import { Sparkles, Music, CheckCircle2, AlertCircle, CreditCard, Loader2, Info } from "lucide-react";
 import { api } from "../lib/api";
 
 interface UpgradeModalProps {

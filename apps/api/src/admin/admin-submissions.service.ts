@@ -4,7 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from "@nestjs/common";
-import { PrismaClient, generateUuidV7 } from "@platform/database";
+import { PrismaClient } from "@platform/database";
 import {
   QueueStatus,
   AdminSubmissionFilterDto,

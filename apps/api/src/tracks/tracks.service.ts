@@ -1,10 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  Inject,
-} from "@nestjs/common";
+import { Injectable, NotFoundException, BadRequestException, Inject } from "@nestjs/common";
 import { TrackRepository } from "./track.repository";
 import { TrackMediaRepository } from "./track-media.repository";
 import { TrackArtworkRepository } from "./track-artwork.repository";
@@ -326,7 +320,7 @@ export class TracksService {
       throw new NotFoundException("Track not found");
     }
 
-    let dataToUpdate: any = { ...dto };
+    const dataToUpdate: any = { ...dto };
     delete dataToUpdate.artistName;
 
     if (dto.artistName) {
@@ -431,12 +425,9 @@ export class TracksService {
       throw new NotFoundException("Track not found");
     }
 
-    let media = undefined;
-    if (versionId) {
-      media = track.mediaVersions.find((m) => m.id === versionId);
-    } else {
-      media = track.mediaVersions.find((m) => m.isCurrent);
-    }
+    const media = versionId
+      ? track.mediaVersions.find((m) => m.id === versionId)
+      : track.mediaVersions.find((m) => m.isCurrent);
 
     if (!media || media.processingState !== ProcessingState.READY) {
       throw new BadRequestException("Track media is not ready for download");

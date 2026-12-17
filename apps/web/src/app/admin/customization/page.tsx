@@ -16,7 +16,7 @@ function siteAssetTarget(assetType: "logo" | "favicon" | "artwork") {
     return { uploadUrl: t.uploadUrl, result: t.assetUrl };
   };
 }
-import { ThemeTokens, AdminCustomizationConfig, Role } from "@platform/types";
+import { ThemeTokens, Role } from "@platform/types";
 import {
   Palette,
   ArrowLeft,
@@ -30,7 +30,6 @@ import {
   Eye,
   Sliders,
   Shield,
-  Layers,
 } from "lucide-react";
 
 const PRESETS: { name: string; tokens: ThemeTokens }[] = [
@@ -119,7 +118,7 @@ export default function AdminCustomizationPage() {
   const [defaultArtworkUrl, setDefaultArtworkUrl] = useState("");
   const [tokens, setTokens] = useState<ThemeTokens>(PRESETS[0].tokens);
 
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 

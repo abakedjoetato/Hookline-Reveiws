@@ -3,25 +3,13 @@ import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vites
 import { LiveSessionsService } from "../live-sessions.service";
 import { QueueOrderingService } from "../queue-ordering/queue-ordering.service";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
-import {
-  ForbiddenException,
-  ConflictException,
-  NotFoundException,
-  BadRequestException,
-} from "@nestjs/common";
-import {
-  LiveSessionStatus,
-  StreamingPlatform,
-  QueueStatus,
-} from "@platform/types";
+import { ForbiddenException } from "@nestjs/common";
+import { LiveSessionStatus, StreamingPlatform } from "@platform/types";
 import { LiveSessionsEventService } from "../live-sessions-event.service";
 
 describe("LiveSessionsService", () => {
-  let service: LiveSessionsService;
+  let _service: LiveSessionsService;
   let prisma: PrismaClient;
-
-  // Use a transaction testing approach for tests touching the real database
-  let dbTransaction: any;
 
   beforeAll(async () => {
     prisma = new PrismaClient();
@@ -44,7 +32,7 @@ describe("LiveSessionsService", () => {
       ],
     }).compile();
 
-    service = module.get<LiveSessionsService>(LiveSessionsService);
+    _service = module.get<LiveSessionsService>(LiveSessionsService);
   });
 
   describe("createLiveSession", () => {
@@ -101,7 +89,7 @@ describe("LiveSessionsService", () => {
     it("should throw ForbiddenException if user is not a host", async () => {
       const prismaMock = {
         $transaction: vi.fn(async (cb) => cb(prismaMock)),
-        $queryRaw: vi.fn().mockImplementation((query) => {
+        $queryRaw: vi.fn().mockImplementation(() => {
           return [];
         }),
       };

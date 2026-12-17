@@ -10,7 +10,6 @@ import { StripeService } from "../../payments/stripe.service";
 
 describe("SubmissionsService", () => {
   let service: SubmissionsService;
-  let eligibilityService: SubmissionEligibilityService;
 
   const mockPrisma = {
     user: { findUnique: vi.fn().mockResolvedValue({ email: "fan@example.com" }) },
@@ -130,9 +129,6 @@ describe("SubmissionsService", () => {
     }).compile();
 
     service = module.get<SubmissionsService>(SubmissionsService);
-    eligibilityService = module.get<SubmissionEligibilityService>(
-      SubmissionEligibilityService,
-    );
     vi.clearAllMocks();
   });
 

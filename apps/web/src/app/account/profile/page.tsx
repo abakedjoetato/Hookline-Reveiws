@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
 import { ImageUpload, pictureTarget } from "@/components/ImageUpload";
-import { User, ArrowLeft, CheckCircle2, AlertCircle, Save, Globe, Music2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, AlertCircle, Save, Music2 } from "lucide-react";
 
 export default function AccountProfilePage() {
   const { user, updateProfile, isLoading } = useAuth();

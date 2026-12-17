@@ -115,7 +115,7 @@ Select.displayName = "Select";
 // ============================================================================
 // 4. Checkbox Component
 // ============================================================================
-export interface CheckboxProps extends React.InputHTMLAttributes<HTMLInputElement> {}
+export type CheckboxProps = React.InputHTMLAttributes<HTMLInputElement>;
 
 export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
   ({ className, ...props }, ref) => {

@@ -1,29 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Button, Badge, Card } from "@platform/ui";
 import {
   PublicLiveSessionDetail,
   PublicQueueEntry,
   TopSupportersResponse,
 } from "@platform/types";
-import {
-  Radio,
-  ExternalLink,
-  Send,
-  Sparkles,
-  RefreshCw,
-  AlertCircle,
-  Loader2,
-  Wifi,
-  WifiOff,
-  User,
-  ArrowLeft,
-  Tv,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { Send, RefreshCw, AlertCircle, Loader2, Wifi, WifiOff, ArrowLeft, Tv } from "lucide-react";
 import Link from "next/link";
 import { api } from "../../../lib/api";
 import { useLiveSocket } from "../../../hooks/useLiveSocket";
@@ -33,7 +18,6 @@ import { TopSupportersCard } from "../../../components/TopSupportersCard";
 
 export default function PublicSessionPage() {
   const params = useParams();
-  const router = useRouter();
   const sessionId = params?.id as string;
 
   const [session, setSession] = React.useState<PublicLiveSessionDetail | null>(null);
@@ -71,7 +55,7 @@ export default function PublicSessionPage() {
   };
 
   // Socket connection to session:PUBLIC:${sessionId}
-  const { isConnected, socketError } = useLiveSocket(sessionId, {
+  const { isConnected } = useLiveSocket(sessionId, {
     onReconcile: () => {
       fetchSessionData(true);
     },

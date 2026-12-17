@@ -6,13 +6,11 @@ import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
 import { UserSessionInfo, SecurityEventLog } from "@platform/types";
 import {
-  Lock,
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
   KeyRound,
   Laptop,
-  Shield,
   Trash2,
   LogOut,
   Activity,

@@ -3,7 +3,7 @@
 import { AUDIO_ACCEPT, audioMimeFor, isAudioFile } from "@/lib/audio-types";
 import { IMAGE_SIZE_HINT, imageTooBig } from "@/lib/image-limits";
 import * as React from "react";
-import { Button, Input, Checkbox, Card, Badge } from "@platform/ui";
+import { Button, Input, Checkbox } from "@platform/ui";
 import { UploadCloud, Music, CheckCircle2, AlertCircle, Loader2, X, Sparkles, Link2, FileAudio } from "lucide-react";
 import { detectTrackLink, SUPPORTED_TRACK_LINK_LABELS } from "@platform/validation";
 import { PlatformIcon } from "./MusicLink";

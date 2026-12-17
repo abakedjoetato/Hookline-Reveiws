@@ -16,7 +16,7 @@ export async function GET() {
   };
 
   const origin = process.env.BUILD_API_ORIGIN || "";
-  let apiHost: string | null = null;
+  let apiHost: string | null;
   try {
     apiHost = new URL(origin).host;
   } catch {

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Button, ErrorState } from "@platform/ui";
+import { ErrorState } from "@platform/ui";
 
 export default function ErrorBoundary({
   error,

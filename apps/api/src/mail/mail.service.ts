@@ -94,7 +94,9 @@ export class NodemailerMailDeliveryService implements MailDeliveryService {
         `Failed to send email to ${to} (Subject: ${subject})`,
         error instanceof Error ? error.stack : String(error),
       );
-      throw new Error(`Failed to deliver email: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`Failed to deliver email: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error,
+      });
     }
   }
 }

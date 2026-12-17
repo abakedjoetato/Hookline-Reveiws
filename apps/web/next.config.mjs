@@ -31,7 +31,9 @@ const securityHeaders = [
 const nextConfig = {
   output: "standalone",
   // Trace dependencies from the monorepo root so workspace packages are bundled
-  experimental: { outputFileTracingRoot: path.join(here, "../..") },
+  outputFileTracingRoot: path.join(here, "../.."),
+  // Turbopack (the default bundler) needs the same monorepo root
+  turbopack: { root: path.join(here, "../..") },
   poweredByHeader: false,
   // The API address the /api rewrites were built with, for the /version check
   env: { BUILD_API_ORIGIN: apiOrigin },

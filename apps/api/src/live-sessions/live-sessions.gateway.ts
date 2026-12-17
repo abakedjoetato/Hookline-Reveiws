@@ -8,7 +8,6 @@ import {
   ConnectedSocket,
 } from "@nestjs/websockets";
 import { Server, Socket } from "socket.io";
-import { UseFilters } from "@nestjs/common";
 import { SessionService } from "../auth/services/session.service";
 import { parse as parseCookie } from "cookie";
 import { LiveSessionsService } from "./live-sessions.service";
@@ -71,7 +70,7 @@ export class LiveSessionsGateway
     }
   }
 
-  handleDisconnect(client: Socket) {
+  handleDisconnect(_client: Socket) {
   }
 
   @SubscribeMessage("join-session")

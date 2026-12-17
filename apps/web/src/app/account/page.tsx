@@ -10,15 +10,10 @@ import {
   Settings,
   Music,
   ListMusic,
-  ExternalLink,
   Mail,
   CheckCircle2,
-  Calendar,
-  Globe,
-  Radio,
   Sparkles,
 } from "lucide-react";
-import { Badge } from "@platform/ui";
 import { Role } from "@platform/types";
 
 export default function AccountOverviewPage() {

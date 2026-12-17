@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { LiveSessionsService } from "../live-sessions.service";
-import { LiveSessionsEventService } from "../live-sessions-event.service";
-import { LiveSessionsGateway } from "../live-sessions.gateway";
 import { LiveSessionStatus, QueueStatus, StreamingPlatform } from "@platform/types";
 
 describe("LiveSessionsService - Public Read Endpoints", () => {
