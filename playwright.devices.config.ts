@@ -11,7 +11,7 @@ const phone = { testIgnore: /\.setup\.ts$/, dependencies: ["setup"] };
 export default defineConfig({
   testDir: "./e2e/devices",
   fullyParallel: false,
-  workers: process.env.CI ? 4 : 2,
+  workers: 2,
   retries: 0,
   timeout: 90_000,
   reporter: [["list"], ["json", { outputFile: "device-results/report.json" }]],
