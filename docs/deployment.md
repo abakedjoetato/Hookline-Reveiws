@@ -45,7 +45,7 @@ Every dependency is configured by environment variables, so you can remove a con
 | Redis (Upstash, ElastiCache) | `REDIS_URL` |
 | Storage (AWS S3, Cloudflare R2) | `S3_ENDPOINT` (blank for AWS), `S3_PUBLIC_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_FORCE_PATH_STYLE` |
 
-The bucket must stay **private**, with CORS allowing `PUT` and `GET` from `https://SITE_DOMAIN`.
+The bucket must stay **private**, with CORS allowing `PUT` and `GET` from `https://SITE_DOMAIN`. The API sets this rule itself at startup from `S3_CORS_ORIGINS` (or `CORS_ALLOWED_ORIGINS`), and adds the `www.`/plain twin of each address, so a site that answers on both `example.com` and `www.example.com` can upload from either. If the API logs "Could not apply bucket CORS", set the rule in your storage provider's dashboard instead, or browser uploads will fail.
 
 Platforms such as Railway, Render or Fly.io can run the same images: build each target, run `migrate` as a release/pre-deploy command, and route `/api/*` and `/socket.io/*` to the API (or set `API_INTERNAL_URL` at web build time so the web server proxies them).
 

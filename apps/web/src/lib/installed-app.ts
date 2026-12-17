@@ -42,6 +42,10 @@ type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ 
 let deferred: PromptEvent | null = null;
 const listeners = new Set<() => void>();
 if (typeof window !== "undefined") {
+  // Chrome can offer installing before this code loads; the boot script in
+  // layout.tsx keeps that early offer here so it isn't lost
+  const early = (window as any).__qtInstallPrompt as PromptEvent | undefined;
+  if (early) deferred = early;
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault(); // we show our own button
     deferred = e as PromptEvent;
@@ -57,16 +61,22 @@ const isIOS = () =>
   typeof navigator !== "undefined" &&
   (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
+const isAndroid = () => typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
+
 /**
  * Whether we can offer "Install app": Android/desktop Chrome and Edge give a
  * prompt; iPhone needs Share → Add to Home Screen, so we explain that instead.
+ * Android browsers that give no prompt (Firefox, or Chrome before it decides
+ * to) get the menu steps instead (`android`).
  */
 export function useInstallPrompt() {
   const installed = useInstalledApp();
   const [, force] = React.useReducer((n: number) => n + 1, 0);
   const [ios, setIos] = React.useState(false);
+  const [android, setAndroid] = React.useState(false);
   React.useEffect(() => {
     setIos(isIOS());
+    setAndroid(isAndroid());
     listeners.add(force);
     return () => {
       listeners.delete(force);
@@ -80,5 +90,11 @@ export function useInstallPrompt() {
     force();
     return outcome === "accepted";
   }, []);
-  return { installed, canPrompt: Boolean(deferred), ios: ios && !installed, install };
+  return {
+    installed,
+    canPrompt: Boolean(deferred),
+    ios: ios && !installed,
+    android: android && !installed && !deferred,
+    install,
+  };
 }

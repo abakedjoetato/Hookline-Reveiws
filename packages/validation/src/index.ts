@@ -1197,6 +1197,7 @@ export type AdminStationSettingsInput = z.infer<
 >;
 
 export * from "./music-links";
+export * from "./uploads";
 
 // Artists changing a song that's waiting in a queue
 export const swapSubmissionSongSchema = z.object({

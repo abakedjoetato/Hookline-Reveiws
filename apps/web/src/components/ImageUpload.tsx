@@ -1,6 +1,7 @@
 "use client";
 
-import { IMAGE_SIZE_HINT, imageTooBig } from "@/lib/image-limits";
+import { IMAGE_SIZE_HINT } from "@/lib/image-limits";
+import { prepareImage, progressLabel, putFile } from "@/lib/upload";
 import * as React from "react";
 import { ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
 
@@ -51,6 +52,7 @@ export function ImageUpload({
   const [preview, setPreview] = React.useState<string | null>(value || null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [progress, setProgress] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     if (!busy) setPreview(value || null);
@@ -58,28 +60,17 @@ export function ImageUpload({
 
   const pick = () => inputRef.current?.click();
 
-  const handleFile = async (file: File) => {
+  const handleFile = async (picked: File) => {
     setError(null);
-    if (!accept.split(",").includes(file.type)) {
-      setError(accept === ACCEPT ? "Use a PNG, JPG, WebP or GIF image" : "That file type isn't supported here");
-      return;
-    }
-    const tooBig = imageTooBig(file);
-    if (tooBig) {
-      setError(tooBig);
-      return;
-    }
-    const local = URL.createObjectURL(file);
-    setPreview(local);
     setBusy(true);
+    setProgress(null);
     try {
+      // Big phone photos, HEIC photos and odd file types are converted first
+      const file = await prepareImage(picked, accept.split(","));
+      const local = URL.createObjectURL(file);
+      setPreview(local);
       const target = await getTarget(file);
-      const res = await fetch(target.uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": file.type },
-      });
-      if (!res.ok) throw new Error("Upload failed. Try again.");
+      await putFile(target.uploadUrl, file, file.type, setProgress);
       if (target.finish) await target.finish();
       onChange(target.result, local);
     } catch (err: any) {
@@ -87,6 +78,7 @@ export function ImageUpload({
       setPreview(value || null);
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -191,7 +183,9 @@ export function ImageUpload({
             </button>
           )}
         </div>
-        <p className="text-[11px] text-zinc-500">{IMAGE_SIZE_HINT}</p>
+        <p className="text-[11px] text-zinc-500" aria-live="polite">
+          {busy ? progressLabel(label, progress) : IMAGE_SIZE_HINT}
+        </p>
         {error && <p className="text-[11px] text-rose-400">{error}</p>}
       </div>
 

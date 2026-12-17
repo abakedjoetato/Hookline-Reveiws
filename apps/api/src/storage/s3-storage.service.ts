@@ -17,6 +17,7 @@ import {
   StoredObject,
 } from "./storage.interface";
 import * as path from "path";
+import { withSisterOrigins } from "@platform/validation";
 
 @Injectable()
 export class S3StorageService implements StorageService, OnModuleInit {
@@ -79,16 +80,16 @@ export class S3StorageService implements StorageService, OnModuleInit {
   /**
    * Browsers PUT uploads straight to the bucket, so it needs a CORS rule for
    * the web origin(s). Applied at startup from S3_CORS_ORIGINS (comma list,
-   * falls back to CORS_ALLOWED_ORIGINS). Failure is logged, never fatal.
+   * falls back to CORS_ALLOWED_ORIGINS), plus the www/plain twin of each.
+   * Failure is logged, never fatal.
    */
   private async applyBucketCors() {
     if (process.env.NODE_ENV === "test") return;
-    const origins = (
-      process.env.S3_CORS_ORIGINS || process.env.CORS_ALLOWED_ORIGINS || ""
-    )
-      .split(",")
-      .map((o) => o.trim())
-      .filter(Boolean);
+    // A site on both example.com and www.example.com needs both here, or
+    // uploads fail for whoever is on the address that isn't listed
+    const origins = withSisterOrigins(
+      (process.env.S3_CORS_ORIGINS || process.env.CORS_ALLOWED_ORIGINS || "").split(","),
+    );
     if (origins.length === 0) return;
     try {
       await this.s3Client.send(

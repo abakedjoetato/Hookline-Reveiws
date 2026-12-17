@@ -16,7 +16,7 @@ import { AppModule } from "./app.module";
 import helmet from "helmet";
 import { createLogger } from "@platform/logger";
 import { APP_PORTS } from "@platform/config";
-import { validateApiEnv } from "@platform/validation";
+import { validateApiEnv, withSisterOrigins } from "@platform/validation";
 import { randomUUID } from "crypto";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { RedisIoAdapter } from "./common/redis-io.adapter";
@@ -61,10 +61,10 @@ async function bootstrap() {
   // 1. Security Headers & CORS (Using an explicit environment-defined allowlist)
   app.use(helmet());
 
-  const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || "http://localhost:3000")
-    .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean);
+  // Each listed site plus its www/plain twin (example.com and www.example.com)
+  const allowedOrigins = withSisterOrigins(
+    (process.env.CORS_ALLOWED_ORIGINS || "http://localhost:3000").split(","),
+  );
 
   app.enableCors({
     origin: allowedOrigins,

@@ -1,7 +1,9 @@
 "use client";
 
 import { AUDIO_ACCEPT, audioMimeFor, isAudioFile } from "@/lib/audio-types";
-import { IMAGE_SIZE_HINT, imageTooBig } from "@/lib/image-limits";
+import { IMAGE_SIZE_HINT } from "@/lib/image-limits";
+import { prepareImage, progressLabel, putFile } from "@/lib/upload";
+import { InAppBrowserNotice } from "./InAppBrowserNotice";
 import * as React from "react";
 import { Button, Input, Checkbox } from "@platform/ui";
 import { UploadCloud, Music, CheckCircle2, AlertCircle, Loader2, X, Sparkles, Link2, FileAudio } from "lucide-react";
@@ -24,33 +26,30 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
   const [artworkPreview, setArtworkPreview] = React.useState<string | null>(null);
   const artworkInputRef = React.useRef<HTMLInputElement>(null);
 
-  const pickArtwork = (f: File) => {
-    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(f.type)) {
-      setError("Artwork must be a PNG, JPG, WebP or GIF image");
-      return;
+  const pickArtwork = async (picked: File) => {
+    try {
+      // Big phone photos, HEIC photos and odd file types are converted first
+      const f = await prepareImage(picked);
+      setError(null);
+      setArtworkFile(f);
+      setArtworkPreview(URL.createObjectURL(f));
+    } catch (err: any) {
+      setError(err?.message ? `Artwork: ${err.message}` : "Artwork must be a PNG, JPG, WebP or GIF image");
     }
-    const tooBig = imageTooBig(f, "Artwork");
-    if (tooBig) {
-      setError(tooBig);
-      return;
-    }
-    setError(null);
-    setArtworkFile(f);
-    setArtworkPreview(URL.createObjectURL(f));
   };
 
   /** Uploads the chosen artwork once the track exists. Never fails the track. */
   const uploadArtwork = async (trackId: string) => {
     if (!artworkFile) return;
     try {
-      setUploadProgress("Uploading artwork…");
+      setUploadProgress(progressLabel("artwork", null));
       const t = await api.tracks.createArtworkUploadUrl(trackId, {
         originalFilename: artworkFile.name,
         mimeType: artworkFile.type,
         fileSize: artworkFile.size,
       });
-      const put = await fetch(t.uploadUrl, { method: "PUT", body: artworkFile, headers: { "Content-Type": artworkFile.type } });
-      if (put.ok) await api.tracks.completeArtworkUpload(trackId, t.artworkUploadIntentId);
+      await putFile(t.uploadUrl, artworkFile, artworkFile.type, (f) => setUploadProgress(progressLabel("artwork", f)));
+      await api.tracks.completeArtworkUpload(trackId, t.artworkUploadIntentId);
     } catch {
       /* the track is saved; artwork can be added later from the library */
     }
@@ -204,9 +203,10 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
     setIsSubmitting(true);
     setError(null);
 
+    let createdTrackId: string | null = null;
     try {
       // Step 1: Request presigned upload URL from API
-      setUploadProgress("Preparing upload intent...");
+      setUploadProgress("Getting ready to upload…");
       const uploadIntent = await api.tracks.createUploadUrl({
         songName: songName.trim(),
         artistName: artistName.trim(),
@@ -219,28 +219,27 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         fileSize: file.size,
       });
 
-      // Step 2: Upload file binary directly to presigned URL
-      setUploadProgress("Uploading audio to secure storage...");
-      const uploadRes = await fetch(uploadIntent.uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: {
-          "Content-Type": audioMimeFor(file),
-        },
-      });
+      createdTrackId = uploadIntent.trackId;
 
-      if (!uploadRes.ok) {
-        throw new Error("Failed to upload audio payload to storage");
-      }
+      // Step 2: Upload the song straight to storage (with progress, and one
+      // retry if a phone's connection drops)
+      setUploadProgress(progressLabel("your song", 0));
+      await putFile(uploadIntent.uploadUrl, file, audioMimeFor(file), (f) =>
+        setUploadProgress(progressLabel("your song", f)),
+      );
 
       // Step 3: Complete upload in API
-      setUploadProgress("Finalizing track and metadata...");
+      setUploadProgress("Finishing up…");
       await api.tracks.completeUpload(uploadIntent.trackId, uploadIntent.uploadIntentId);
+      createdTrackId = null; // the track is saved now
       await uploadArtwork(uploadIntent.trackId);
 
       setUploadProgress("Upload complete!");
       onSuccess();
     } catch (err: any) {
+      // Don't leave a half-made track stuck in the library; trying again makes a new one
+      if (createdTrackId) api.tracks.delete(createdTrackId).catch(() => {});
+      setUploadProgress(null);
       setError(err?.message || "An error occurred during upload. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -249,6 +248,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      <InAppBrowserNotice reason="upload" />
       {/* Upload a file, or paste a link */}
       <div role="tablist" aria-label="How to add your track" className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-zinc-900 border border-zinc-800">
         {(
@@ -539,7 +539,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
-            if (f) pickArtwork(f);
+            if (f) void pickArtwork(f);
           }}
         />
       </div>
