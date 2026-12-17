@@ -95,7 +95,7 @@ export default function AdminReportsPage() {
         <p className="text-sm text-zinc-400">Songs and hosts people have reported. Acting on one closes every open report about it.</p>
       </div>
 
-      <div role="tablist" className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/60 p-1">
+      <div role="tablist" className="inline-flex rounded-xl border glass p-1">
         {(["open", "closed"] as const).map((t) => (
           <button
             key={t}
@@ -119,7 +119,7 @@ export default function AdminReportsPage() {
       ) : (
         <ul className="space-y-3">
           {data.items.map((r) => (
-            <li key={r.id} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
+            <li key={r.id} className="rounded-xl border glass p-4 space-y-3">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">

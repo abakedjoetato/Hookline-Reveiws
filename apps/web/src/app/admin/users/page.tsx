@@ -313,7 +313,7 @@ function UserDrawer({
               )}
 
               {/* Top Host and badges */}
-              <section className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+              <section className="space-y-2 rounded-xl border glass p-4">
                 <UserRecognition userId={detail.id} username={detail.username} />
               </section>
 

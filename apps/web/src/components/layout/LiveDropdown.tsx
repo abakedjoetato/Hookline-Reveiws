@@ -72,7 +72,7 @@ export function LiveDropdown() {
       {isOpen && (
         <div
           id="live-stations-dropdown-panel"
-          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-zinc-800 bg-zinc-900/95 backdrop-blur-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150"
+          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border glass-blur z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150"
         >
           <div className="p-3 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-950/50">
             <div className="flex items-center gap-2">

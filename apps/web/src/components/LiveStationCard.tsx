@@ -85,10 +85,17 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
 
   return (
     <Card
-      className={`flex flex-col justify-between bg-zinc-900/60 transition-all p-4 sm:p-6 space-y-4 ${
-        station.trusted ? `border-amber-400/70 ${GOLD_RING}` : "border-zinc-800 hover:border-zinc-700"
+      className={`qt-lift relative overflow-hidden flex flex-col justify-between p-4 sm:p-6 space-y-4 ${
+        station.trusted ? `border-amber-400/70 ${GOLD_RING}` : ""
       }`}
     >
+      {isLive && (
+        // a thin glowing strip along the top edge of stations that are on air
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/80 to-transparent animate-qt-glow"
+        />
+      )}
       <div className="space-y-3">
         {/* Header Badges */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -107,6 +114,13 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
               ></span>
             </span>
             {isLive ? "ON AIR NOW" : "OFFLINE"}
+            {isLive && (
+              <span className="qt-bars ml-0.5 text-emerald-300/80" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+            )}
           </Badge>
 
           <div className="flex items-center gap-1.5">
@@ -193,11 +207,7 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
           <Button
             variant={isLive ? "primary" : "secondary"}
             size="sm"
-            className={`w-full gap-1.5 min-h-[44px] ${
-              isLive
-                ? "bg-violet-600 hover:bg-violet-500 text-white font-bold"
-                : "bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-            }`}
+            className={`w-full gap-1.5 min-h-[44px] ${isLive ? "font-bold" : "text-zinc-200"}`}
           >
             <Radio className="h-4 w-4" />
             {isLive ? "Submit & see the queue" : "Visit station"}

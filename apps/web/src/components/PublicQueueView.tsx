@@ -76,17 +76,31 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
     : null);
 
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden" aria-label="Live queue">
+    <section className="rounded-2xl border glass overflow-hidden" aria-label="Live queue">
       {/* Now playing on the stream */}
-      <div className="p-4 sm:p-5 border-b border-zinc-800 bg-gradient-to-r from-violet-950/40 to-transparent">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+      <div
+        className={`relative p-4 sm:p-5 border-b border-white/10 bg-gradient-to-r from-violet-600/20 via-fuchsia-600/10 to-cyan-500/10 ${
+          nowPlaying ? "qt-scan" : ""
+        }`}
+      >
+        <p className="text-[11px] font-bold uppercase tracking-wider text-violet-200 flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgb(239_68_68)]" />
           Now playing on {platformLabel}
+          {nowPlaying && (
+            <span className="qt-bars text-cyan-300" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+            </span>
+          )}
         </p>
         {nowPlaying ? (
           <div className="mt-1.5 flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-lg font-bold text-zinc-50 truncate">{nowPlaying.songName}</p>
+              <p className="font-display text-xl font-bold text-zinc-50 truncate [text-shadow:0_0_24px_rgb(167_139_250/0.45)]">
+                {nowPlaying.songName}
+              </p>
               <div className="flex items-center gap-2 mt-0.5">
                 <p className="text-sm text-zinc-300 truncate">{nowPlaying.artistName}</p>
                 <ArtistLinkChip url={nowPlaying.spotifyUrl} artistName={nowPlaying.artistName} size="xs" />
@@ -97,7 +111,7 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
                 href={streamUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-zinc-100 text-zinc-900 text-xs font-bold hover:bg-white"
+                className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-zinc-50 text-zinc-950 text-xs font-bold shadow-[0_0_18px_-4px_rgb(255_255_255/0.6)] hover:bg-white transition-shadow hover:shadow-[0_0_24px_-2px_rgb(34_211_238/0.7)]"
               >
                 <Tv className="h-3.5 w-3.5" /> Listen live
               </a>
@@ -139,11 +153,12 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
             return (
               <li
                 key={entry.id}
-                className={`flex items-center gap-3 rounded-lg px-2.5 py-2 ${
+                style={{ "--i": index } as React.CSSProperties}
+                className={`qt-rise-in flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-white/[0.03] ${
                   mine
-                    ? "bg-violet-500/15 ring-1 ring-violet-500/50"
+                    ? "bg-violet-500/15 ring-1 ring-violet-400/50 shadow-[0_0_20px_-6px_rgb(139_92_246/0.7)]"
                     : entry.status === "NEXT"
-                      ? "bg-zinc-800/60"
+                      ? "bg-cyan-400/[0.06] ring-1 ring-cyan-400/20"
                       : ""
                 }`}
               >

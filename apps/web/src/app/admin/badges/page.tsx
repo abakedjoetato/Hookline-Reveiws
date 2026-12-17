@@ -132,7 +132,7 @@ export default function AdminBadgesPage() {
               <p className="text-sm text-zinc-400">Upload a picture to replace the default design for that level. Reset goes back to the default.</p>
             </div>
             {groupBuiltIn(data.builtIn).map(([category, items]) => (
-              <div key={category} className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
+              <div key={category} className="rounded-xl border glass p-4 space-y-3">
                 <h3 className="text-sm font-bold text-zinc-200">
                   {GROUP_NAME[category] ?? category}
                   <span className="ml-2 text-[10px] font-semibold uppercase text-zinc-500">{AUDIENCE_LABEL[items[0].audience]}</span>
@@ -204,7 +204,7 @@ function CreateBadgeForm({ onCreated, onError }: { onCreated: (name: string) => 
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 flex flex-col sm:flex-row gap-4">
+    <form onSubmit={submit} className="rounded-xl border glass p-4 flex flex-col sm:flex-row gap-4">
       <div className="shrink-0">
         <ImageUpload
           value={preview}
@@ -289,7 +289,7 @@ function CustomBadgeRow({
   const chip = { id: badge.id, category: "custom" as const, label: badge.name, description: badge.description, tier: 3 as const, imageUrl: badge.imageUrl };
 
   return (
-    <li className={`rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3 ${badge.archived ? "opacity-60" : ""}`}>
+    <li className={`rounded-xl border glass p-4 space-y-3 ${badge.archived ? "opacity-60" : ""}`}>
       <div className="flex items-center gap-3 flex-wrap">
         <BadgeIcon badge={chip} size="lg" />
         <div className="min-w-0 flex-1">

@@ -138,7 +138,7 @@ export default function AccountOverviewPage() {
         {/* Artist Identities Card */}
         <Link
           href="/account/artists"
-          className="rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900 hover:border-violet-500/50 p-5 space-y-3 transition-all group"
+          className="rounded-2xl border glass hover:bg-zinc-900 hover:border-violet-500/50 p-5 space-y-3 transition-all group"
         >
           <div className="h-10 w-10 rounded-xl bg-violet-600/20 text-violet-400 flex items-center justify-center group-hover:scale-105 transition-transform">
             <Music className="h-5 w-5" />
@@ -159,7 +159,7 @@ export default function AccountOverviewPage() {
         {/* Profile Card */}
         <Link
           href="/account/profile"
-          className="rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900 hover:border-zinc-700/80 p-5 space-y-3 transition-all group"
+          className="rounded-2xl border glass hover:bg-zinc-900 hover:border-zinc-700/80 p-5 space-y-3 transition-all group"
         >
           <div className="h-10 w-10 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center group-hover:scale-105 transition-transform">
             <User className="h-5 w-5" />
@@ -180,7 +180,7 @@ export default function AccountOverviewPage() {
         {/* Security & Sessions Card */}
         <Link
           href="/account/security"
-          className="rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900 hover:border-zinc-700/80 p-5 space-y-3 transition-all group"
+          className="rounded-2xl border glass hover:bg-zinc-900 hover:border-zinc-700/80 p-5 space-y-3 transition-all group"
         >
           <div className="h-10 w-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform">
             <Lock className="h-5 w-5" />
@@ -201,7 +201,7 @@ export default function AccountOverviewPage() {
         {/* Preferences & Settings Card */}
         <Link
           href="/account/settings"
-          className="rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900 hover:border-zinc-700/80 p-5 space-y-3 transition-all group"
+          className="rounded-2xl border glass hover:bg-zinc-900 hover:border-zinc-700/80 p-5 space-y-3 transition-all group"
         >
           <div className="h-10 w-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center group-hover:scale-105 transition-transform">
             <Settings className="h-5 w-5" />
@@ -221,7 +221,7 @@ export default function AccountOverviewPage() {
       </div>
 
       {/* Quick Artist Shortcuts */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-4">
+      <div className="rounded-2xl border glass p-6 space-y-4">
         <h3 className="font-bold text-sm text-zinc-200 flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-violet-400" />
           <span>Quick Artist Actions</span>

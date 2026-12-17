@@ -41,7 +41,7 @@ export function RateHostCard({ hostname, hostName, onRated }: { hostname: string
   };
 
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 space-y-3">
+    <section className="rounded-2xl border glass p-5 space-y-3">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-base font-black text-zinc-100 flex items-center gap-2">

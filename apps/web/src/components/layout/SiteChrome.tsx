@@ -18,6 +18,12 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      {/* Moving aurora and grid behind every page */}
+      <div className="qt-backdrop" aria-hidden="true">
+        <div className="qt-orb" />
+        <div className="qt-orb" />
+        <div className="qt-orb" />
+      </div>
       <RouteProgress />
       {/* Top Navigation Bar */}
       <Navbar />
@@ -28,10 +34,16 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-zinc-800 bg-zinc-950 py-8 text-sm text-zinc-500">
+      <footer className="relative border-t border-white/10 bg-zinc-950/60 backdrop-blur-md py-8 text-sm text-zinc-500">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-violet-400/60 to-transparent"
+        />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-zinc-400">TheQueue</span>
+            <span className="font-display font-semibold text-gradient">
+              TheQueue
+            </span>
             <span>— Live Stream Music Submission Platform</span>
           </div>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-medium">

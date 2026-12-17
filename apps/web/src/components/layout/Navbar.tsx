@@ -80,7 +80,12 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-zinc-950/60 backdrop-blur-xl backdrop-saturate-150">
+      {/* glowing line under the bar */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-violet-400/50 to-transparent"
+      />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand & Desktop Navigation */}
         <div className="flex items-center gap-8 min-w-0">
@@ -96,12 +101,12 @@ export function Navbar() {
                 className="h-7 w-auto object-contain"
               />
             ) : (
-              <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-violet-500/20 group-hover:scale-105 transition-transform">
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-violet-600 via-fuchsia-500 to-cyan-400 flex items-center justify-center text-white shadow-[0_0_18px_-2px_rgb(139_92_246/0.8)] ring-1 ring-white/20 group-hover:scale-105 group-hover:shadow-[0_0_24px_0_rgb(34_211_238/0.6)] transition-all">
                 <Radio className="h-4.5 w-4.5" />
               </div>
             )}
             {/* Just the logo on narrow phones, so the menu button stays on screen */}
-            <span className="hidden min-[430px]:inline text-zinc-100 font-bold tracking-tight text-base sm:text-lg">
+            <span className="hidden min-[430px]:inline font-display text-zinc-50 font-bold tracking-tight text-base sm:text-lg group-hover:text-gradient">
               {siteName || "TheQueue"}
             </span>
           </Link>
@@ -113,10 +118,10 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg transition-all ${
                     isActive
-                      ? "bg-zinc-800/80 text-violet-300 font-semibold"
-                      : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900"
+                      ? "bg-violet-500/15 text-violet-200 font-semibold ring-1 ring-inset ring-violet-400/30 shadow-[0_0_16px_-4px_rgb(139_92_246/0.6)]"
+                      : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"
                   }`}
                 >
                   {link.label}
@@ -202,7 +207,7 @@ export function Navbar() {
               {userDropdownOpen && (
                 <div
                   id="user-menu-dropdown"
-                  className="absolute right-0 mt-2 w-64 rounded-xl border border-zinc-800 bg-zinc-900/95 backdrop-blur-xl shadow-2xl z-50 py-1.5 animate-in fade-in slide-in-from-top-2 duration-150 divide-y divide-zinc-800/60"
+                  className="absolute right-0 mt-2 w-64 rounded-xl border glass-blur z-50 py-1.5 animate-in fade-in slide-in-from-top-2 duration-150 divide-y divide-zinc-800/60"
                 >
                   <div className="px-4 py-3">
                     <p className="text-xs font-bold text-zinc-100 truncate">

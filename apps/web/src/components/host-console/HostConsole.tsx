@@ -223,9 +223,9 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const track = nowPlaying.data?.currentTrack ?? null;
 
   return (
-    <div className="flex flex-col bg-zinc-950 lg:fixed lg:inset-x-0 lg:top-16 lg:bottom-0 lg:z-30 -mx-4 sm:-mx-6 lg:mx-0 -my-8 lg:my-0">
+    <div className="flex flex-col bg-zinc-950/85 lg:fixed lg:inset-x-0 lg:top-16 lg:bottom-0 lg:z-30 -mx-4 sm:-mx-6 lg:mx-0 -my-8 lg:my-0">
       {/* ── Top strip: what's loaded + status ───────────────────────── */}
-      <header className="flex items-center gap-3 px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/60">
+      <header className="flex items-center gap-3 px-4 py-2.5 border-b border-white/10 bg-gradient-to-r from-violet-600/10 via-zinc-900/60 to-cyan-500/10">
         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-violet-500 to-emerald-500 flex items-center justify-center text-sm font-black text-white">
           {station.profileImageKey ? (
             // eslint-disable-next-line @next/next/no-img-element

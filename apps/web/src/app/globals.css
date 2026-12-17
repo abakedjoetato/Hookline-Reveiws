@@ -1,6 +1,8 @@
 @import "@platform/ui/styles.css";
 
-/* Any app-specific overrides can go here */
+/* Tailwind only finds classes in the app's own folder by default; the shared
+   components live in packages/ui, so point it there too. */
+@source "../../../../packages/ui/src";
 
 /* Host console sliders: filled track up to --fill */
 .console-range {
@@ -8,7 +10,7 @@
   appearance: none;
   height: 6px;
   border-radius: 9999px;
-  background: linear-gradient(to right, rgb(139 92 246) var(--fill, 0%), rgb(39 39 42) var(--fill, 0%));
+  background: linear-gradient(to right, rgb(124 58 237), rgb(34 211 238) var(--fill, 0%), rgb(31 37 69) var(--fill, 0%));
   cursor: pointer;
 }
 .console-range:focus-visible {
@@ -148,7 +150,230 @@
     animation: none;
     transform: scaleY(0.6);
   }
+  .qt-backdrop::before,
+  .qt-backdrop .qt-orb,
+  .qt-bars > span,
+  .qt-scan::after,
+  .qt-sheen::after,
+  .qt-rise-in,
+  .animate-in {
+    animation: none !important;
+  }
   .route-progress {
     transition: opacity 200ms ease;
+  }
+}
+
+/* ==========================================================================
+   Backdrop
+   A slow-moving aurora of violet, cyan and magenta light over a faint grid.
+   It sits behind every page (stream overlays don't get it). Only transform
+   and opacity animate, so it stays cheap on phones.
+   ========================================================================== */
+.qt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgb(76 29 149 / 0.35), transparent 70%),
+    var(--color-background);
+}
+.qt-backdrop::before {
+  /* the grid */
+  content: "";
+  position: absolute;
+  inset: -2px;
+  background-image:
+    linear-gradient(rgb(171 179 212 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(171 179 212 / 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 75%);
+  animation: qt-grid-drift 24s linear infinite;
+}
+@keyframes qt-grid-drift {
+  from { transform: translateY(0); }
+  to { transform: translateY(56px); }
+}
+.qt-backdrop .qt-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  opacity: 0.5;
+  will-change: transform;
+}
+.qt-backdrop .qt-orb:nth-child(1) {
+  top: -12%;
+  left: -8%;
+  width: 46vmax;
+  height: 46vmax;
+  background: radial-gradient(circle, rgb(124 58 237 / 0.7), transparent 65%);
+  animation: qt-orb-a 26s ease-in-out infinite alternate;
+}
+.qt-backdrop .qt-orb:nth-child(2) {
+  top: 8%;
+  right: -12%;
+  width: 40vmax;
+  height: 40vmax;
+  background: radial-gradient(circle, rgb(6 182 212 / 0.45), transparent 65%);
+  animation: qt-orb-b 32s ease-in-out infinite alternate;
+}
+.qt-backdrop .qt-orb:nth-child(3) {
+  bottom: -20%;
+  left: 25%;
+  width: 50vmax;
+  height: 50vmax;
+  background: radial-gradient(circle, rgb(192 38 211 / 0.35), transparent 65%);
+  animation: qt-orb-c 38s ease-in-out infinite alternate;
+}
+@keyframes qt-orb-a {
+  to { transform: translate3d(14vw, 10vh, 0) scale(1.15); }
+}
+@keyframes qt-orb-b {
+  to { transform: translate3d(-16vw, 14vh, 0) scale(0.9); }
+}
+@keyframes qt-orb-c {
+  to { transform: translate3d(-10vw, -16vh, 0) scale(1.1); }
+}
+
+/* ==========================================================================
+   Enter animations for menus, dialogs and drawers
+   (the class names follow the tailwindcss-animate convention the components
+   already use)
+   ========================================================================== */
+@keyframes qt-in {
+  from {
+    opacity: var(--qt-in-opacity, 1);
+    transform: translate3d(var(--qt-in-x, 0), var(--qt-in-y, 0), 0) scale(var(--qt-in-scale, 1));
+  }
+}
+.animate-in {
+  animation: qt-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-in.duration-150 { animation-duration: 150ms; }
+.animate-in.duration-200 { animation-duration: 200ms; }
+.animate-in.duration-300 { animation-duration: 300ms; }
+.fade-in { --qt-in-opacity: 0; }
+.zoom-in-95 { --qt-in-scale: 0.95; --qt-in-opacity: 0; }
+.slide-in-from-right { --qt-in-x: 100%; }
+.slide-in-from-left { --qt-in-x: -100%; }
+.slide-in-from-top-2 { --qt-in-y: -0.5rem; }
+.slide-in-from-bottom-2 { --qt-in-y: 0.5rem; }
+
+/* ==========================================================================
+   Live and queue touches
+   ========================================================================== */
+
+/* Little equalizer that dances next to "live" and "now playing" */
+.qt-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.qt-bars > span {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 9999px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: qt-eq 800ms ease-in-out infinite;
+}
+.qt-bars > span:nth-child(2) { animation-delay: -200ms; animation-duration: 650ms; }
+.qt-bars > span:nth-child(3) { animation-delay: -400ms; animation-duration: 950ms; }
+.qt-bars > span:nth-child(4) { animation-delay: -100ms; animation-duration: 720ms; }
+
+/* A light line that sweeps across the now-playing panel */
+.qt-scan {
+  position: relative;
+  isolation: isolate;
+}
+.qt-scan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgb(167 139 250 / 0.14) 45%, rgb(34 211 238 / 0.12) 55%, transparent 70%);
+  background-size: 250% 100%;
+  animation: qt-shimmer 5s linear infinite;
+}
+
+/* Sheen that crosses a primary button on hover */
+.qt-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.qt-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 50%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  transform: skewX(-20deg) translateX(0);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qt-sheen:hover::after {
+  transform: skewX(-20deg) translateX(420%);
+}
+
+/* Queue rows slide in one after another */
+.qt-rise-in {
+  animation: qt-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+}
+
+/* Cards that lift and light up under the pointer */
+.qt-lift {
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease;
+}
+@media (hover: hover) {
+  .qt-lift:hover {
+    transform: translateY(-3px);
+    border-color: rgb(167 139 250 / 0.45);
+    box-shadow:
+      0 18px 40px -18px rgb(124 58 237 / 0.6),
+      0 0 0 1px rgb(167 139 250 / 0.2),
+      0 0 24px -8px rgb(34 211 238 / 0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qt-lift:hover {
+    transform: none;
+  }
+}
+
+@keyframes qt-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* Ring of light pulsing out of the play button while music plays */
+@keyframes qt-pulse-ring {
+  0% { box-shadow: 0 0 30px -4px rgb(168 85 247 / 0.8), 0 0 0 0 rgb(168 85 247 / 0.5); }
+  70% { box-shadow: 0 0 30px -4px rgb(168 85 247 / 0.8), 0 0 0 14px rgb(168 85 247 / 0); }
+  100% { box-shadow: 0 0 30px -4px rgb(168 85 247 / 0.8), 0 0 0 0 rgb(168 85 247 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[qt-pulse-ring"] {
+    animation: none !important;
+  }
+}
+
+/* Phones: one fewer light source, to keep scrolling smooth */
+@media (max-width: 640px) {
+  .qt-backdrop .qt-orb:nth-child(3) {
+    display: none;
   }
 }

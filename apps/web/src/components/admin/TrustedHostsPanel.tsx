@@ -88,7 +88,7 @@ export function TrustedHostsPanel() {
       ) : hosts.length === 0 ? (
         <p className="text-sm text-zinc-500">No hosts found.</p>
       ) : (
-        <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900/40">
+        <ul className="divide-y divide-zinc-800 rounded-xl border glass">
           {hosts.map((h) => {
             const t = h.trust!;
             return (

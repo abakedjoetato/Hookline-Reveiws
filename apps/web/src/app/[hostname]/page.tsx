@@ -497,7 +497,7 @@ export default function StationVanityPage() {
       </div>
 
       {station.hostBadges && station.hostBadges.length > 0 && (
-        <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 space-y-3">
+        <section className="rounded-2xl border glass p-5 space-y-3">
           <h2 className="text-base font-black text-zinc-100">Host badges</h2>
           <BadgeList badges={station.hostBadges} />
         </section>

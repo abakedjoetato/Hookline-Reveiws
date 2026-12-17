@@ -21,7 +21,7 @@ export function TopSupportersCard({ data, hostName }: { data: TopSupportersRespo
   if (!data || !data.enabled) return null;
 
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6 space-y-4">
+    <section className="rounded-2xl border glass p-5 sm:p-6 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg sm:text-xl font-black text-zinc-100 flex items-center gap-2">

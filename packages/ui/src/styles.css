@@ -1,19 +1,43 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #09090b; /* zinc-950 */
-  --color-foreground: #fafafa; /* zinc-50 */
+  /*
+   * Deep-space palette. The app is written with Tailwind's zinc greys, so
+   * redefining them here re-tints every page at once: near-black navy
+   * surfaces with a cool blue cast instead of flat grey.
+   */
+  --color-zinc-50: #f5f7ff;
+  --color-zinc-100: #e7eaf7;
+  --color-zinc-200: #cdd3eb;
+  --color-zinc-300: #abb3d4;
+  --color-zinc-400: #8c96bd;
+  --color-zinc-500: #6e78a1;
+  --color-zinc-600: #4d567c;
+  --color-zinc-700: #333b5e;
+  --color-zinc-800: #1f2545;
+  --color-zinc-900: #111631;
+  --color-zinc-950: #080b1a;
+
+  --font-sans:
+    "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
+  --font-display:
+    "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui,
+    sans-serif;
+
+  --color-background: #05070f;
+  --color-foreground: #f5f7ff;
 
   --color-primary: #8b5cf6; /* violet-500 */
   --color-primary-hover: #7c3aed; /* violet-600 */
   --color-primary-foreground: #ffffff;
 
-  --color-secondary: #27272a; /* zinc-800 */
-  --color-secondary-hover: #3f3f46; /* zinc-700 */
+  --color-secondary: #1f2545; /* zinc-800 */
+  --color-secondary-hover: #333b5e; /* zinc-700 */
   --color-secondary-foreground: #fafafa;
 
-  --color-muted: #71717a; /* zinc-500 */
-  --color-muted-foreground: #a1a1aa; /* zinc-400 */
+  --color-muted: #6e78a1; /* zinc-500 */
+  --color-muted-foreground: #8c96bd; /* zinc-400 */
 
   --color-danger: #ef4444; /* red-500 */
   --color-danger-foreground: #ffffff;
@@ -24,9 +48,40 @@
   --color-warning: #f59e0b; /* amber-500 */
   --color-warning-foreground: #000000;
 
-  --color-card: #09090b;
-  --color-card-foreground: #fafafa;
-  --color-card-border: #27272a;
+  --color-card: #080b1a;
+  --color-card-foreground: #f5f7ff;
+  --color-card-border: #1f2545;
+
+  --animate-qt-glow: qt-glow 2.6s ease-in-out infinite;
+  --animate-qt-shimmer: qt-shimmer 2.4s linear infinite;
+  --animate-qt-float: qt-float 7s ease-in-out infinite;
+
+  @keyframes qt-glow {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes qt-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes qt-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
@@ -57,6 +112,7 @@
 
   body {
     background-color: var(--color-background);
+    font-family: var(--font-sans);
     color: var(--color-foreground);
     font-feature-settings:
       "rlig" 1,
@@ -65,9 +121,80 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Headings use the display face */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
   /* Accessible focus ring defaults */
   *:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * Glass surfaces: a see-through panel with a faint light edge on top, used by
+ * cards, menus and dialogs.
+ */
+@utility glass {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.05),
+    rgb(255 255 255 / 0.01) 40%
+  );
+  background-color: rgb(17 22 49 / 0.55);
+  border-color: rgb(171 179 212 / 0.12);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.06),
+    0 10px 30px -12px rgb(0 0 0 / 0.6);
+}
+
+/* Glass that blurs what's behind it (menus, dialogs, the top bar) */
+@utility glass-blur {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.06),
+    rgb(255 255 255 / 0.015) 50%
+  );
+  background-color: rgb(8 11 26 / 0.72);
+  border-color: rgb(171 179 212 / 0.14);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.07),
+    0 24px 60px -20px rgb(0 0 0 / 0.75);
+}
+
+/* Violet-to-cyan glow for the main accents */
+@utility glow {
+  box-shadow:
+    0 0 0 1px rgb(167 139 250 / 0.35),
+    0 8px 28px -6px rgb(139 92 246 / 0.55),
+    0 0 18px -4px rgb(34 211 238 / 0.35);
+}
+
+/* Text filled with the brand gradient */
+@utility text-gradient {
+  background-image: linear-gradient(
+    100deg,
+    #c4b5fd 0%,
+    #a78bfa 30%,
+    #e879f9 60%,
+    #22d3ee 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-qt-glow,
+  .animate-qt-shimmer,
+  .animate-qt-float {
+    animation: none !important;
   }
 }

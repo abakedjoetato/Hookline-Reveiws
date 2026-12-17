@@ -133,7 +133,7 @@ export default function ModQueuePage() {
             <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
               <Radio className="h-3.5 w-3.5 text-rose-400" /> In the player
             </h2>
-            <ul className="rounded-xl border border-zinc-800 bg-zinc-900/40">
+            <ul className="rounded-xl border glass">
               {data.current ? Row(data.current, null) : <li className="px-3 py-3 text-sm text-zinc-500">Nothing loaded.</li>}
             </ul>
           </section>
@@ -142,7 +142,7 @@ export default function ModQueuePage() {
             {data.waiting.length === 0 ? (
               <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-sm text-zinc-500">The queue is empty.</p>
             ) : (
-              <ol className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900/40">
+              <ol className="divide-y divide-zinc-800 rounded-xl border glass">
                 {data.waiting.map((e, i) => Row(e, i))}
               </ol>
             )}

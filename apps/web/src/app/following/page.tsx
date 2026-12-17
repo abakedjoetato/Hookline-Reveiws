@@ -53,7 +53,7 @@ export default function FollowingPage() {
       ) : (
         <ul className="space-y-2">
           {items.map((s) => (
-            <li key={s.stationId} className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
+            <li key={s.stationId} className="flex items-center gap-3 rounded-xl border glass p-3">
               {s.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={s.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />

@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/space-grotesk";
 import "./globals.css";
 import * as React from "react";
 import { ThemeProvider } from "@/providers/ThemeProvider";
@@ -27,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#09090b",
+  themeColor: "#05070f",
   // Lets the app draw under the phone's notch/home bar (pages pad themselves)
   viewportFit: "cover",
 };
@@ -39,7 +41,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark h-full">
-      <body className="bg-zinc-950 text-zinc-50 min-h-screen flex flex-col antialiased selection:bg-violet-500/30 selection:text-violet-200">
+      <body className="bg-[#05070f] text-zinc-50 min-h-screen flex flex-col antialiased selection:bg-violet-500/30 selection:text-violet-200">
         <ThemeProvider>
           <AuthProvider>
             <SiteChrome>{children}</SiteChrome>

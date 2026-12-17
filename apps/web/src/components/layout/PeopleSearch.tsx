@@ -133,7 +133,7 @@ export function PeopleSearch({ autoFocus = false, onDone }: { autoFocus?: boolea
       </div>
 
       {showList && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/60 sm:min-w-[20rem]">
+        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border glass-blur sm:min-w-[20rem]">
           {results.length > 0 ? (
             <ul id={listId} role="listbox" aria-label="People" className="max-h-[22rem] overflow-y-auto py-1">
               {results.map((r, i) => (
