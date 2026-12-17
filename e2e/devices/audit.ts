@@ -94,6 +94,8 @@ export async function inspect(page: Page, touch: boolean): Promise<PageFindings>
         const r = el.getBoundingClientRect();
         // Links inside running text are fine at text size
         if (el.tagName === "A" && getComputedStyle(el).display === "inline" && el.parentElement && /^(P|LI|SPAN|LABEL)$/.test(el.parentElement.tagName)) continue;
+        // A tick box with its own label can be tapped on the label too
+        if (el instanceof HTMLInputElement && el.labels && el.labels.length > 0) continue;
         if (r.width < 24 || r.height < 24) smallTargets.push(`${describe(el)} ${Math.round(r.width)}x${Math.round(r.height)}`);
       }
       // Fixed bars along the bottom: is anything still under them at the very end of the page?

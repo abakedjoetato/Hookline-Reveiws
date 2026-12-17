@@ -630,3 +630,16 @@ body {
     animation: none;
   }
 }
+
+/* Phones and tablets: footer links get a finger-sized tap area */
+@media (pointer: coarse) {
+  .qt-footer-links {
+    row-gap: 0;
+  }
+  .qt-footer-links > a,
+  .qt-footer-links > button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}

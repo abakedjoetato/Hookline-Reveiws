@@ -24,7 +24,11 @@ async function dialogFit(page: Page) {
     if (last) {
       last.scrollIntoView({ block: "center" });
       const lr = last.getBoundingClientRect();
+      // Disabled buttons ignore the pointer; check where they sit, not whether they react
+      const before = last.style.pointerEvents;
+      last.style.pointerEvents = "auto";
       const hit = document.elementFromPoint(lr.left + lr.width / 2, lr.top + lr.height / 2);
+      last.style.pointerEvents = before;
       lastReachable = !!hit && (last === hit || last.contains(hit));
     }
     return {
@@ -154,7 +158,7 @@ test.describe("visitor", () => {
     await page.locator("#login-submit-button").click();
     await page.waitForTimeout(1500);
     await shoot(page, info, "flow-login-error", false);
-    const message = await page.locator("[role=alert], .text-red-400, .text-rose-400").first().innerText().catch(() => "");
+    const message = await page.locator("form [role=alert]").first().innerText().catch(() => "");
     record(info, { flow: "wrong password", message: message.slice(0, 120), errors });
     expect(message.length, "a wrong password shows a message").toBeGreaterThan(0);
   });

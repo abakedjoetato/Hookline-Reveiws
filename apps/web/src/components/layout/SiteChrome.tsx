@@ -51,7 +51,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             </span>
             <span>— Live Stream Music Submission Platform</span>
           </div>
-          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-medium">
+          <div className="qt-footer-links flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-medium">
             <InstallAppLink />
             <Link
               href="/hosts"

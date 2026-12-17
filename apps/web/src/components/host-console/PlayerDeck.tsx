@@ -409,7 +409,7 @@ export function PlayerDeck({
                   type="button"
                   onClick={() => setMuted((m) => !m)}
                   aria-label={muted ? "Unmute" : "Mute"}
-                  className="text-zinc-400 hover:text-zinc-100"
+                  className="-m-2 p-2 text-zinc-400 hover:text-zinc-100"
                 >
                   <VolumeIcon className="h-4 w-4" />
                 </button>

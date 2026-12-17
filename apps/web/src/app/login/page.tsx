@@ -66,7 +66,7 @@ export default function LoginPage() {
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/90 backdrop-blur-xl p-6 sm:p-8 shadow-xl">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 text-xs font-medium">
+              <div role="alert" className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 text-xs font-medium">
                 {error}
               </div>
             )}
@@ -95,7 +95,7 @@ export default function LoginPage() {
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-violet-400 hover:text-violet-300 transition-colors"
+                  className="inline-block py-2 -my-2 text-xs text-violet-400 hover:text-violet-300 transition-colors"
                 >
                   Forgot password?
                 </Link>
@@ -113,7 +113,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 p-2.5 text-zinc-500 hover:text-zinc-300"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
