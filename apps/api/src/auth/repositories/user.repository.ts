@@ -1,11 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
-import {
-  AccountStatus,
-  Role,
-  AdminPermission,
-  PermissionOverrideType,
-} from "@platform/types";
+import { AccountStatus, Role } from "@platform/types";
 
 @Injectable()
 export class UserRepository {

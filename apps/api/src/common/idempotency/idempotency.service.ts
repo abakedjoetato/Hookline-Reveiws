@@ -61,6 +61,7 @@ export class IdempotencyService {
         if (!existing) {
           throw new Error(
             "Idempotency record conflict occurred but record could not be found",
+            { cause: error },
           );
         }
 

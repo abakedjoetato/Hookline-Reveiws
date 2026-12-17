@@ -96,6 +96,5 @@ export {
   PublicQueueEntry,
 } from "@platform/types";
 
-import { HostManualTierChangeDto as SubmissionsTierChangeDto } from "../../submissions/dto/submission.dto";
 export { HostManualTierChangeDto } from "../../submissions/dto/submission.dto";
 

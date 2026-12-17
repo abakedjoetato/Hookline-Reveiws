@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Injectable, BadRequestException } from "@nestjs/common";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
 import {
   AdminLedgerSummary,

@@ -11,23 +11,17 @@ import {
   HostApplicationStatus,
   Role,
 } from "@platform/types";
-import { Button, Card, Badge, Input } from "@platform/ui";
+import { Button, Card, Badge } from "@platform/ui";
 import {
   Sparkles,
   Radio,
   CheckCircle2,
   AlertCircle,
   Clock,
-  ArrowRight,
   ExternalLink,
   DollarSign,
-  Shield,
   Loader2,
-  Tv,
-  Globe,
-  Music,
   Check,
-  RefreshCw,
 } from "lucide-react";
 import { TERMS_METADATA } from "@platform/config";
 
@@ -123,7 +117,7 @@ export default function HostOnboardingPage() {
     setIsSubmitting(true);
     setError(null);
     try {
-      const app = await api.host.apply({
+      await api.host.apply({
         publicHostName: publicHostName.trim(),
         primaryStreamingPlatform: primaryPlatform,
         primaryStreamingProfileUrl: profileUrl.trim(),

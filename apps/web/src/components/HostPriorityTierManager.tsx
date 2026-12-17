@@ -3,7 +3,7 @@
 import * as React from "react";
 import { StationPriorityTier } from "@platform/types";
 import { api } from "@/lib/api";
-import { Button, Card, Badge, Input } from "@platform/ui";
+import { Button, Card, Badge } from "@platform/ui";
 import {
   Sparkles,
   Plus,
@@ -14,12 +14,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Layers,
-  DollarSign,
   Eye,
   EyeOff,
-  Palette,
-  Info,
   Music,
 } from "lucide-react";
 

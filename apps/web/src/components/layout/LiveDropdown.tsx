@@ -4,8 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { PublicLiveSessionSummary } from "@platform/types";
 import { api } from "@/lib/api";
-import { Radio, ChevronDown, Music, Play, ExternalLink, Sparkles, Volume2 } from "lucide-react";
-import { Badge } from "@platform/ui";
+import { Radio, ChevronDown, Music, ExternalLink } from "lucide-react";
 import { TopHostPlaque } from "../badges/Badges";
 
 export function LiveDropdown() {

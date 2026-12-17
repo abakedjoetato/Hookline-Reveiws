@@ -4,11 +4,7 @@ import { INestApplication } from "@nestjs/common";
 import { AppModule } from "../../app.module";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
 import { LiveSessionsService } from "../live-sessions.service";
-import {
-  StreamingPlatform,
-  LiveSessionStatus,
-  QueueStatus,
-} from "@platform/types";
+import { StreamingPlatform } from "@platform/types";
 
 // Since real PostgreSQL isn't available in this environment due to env setup, we will mock the Prisma client
 // to prove the concurrency logic passes the structure of the required test.
@@ -25,8 +21,6 @@ describe("LiveSessions Integration Tests", () => {
   let otherUser: any;
   let station: any;
   let hostProfileId: string;
-  let track: any;
-  let artistIdentity: any;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({

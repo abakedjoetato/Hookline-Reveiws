@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { UserPreferencesDto } from "@platform/types";
-import { Settings, ArrowLeft, Bell, Volume2, Trophy, Moon, CheckCircle2, Save } from "lucide-react";
+import { ArrowLeft, Bell, Volume2, Trophy, CheckCircle2, Save } from "lucide-react";
 
 export default function AccountSettingsPage() {
   const [preferences, setPreferences] = useState<UserPreferencesDto>({
@@ -14,7 +14,7 @@ export default function AccountSettingsPage() {
     themeMode: "dark",
     showInSupporterLists: true,
   });
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 

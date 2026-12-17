@@ -4,7 +4,6 @@ import { ModuleRef } from "@nestjs/core";
 import { WebhooksService } from "../webhooks.service";
 import { PrismaClient, PaymentStatus, QueueStatus } from "@platform/database";
 import { QueueOrderingService } from "../../live-sessions/queue-ordering/queue-ordering.service";
-import Stripe from "stripe";
 
 describe("WebhooksService", () => {
   let service: WebhooksService;

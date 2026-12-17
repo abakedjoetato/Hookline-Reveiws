@@ -3,13 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Shield,
   Lock,
   Eye,
   Database,
   UserCheck,
   Server,
-  FileText,
   ChevronRight,
   Printer,
   Copy,

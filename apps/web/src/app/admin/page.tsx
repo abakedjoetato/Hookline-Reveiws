@@ -1,26 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
 import { EmailStatusCard } from "@/components/admin/EmailStatusCard";
 import { Role } from "@platform/types";
-import {
-  Shield,
-  Palette,
-  Users,
-  Radio,
-  Music,
-  CreditCard,
-  History,
-  Sparkles,
-  ArrowRight,
-  CheckCircle2,
-  AlertTriangle,
-  Flag,
-  Award,
-  Crown,
-} from "lucide-react";
+import { Shield, Palette, Users, Radio, Music, ArrowRight, Flag, Award, Crown } from "lucide-react";
 
 export default function AdminDashboardPage() {
   const { user, isLoading } = useAuth();

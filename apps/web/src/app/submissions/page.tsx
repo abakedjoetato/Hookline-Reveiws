@@ -15,9 +15,7 @@ import {
   AlertCircle,
   Loader2,
   Radio,
-  ExternalLink,
   ChevronRight,
-  Filter,
   Repeat,
 } from "lucide-react";
 import Link from "next/link";
@@ -66,7 +64,6 @@ export default function UserSubmissionsPage() {
       if (document.visibilityState === "visible") fetchSubmissions(true);
     }, 30_000);
     return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anyWaiting]);
 
   // Back from Stripe's checkout page (?payment=success|cancelled&payment_id=…)
@@ -101,7 +98,6 @@ export default function UserSubmissionsPage() {
           .finally(() => setTimeout(() => fetchSubmissions(true), 2000));
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredSubmissions = React.useMemo(() => {

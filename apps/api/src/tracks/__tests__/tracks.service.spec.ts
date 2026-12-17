@@ -7,11 +7,7 @@ import { UploadIntentRepository } from "../intents/upload-intent.repository";
 import { STORAGE_SERVICE } from "../../storage/storage.interface";
 import { MediaProcessingQueueService } from "../media-processing-queue.service";
 import { PrismaClient } from "@platform/database";
-import {
-  ProcessingState,
-  UploadIntentStatus,
-  UploadIntentType,
-} from "@platform/types";
+import { UploadIntentStatus, UploadIntentType } from "@platform/types";
 import { NotFoundException, BadRequestException } from "@nestjs/common";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 

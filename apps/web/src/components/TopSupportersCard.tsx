@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import type { TopSupportersResponse } from "@platform/types";
-import { Crown, ExternalLink, HeartHandshake } from "lucide-react";
+import { Crown, HeartHandshake } from "lucide-react";
 import { SpotifyIcon } from "./PublicQueueView";
 
 const PLACE = [

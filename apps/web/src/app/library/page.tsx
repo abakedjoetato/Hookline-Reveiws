@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Button, Card, Badge, Dialog } from "@platform/ui";
+import { Button, Dialog } from "@platform/ui";
 import { Music, Plus, UploadCloud, RefreshCw, AlertCircle, Loader2 } from "lucide-react";
 import { TrackSummary } from "@platform/types";
 import { api } from "../../lib/api";

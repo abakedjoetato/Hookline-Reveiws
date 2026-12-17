@@ -3,18 +3,11 @@
 import * as React from "react";
 import { ArtistLinkField } from "./ArtistLinkField";
 import { ArtistLinkChip } from "./MusicLink";
-import {
-  Dialog,
-  Button,
-  Badge,
-  Card,
-  RadioGroup,
-} from "@platform/ui";
+import { Dialog, Button, Badge } from "@platform/ui";
 import {
   SubmissionEligibilityResponse,
   TierEligibilityInfo,
   TrackSummary,
-  CreateSubmissionResponse,
   ArtistIdentitySummary,
 } from "@platform/types";
 import Link from "next/link";
@@ -23,14 +16,10 @@ import {
   Music,
   CheckCircle2,
   AlertCircle,
-  Clock,
-  ShieldCheck,
   CreditCard,
   Loader2,
   Info,
-  User,
   Plus,
-  ExternalLink,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { TrackItem } from "./TrackItem";
@@ -369,10 +358,6 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       .filter((t): t is TrackSummary => Boolean(t)),
   ];
 
-  const currentSelectedArtist =
-    selectedArtistId === "none"
-      ? null
-      : identities.find((i) => i.id === selectedArtistId);
 
   return (
     <Dialog

@@ -36,7 +36,7 @@ export async function applyPriorityBoosts(
       continue;
     }
 
-    let entry: any = null;
+    let entry: any;
     if (boost.kind === "QUEUE_PICK") {
       entry = await tx.queueEntry.findUnique({ where: { id: boost.targetQueueEntryId }, include: { submission: true } });
       if (!entry || entry.liveSessionId !== boost.liveSessionId || !WAITING.includes(entry.status)) {

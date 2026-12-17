@@ -21,10 +21,6 @@ describe("AdminPaymentsService", () => {
     $transaction: vi.fn((cb) => cb(mockPrisma)),
   };
 
-  const mockAuditLogsService = {
-    logAction: vi.fn(),
-  };
-
   beforeEach(() => {
     vi.clearAllMocks();
     service = new AdminPaymentsService(mockPrisma as any);

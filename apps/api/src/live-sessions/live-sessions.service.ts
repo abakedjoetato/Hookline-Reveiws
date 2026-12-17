@@ -23,7 +23,7 @@ import {
   ConflictException,
   BadRequestException,
 } from "@nestjs/common";
-import { PrismaClient, generateUuidV7, QueueEntry, PaymentStatus } from "@platform/database";
+import { PrismaClient, generateUuidV7, PaymentStatus } from "@platform/database";
 import { LiveSessionStatus, QueueStatus, StreamingPlatform, WeeklyTop3Response, WeeklyTop3Item } from "@platform/types";
 import { getCurrentWeeklyPeriod } from "@platform/config";
 import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";

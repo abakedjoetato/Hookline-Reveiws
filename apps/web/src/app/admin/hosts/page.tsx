@@ -13,14 +13,12 @@ import {
   HostApplicationStatus,
   Role,
 } from "@platform/types";
-import { Button, Card, Badge, Input } from "@platform/ui";
+import { Button, Card, Badge } from "@platform/ui";
 import {
   Radio,
-  Shield,
   CheckCircle2,
   XCircle,
   AlertCircle,
-  Clock,
   DollarSign,
   Tv,
   ExternalLink,
@@ -29,7 +27,6 @@ import {
   Loader2,
   RefreshCw,
   Sliders,
-  Sparkles,
   ArrowLeft,
 } from "lucide-react";
 

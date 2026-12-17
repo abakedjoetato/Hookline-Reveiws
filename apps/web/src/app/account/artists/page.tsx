@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
 import { ArtistIdentitySummary, CreateArtistIdentityDto, UpdateArtistIdentityDto } from "@platform/types";
 import { detectArtistLinkPlatform } from "@platform/validation";
@@ -16,21 +15,18 @@ import {
   Trash2,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   ShieldCheck,
   Star,
   Music2,
   X,
   Loader2,
-  Info,
 } from "lucide-react";
 
 
 export default function AccountArtistsPage() {
-  const { user } = useAuth();
   const [identities, setIdentities] = useState<ArtistIdentitySummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Modal State

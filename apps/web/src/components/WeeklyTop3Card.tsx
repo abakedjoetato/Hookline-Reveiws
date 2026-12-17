@@ -2,12 +2,11 @@
 
 import * as React from "react";
 import { Badge, Card, Button } from "@platform/ui";
-import { WeeklyTop3Response, WeeklyTop3Item } from "@platform/types";
+import { WeeklyTop3Response } from "@platform/types";
 import {
   Trophy,
   Award,
   Medal,
-  Music,
   ExternalLink,
   Clock,
   RefreshCw,

@@ -5,7 +5,7 @@ import { detectTrackLink, trackLinkLabel } from "@platform/validation";
 import { PlatformIcon, TrackLinkChip } from "@/components/MusicLink";
 import { ImageUpload, trackArtworkTarget } from "@/components/ImageUpload";
 import { Badge, Button } from "@platform/ui";
-import { Music, Play, Pause, Trash2, Clock, Activity, AlertTriangle, Globe, Lock, Loader2 } from "lucide-react";
+import { Play, Pause, Trash2, Clock, Activity, Globe, Lock, Loader2 } from "lucide-react";
 import { TrackSummary } from "@platform/types";
 import { api } from "../lib/api";
 

@@ -5,18 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
-import {
-  Lock,
-  Mail,
-  User,
-  Eye,
-  EyeOff,
-  ArrowRight,
-  CheckCircle2,
-  Music2,
-  AlertCircle,
-  ShieldCheck,
-} from "lucide-react";
+import { Eye, EyeOff, ArrowRight, Music2, AlertCircle } from "lucide-react";
 import { TERMS_METADATA } from "@platform/config";
 
 export default function RegisterPage() {

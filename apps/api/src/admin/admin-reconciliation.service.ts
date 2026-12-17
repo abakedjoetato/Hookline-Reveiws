@@ -7,7 +7,6 @@ import {
   AdminRepairResult,
   PaymentStatus,
   ReservationStatus,
-  QueueStatus,
 } from "@platform/types";
 import { AdminAuditLogsService } from "./admin-audit-logs.service";
 

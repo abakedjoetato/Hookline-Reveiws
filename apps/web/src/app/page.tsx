@@ -1,20 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Card, Button, Badge } from "@platform/ui";
-import {
-  Music,
-  Radio,
-  Send,
-  Play,
-  Users,
-  Disc,
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
-  Headphones,
-  CheckCircle2,
-} from "lucide-react";
+import { Card, Button } from "@platform/ui";
+import { Music, Radio, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { api } from "../lib/api";
 import { PublicLiveSessionSummary, WeeklyTop3Response } from "@platform/types";

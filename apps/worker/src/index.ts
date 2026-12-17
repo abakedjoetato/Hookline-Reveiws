@@ -54,7 +54,7 @@ const testQueueRedisConnection = new Redis(redisUrl, connectionConfig);
 // 3. Queue & Worker Definition
 const QUEUE_NAME = "media-processing";
 let bullmqWorker: Worker | null = null;
-let testQueue: Queue | null = null;
+let testQueue: Queue | null;
 
 const prisma = new PrismaClient();
 const storageService = new StorageService();
