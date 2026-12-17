@@ -408,3 +408,176 @@
     animation: none;
   }
 }
+
+/* ==========================================================================
+   Live sky (home page): the featured host inside a ring of equalizer bars,
+   other live hosts drifting around it as orbs. Every colour comes from the
+   admin theme; orbs get their own tint through --tint.
+   ========================================================================== */
+.qt-sky-ring > span {
+  position: absolute;
+  inset: 0;
+}
+.qt-sky-ring > span > i {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2.5%;
+  height: 12%;
+  margin-left: -1.25%;
+  border-radius: 9999px;
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, var(--color-brand-primary), var(--color-brand-accent));
+  box-shadow: 0 0 10px color-mix(in oklab, var(--color-brand-accent) 55%, transparent);
+  animation: qt-sky-bar 1s ease-in-out infinite;
+}
+/* Nobody live: the ring breathes in a slow wave instead of bouncing */
+.qt-sky-ring.is-idle > span > i {
+  opacity: 0.4;
+  box-shadow: none;
+  animation: qt-sky-idle 4s ease-in-out infinite;
+}
+@keyframes qt-sky-idle {
+  0%, 100% { transform: scaleY(0.18); }
+  50% { transform: scaleY(0.5); }
+}
+@keyframes qt-sky-bar {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+.qt-sky-core {
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--color-brand-accent) 70%, transparent),
+    0 0 48px -6px color-mix(in oklab, var(--color-brand-primary) 80%, transparent);
+  animation: qt-sky-pop 520ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes qt-sky-pop {
+  from { transform: scale(0.82); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.qt-sky-spoke {
+  stroke: color-mix(in oklab, var(--color-brand-accent) 55%, transparent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 3.2;
+  vector-effect: non-scaling-stroke;
+  animation: qt-sky-flow 3s linear infinite;
+}
+.qt-sky-link {
+  stroke: color-mix(in oklab, var(--color-brand-accent) 18%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+@keyframes qt-sky-flow {
+  /* Dots run from the orb toward the middle: songs heading into the queue */
+  to { stroke-dashoffset: -33; }
+}
+.qt-sky-orb {
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  animation: qt-sky-drift var(--drift, 9s) ease-in-out var(--delay, 0s) infinite alternate;
+  -webkit-tap-highlight-color: transparent;
+}
+.qt-sky-orb-face {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 2px solid var(--tint);
+  color: var(--color-brand-text);
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--tint) 55%, transparent), color-mix(in oklab, var(--tint) 18%, var(--color-brand-background)) 70%);
+  box-shadow:
+    0 0 18px -2px color-mix(in oklab, var(--tint) 75%, transparent),
+    inset 0 0 12px color-mix(in oklab, var(--tint) 35%, transparent);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+.qt-sky-orb:hover .qt-sky-orb-face,
+.qt-sky-orb:focus-visible .qt-sky-orb-face {
+  transform: scale(1.12);
+  box-shadow:
+    0 0 28px 2px color-mix(in oklab, var(--tint) 85%, transparent),
+    inset 0 0 12px color-mix(in oklab, var(--tint) 35%, transparent);
+}
+.qt-sky-orb:active .qt-sky-orb-face {
+  transform: scale(0.94);
+}
+/* Off-air hosts float dimmed; they brighten when you point at them */
+.qt-sky-orb.is-dim .qt-sky-orb-face {
+  filter: grayscale(0.55) brightness(0.8);
+  opacity: 0.7;
+  box-shadow: 0 0 10px -4px color-mix(in oklab, var(--tint) 55%, transparent);
+  transition: transform 200ms ease, box-shadow 200ms ease, filter 200ms ease, opacity 200ms ease;
+}
+.qt-sky-orb.is-dim:hover .qt-sky-orb-face,
+.qt-sky-orb.is-dim:focus-visible .qt-sky-orb-face {
+  filter: none;
+  opacity: 1;
+}
+/* The host in the middle while nobody's live: no glow pulse, a softer ring */
+.qt-sky-core.is-off-air {
+  box-shadow:
+    0 0 0 2px color-mix(in oklab, var(--color-brand-accent) 35%, transparent),
+    0 0 36px -10px color-mix(in oklab, var(--color-brand-primary) 55%, transparent);
+}
+.qt-sky-core.is-off-air > img {
+  filter: saturate(0.75);
+}
+/* Next show time or "Event" under an orb */
+.qt-sky-orb-badge {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-top: 3px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 0.05rem 0.4rem;
+  border-radius: 9999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1rem;
+  color: var(--color-brand-text);
+  background: color-mix(in oklab, var(--color-brand-background) 85%, transparent);
+  border: 1px solid color-mix(in oklab, var(--tint) 60%, transparent);
+  pointer-events: none;
+}
+.qt-sky-orb-count {
+  position: absolute;
+  right: -6%;
+  bottom: -4%;
+  min-width: 1.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2rem;
+  text-align: center;
+  color: var(--color-brand-text);
+  background: var(--color-brand-background);
+  border: 1px solid var(--tint);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes qt-sky-drift {
+  0% { transform: translate(-50%, -50%) translate(0, 0); }
+  50% { transform: translate(-50%, -50%) translate(5px, -7px); }
+  100% { transform: translate(-50%, -50%) translate(-6px, 4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qt-sky-ring > span > i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+  .qt-sky-ring.is-idle > span > i {
+    animation: none;
+    transform: scaleY(0.3);
+  }
+  .qt-sky-core,
+  .qt-sky-spoke,
+  .qt-sky-orb {
+    animation: none;
+  }
+}
