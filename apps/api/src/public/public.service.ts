@@ -26,7 +26,8 @@ import { waitingCountsByStation } from "../live-sessions/queue-counts";
 import { BadgesService } from "../badges/badges.service";
 import { supportersShownPublicly, topSupportersForHost } from "../host/top-supporters";
 import { alertsSince, alertWindowStart, upNext } from "./overlay-feeds";
-import { FollowsService } from "../follows/follows.service";
+import { FollowsService, toSlot } from "../follows/follows.service";
+import { soonestStart } from "../follows/schedule-time";
 import type { OverlayAlertsResponse, OverlayUpNextResponse } from "@platform/types";
 
 /** Slugs and usernames are lowercase letters, digits, dashes and underscores. */
@@ -155,7 +156,7 @@ export class PublicService {
   async listStations(): Promise<StationSummary[]> {
     const stations = await this.prisma.station.findMany({
       where: PUBLIC_STATION_WHERE,
-      include: { host: true },
+      include: { host: true, scheduleSlots: true },
       orderBy: { createdAt: "asc" },
     });
     if (stations.length === 0) return [];
@@ -173,6 +174,17 @@ export class PublicService {
     const waiting = await waitingCountsByStation(this.prisma, stations.map((s) => s.id));
     const trust = (await this.badges?.trustForHosts(stations.map((s) => s.hostId))) ?? new Map();
 
+    // When each host was last on, for the home page's off-air view
+    const ended = await this.prisma.liveSession.findMany({
+      where: { stationId: { in: stations.map((s) => s.id) }, endedAt: { not: null } },
+      orderBy: { endedAt: "desc" },
+      distinct: ["stationId"],
+      select: { stationId: true, endedAt: true },
+    });
+    const lastLive = new Map<string, Date>();
+    for (const e of ended ?? []) if (e.endedAt) lastLive.set(e.stationId, e.endedAt);
+    const now = new Date();
+
     // Live first, and Trusted hosts first within each group
     return stations
       .map((s) => ({
@@ -180,6 +192,9 @@ export class PublicService {
         queueCount: waiting.get(s.id) ?? 0,
         trusted: Boolean(trust.get(s.hostId)?.trusted),
         rating: trust.get(s.hostId)?.rating ?? { average: null, count: 0 },
+        nextLiveAt: soonestStart(s.scheduleSlots ?? [], now)?.toISOString() ?? null,
+        lastLiveAt: lastLive.get(s.id)?.toISOString() ?? null,
+        nextEvent: nextEvent(s.scheduleSlots ?? [], now),
       }))
       .sort(
         (a, b) =>
@@ -616,4 +631,18 @@ export class PublicService {
       badges: await this.badges.hostBadgesFull(trust, userId),
     };
   }
+}
+
+/** A host's soonest event (one-off show), for listings */
+function nextEvent(
+  slots: Parameters<typeof toSlot>[0][],
+  now: Date,
+): { title: string | null; startsAt: string; posterUrl: string | null } | null {
+  const events = slots
+    .filter((s) => s.oneOffDate)
+    .map((s) => toSlot(s, now))
+    .filter((s): s is NonNullable<typeof s> => s !== null)
+    .sort((a, b) => a.nextStartsAt.localeCompare(b.nextStartsAt));
+  const e = events[0];
+  return e ? { title: e.title, startsAt: e.nextStartsAt, posterUrl: e.posterUrl ?? null } : null;
 }

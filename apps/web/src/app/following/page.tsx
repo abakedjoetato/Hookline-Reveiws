@@ -7,12 +7,14 @@ import { Bell, Loader2, Mail } from "lucide-react";
 import type { FollowedStation } from "@platform/types";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
-import { fromNow } from "@/components/follows/ScheduleCard";
+import { fromNow, useViewerTimeZone } from "@/lib/viewer-time-zone";
+import { TimeZonePicker } from "@/components/follows/TimeZonePicker";
 
 /** Hosts you follow: who's live now and who's on next */
 export default function FollowingPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
+  const [zone] = useViewerTimeZone();
   const [items, setItems] = React.useState<FollowedStation[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -39,6 +41,7 @@ export default function FollowingPage() {
           <Bell className="h-6 w-6 text-violet-400" /> Hosts you follow
         </h1>
         <p className="text-sm text-zinc-400 mt-1">You get an alert when they go live, and a reminder before their scheduled lives.</p>
+        <TimeZonePicker className="mt-2" />
       </div>
       {error && <p className="text-sm text-rose-400">{error}</p>}
       {!items ? (
@@ -70,7 +73,7 @@ export default function FollowingPage() {
                   ) : s.nextStartsAt ? (
                     <>
                       Next live{" "}
-                      {new Date(s.nextStartsAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })} (
+                      {new Date(s.nextStartsAt).toLocaleString(undefined, { timeZone: zone, weekday: "short", hour: "numeric", minute: "2-digit" })} (
                       {fromNow(s.nextStartsAt)})
                     </>
                   ) : (

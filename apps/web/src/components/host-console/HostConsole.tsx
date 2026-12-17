@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import type { HostQueueEntry, HostStationDetail, HostTopSupportersResponse, LiveTierOption } from "@platform/types";
 import {
+  CalendarClock,
   Check,
   Copy,
   DollarSign,
@@ -360,6 +361,9 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       <footer className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-t border-zinc-800 bg-zinc-900/80">
         <BarButton onClick={() => setSettingsTab("tiers")} icon={<Gift className="h-4 w-4" />} tone="emerald">
           Priority tiers
+        </BarButton>
+        <BarButton onClick={() => setSettingsTab("schedule")} icon={<CalendarClock className="h-4 w-4" />}>
+          Schedule
         </BarButton>
         <BarButton onClick={() => setSettingsTab("general")} icon={<SlidersHorizontal className="h-4 w-4" />}>
           Station settings

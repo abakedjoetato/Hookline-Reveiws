@@ -126,7 +126,7 @@ export function StationSettingsDrawer({ open, initialTab = "general", station, o
           ) : tab === "blocked" ? (
             <BlockedList />
           ) : tab === "schedule" ? (
-            <ScheduleEditor />
+            <ScheduleEditor hostName={station.hostName || station.stationName} photoUrl={imageUrlForKey(station.profileImageKey)} />
           ) : tab === "moderators" ? (
             <ModeratorsEditor />
           ) : tab === "limits" ? (
@@ -294,7 +294,7 @@ function SettingsForm({
               rows={3}
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
-              placeholder="Your schedule and the music you're looking for…"
+              placeholder="What your station is about and the music you're looking for. Set your show times in the Schedule tab."
               className={`${inputClass} h-auto py-2.5 resize-none`}
             />
           </Field>

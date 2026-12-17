@@ -959,6 +959,12 @@ export interface StationSummary {
   /** Trusted host: gold ring and Top Host plaque, listed first (public listings only) */
   trusted?: boolean;
   rating?: HostRatingSummary;
+  /** When the host's next scheduled live starts (public listings only) */
+  nextLiveAt?: string | null;
+  /** When the host's last live ended (public listings only) */
+  lastLiveAt?: string | null;
+  /** The host's next event, if one is planned (public listings only) */
+  nextEvent?: UpcomingEvent | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -2129,6 +2135,13 @@ export interface ScheduleSlot {
   title: string | null;
   /** The next time this slot starts (ISO) */
   nextStartsAt: string;
+  /** YYYY-MM-DD (host's time zone) for an event (one-off show); null when it repeats every week */
+  date?: string | null;
+  /** Events only: what the show is about */
+  description?: string | null;
+  /** Events only: the uploaded poster's storage key, and its link */
+  posterImageKey?: string | null;
+  posterUrl?: string | null;
 }
 
 export interface ScheduleSlotInput {
@@ -2136,6 +2149,19 @@ export interface ScheduleSlotInput {
   startMinute: number;
   durationMinutes: number;
   title?: string | null;
+  /** YYYY-MM-DD (host's time zone) for an event (one-off show); leave out for every week */
+  date?: string | null;
+  /** Events only */
+  description?: string | null;
+  /** Events only: key from an "event-poster" upload, or null for the built-in design */
+  posterImageKey?: string | null;
+}
+
+/** A host's next event, for listings */
+export interface UpcomingEvent {
+  title: string | null;
+  startsAt: string;
+  posterUrl: string | null;
 }
 
 export interface FollowStatus {

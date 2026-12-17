@@ -347,3 +347,64 @@
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Event posters: the built-in design when a host hasn't uploaded one.
+   Every colour comes from the admin theme. */
+.qt-poster {
+  container-type: inline-size;
+  box-shadow:
+    0 20px 50px -20px color-mix(in oklab, var(--color-brand-primary) 55%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, white 10%, transparent);
+}
+.qt-poster-default {
+  background:
+    radial-gradient(120% 80% at 15% 0%, color-mix(in oklab, var(--color-brand-primary) 85%, transparent), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, color-mix(in oklab, var(--color-brand-accent) 70%, transparent), transparent 65%),
+    linear-gradient(160deg, var(--color-brand-surface), var(--color-brand-background));
+}
+.qt-poster-glow {
+  background: radial-gradient(60% 45% at 50% 48%, color-mix(in oklab, var(--color-brand-accent) 45%, transparent), transparent 70%);
+  mix-blend-mode: screen;
+}
+.qt-poster-grid {
+  background-image:
+    linear-gradient(color-mix(in oklab, white 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, white 7%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, transparent, black 35%, black 70%, transparent);
+}
+.qt-poster-photo {
+  background: conic-gradient(from 0deg, var(--color-brand-primary), var(--color-brand-accent), var(--color-brand-live), var(--color-brand-primary));
+  box-shadow: 0 0 40px color-mix(in oklab, var(--color-brand-accent) 55%, transparent);
+  animation: qt-poster-spin 14s linear infinite;
+}
+.qt-poster-photo > * {
+  animation: qt-poster-spin 14s linear infinite reverse;
+}
+.qt-poster-bars > i {
+  flex: 1;
+  border-radius: 2px;
+  background: linear-gradient(to top, var(--color-brand-primary), var(--color-brand-accent));
+  transform-origin: bottom;
+  animation: qt-poster-bar 1.6s ease-in-out infinite alternate;
+}
+@keyframes qt-poster-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes qt-poster-bar {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qt-poster-photo,
+  .qt-poster-photo > *,
+  .qt-poster-bars > i {
+    animation: none;
+  }
+}
