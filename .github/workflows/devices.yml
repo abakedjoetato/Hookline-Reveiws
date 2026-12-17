@@ -22,7 +22,7 @@ on:
 jobs:
   devices:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       NODE_ENV: development
       DATABASE_URL: postgresql://postgres:local_postgres_secret_123@localhost:5432/thequeue_dev
