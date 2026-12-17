@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/space-grotesk";
 import "./globals.css";
 import * as React from "react";
 import { ThemeProvider } from "@/providers/ThemeProvider";
+import { THEME_CACHE_KEY } from "@/lib/theme-cache";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { PwaSupport } from "@/components/PwaSupport";
@@ -26,6 +29,13 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * Paints the last-seen admin theme before the page shows, so a site using a
+ * non-default theme doesn't flash the default colours first. Only plain hex
+ * colours are applied.
+ */
+const THEME_BOOT_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("${THEME_CACHE_KEY}")||"null");if(t){var s=document.documentElement.style,m={primaryColor:"primary",primaryHoverColor:"primary-hover",secondaryColor:"secondary",accentColor:"accent",backgroundColor:"background",surfaceColor:"surface",textColor:"text",mutedTextColor:"muted",borderColor:"border",liveColor:"live",successColor:"success",warningColor:"warning",dangerColor:"danger"};for(var k in m){var v=t[k];if(typeof v==="string"&&/^#[0-9a-fA-F]{3,8}$/.test(v)){s.setProperty("--color-brand-"+m[k],v);if(k==="backgroundColor")s.setProperty("--color-background",v);if(k==="textColor")s.setProperty("--color-foreground",v)}}}}catch(e){}`;
+
 export const viewport: Viewport = {
   themeColor: "#09090b",
   // Lets the app draw under the phone's notch/home bar (pages pad themselves)
@@ -38,7 +48,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark h-full">
+    // The boot script sets theme colours on <html> before React loads
+    <html lang="en" className="dark h-full" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className="bg-zinc-950 text-zinc-50 min-h-screen flex flex-col antialiased selection:bg-violet-500/30 selection:text-violet-200">
         <ThemeProvider>
           <AuthProvider>

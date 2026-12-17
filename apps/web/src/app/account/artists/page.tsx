@@ -339,7 +339,7 @@ export default function AccountArtistsPage() {
       )}
 
       {/* Info Card on Unlimited Identities & Security */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 space-y-2 text-xs text-zinc-400">
+      <div className="rounded-2xl border glass p-5 space-y-2 text-xs text-zinc-400">
         <div className="flex items-center gap-2 text-zinc-300 font-semibold">
           <ShieldCheck className="h-4 w-4 text-emerald-400" />
           <span>Multi-Artist Identity Features</span>

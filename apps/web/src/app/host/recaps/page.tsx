@@ -122,7 +122,7 @@ function LiveRecaps() {
                 </div>
                 <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {stats.map((s) => (
-                    <div key={s.label} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
+                    <div key={s.label} className="rounded-xl border glass p-3">
                       <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
                         <s.icon className="h-3.5 w-3.5" /> {s.label}
                       </dt>

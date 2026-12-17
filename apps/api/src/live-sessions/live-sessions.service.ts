@@ -638,6 +638,8 @@ export class LiveSessionsService {
       stationName: s.station.stationName,
       stationSlug: s.station.slug,
       hostName: s.station.host.publicHostName,
+      profileImageKey: s.station.profileImageKey ?? null,
+      bannerImageKey: s.station.bannerImageKey ?? null,
       liveTitle: s.liveTitle,
       status: s.status as LiveSessionStatus,
       startedAt: s.startedAt,

@@ -739,7 +739,7 @@ function FreeSkipTierPicker({
   };
 
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-2">
+    <section className="rounded-xl border glass p-4 space-y-2">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-zinc-100">Free skip</h3>

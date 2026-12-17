@@ -75,7 +75,7 @@ export function QueueCapsEditor({ station, onSaved }: { station: HostStationDeta
   );
 
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-2" aria-labelledby="queue-caps-heading">
+    <section className="rounded-xl border glass p-4 space-y-2" aria-labelledby="queue-caps-heading">
       <div>
         <h3 id="queue-caps-heading" className="text-sm font-bold text-zinc-100">
           Queue caps

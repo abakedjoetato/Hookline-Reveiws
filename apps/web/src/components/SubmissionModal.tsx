@@ -441,7 +441,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
             </div>
 
             {/* Artist Identity Attribution Selector */}
-            <div className="space-y-3 p-4 rounded-xl border border-zinc-800 bg-zinc-900/60">
+            <div className="space-y-3 p-4 rounded-xl border glass">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">
                   Artist Attribution & Spotify Link

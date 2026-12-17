@@ -70,7 +70,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function Accordion({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40">
+    <div className="rounded-xl border glass">
       <button
         type="button"
         aria-expanded={open}
@@ -186,7 +186,7 @@ export default function HostPaymentsPage() {
       </div>
 
       {/* Period switch */}
-      <div role="tablist" aria-label="Period" className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/60 p-1">
+      <div role="tablist" aria-label="Period" className="inline-flex rounded-xl border glass p-1">
         {(["allTime", "thisYear", "thisMonth"] as PeriodKey[]).map((k) => (
           <button
             key={k}

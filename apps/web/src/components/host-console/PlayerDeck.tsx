@@ -219,17 +219,17 @@ export function PlayerDeck({
             {!isLive ? (
               <OfflineArt onGoLive={onGoLive} />
             ) : loading ? (
-              <div className="aspect-square w-full max-w-[22rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
+              <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-zinc-600" />
               </div>
             ) : (
-              <Artwork url={media.artworkUrl} hasTrack={Boolean(track)} platform={link?.platform} />
+              <Artwork url={media.artworkUrl} hasTrack={Boolean(track)} platform={link?.platform} playing={isPlaying} />
             )}
           </div>
 
           {/* Title block */}
           <div className="text-center space-y-1.5 w-full min-w-0">
-            <h2 className="text-xl sm:text-2xl font-black text-zinc-50 truncate">
+            <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 truncate text-glow">
               {!isLive ? "You're offline" : track?.songName ?? "No track loaded"}
             </h2>
             {isLive && track ? (
@@ -312,14 +312,14 @@ export function PlayerDeck({
 
           {/* Transport */}
           {isLive && (
-            <div className="w-full flex flex-col items-center gap-4">
+            <div className="w-full flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-zinc-950/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_20px_60px_-30px_rgb(0_0_0/0.9)]">
               <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
                 <div className="flex flex-col items-center gap-1.5">
                   <button
                     type="button"
                     onClick={onLoadNext}
                     disabled={busyKey === "play-next" || waitingCount === 0}
-                    className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-black uppercase tracking-wide shadow-lg shadow-violet-950/50 disabled:opacity-40 disabled:shadow-none transition-colors"
+                    className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-violet-400 hover:brightness-110 text-white text-sm font-black uppercase tracking-wide glow-sm ring-1 ring-inset ring-white/15 disabled:opacity-40 disabled:shadow-none transition-all"
                   >
                     {busyKey === "play-next" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -365,7 +365,9 @@ export function PlayerDeck({
                   onClick={togglePlay}
                   disabled={!hasNativeAudio}
                   aria-label={isPlaying ? "Pause" : "Play"}
-                  className="h-16 w-16 rounded-full bg-violet-500 hover:bg-violet-400 text-white flex items-center justify-center shadow-xl shadow-violet-900/40 disabled:bg-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-colors"
+                  className={`h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 to-violet-400 text-white flex items-center justify-center ring-1 ring-inset ring-white/25 glow-lg hover:glow-lg hover:scale-105 active:scale-95 disabled:from-zinc-800 disabled:via-zinc-800 disabled:to-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-all ${
+                    isPlaying ? "animate-[qt-pulse-ring_2s_ease-out_infinite]" : ""
+                  }`}
                 >
                   {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-1" />}
                 </button>
@@ -461,10 +463,20 @@ function IconButton({
   );
 }
 
-function Artwork({ url, hasTrack, platform }: { url: string | null; hasTrack: boolean; platform?: string }) {
+function Artwork({
+  url,
+  hasTrack,
+  platform,
+  playing = false,
+}: {
+  url: string | null;
+  hasTrack: boolean;
+  platform?: string;
+  playing?: boolean;
+}) {
   const { defaultArtworkUrl } = useTheme();
   const empty = (
-    <div className="h-full w-full flex flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_30%_20%,rgba(139,92,246,0.35),transparent_55%),radial-gradient(circle_at_80%_90%,rgba(16,185,129,0.18),transparent_50%)]">
+    <div className="h-full w-full flex flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_30%_20%,color-mix(in_oklab,var(--color-violet-500)_35%,transparent),transparent_55%),radial-gradient(circle_at_80%_90%,color-mix(in_oklab,var(--color-violet-400)_20%,transparent),transparent_50%)]">
       <div className="h-20 w-20 rounded-full border border-violet-400/30 bg-zinc-950/60 flex items-center justify-center">
         {platform ? (
           <PlatformIcon platform={platform} className="h-9 w-9 text-violet-200" />
@@ -478,16 +490,25 @@ function Artwork({ url, hasTrack, platform }: { url: string | null; hasTrack: bo
     </div>
   );
   return (
-    <div className="relative aspect-square w-full max-w-[22rem] mx-auto overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/60">
-      {/* The song's own art, else the site's default art (only while a song is loaded) */}
-      <SongArt sources={hasTrack ? [url, defaultArtworkUrl] : [url]} className="h-full w-full object-cover" fallback={empty} />
+    <div className="relative w-full max-w-[24rem] mx-auto">
+      {/* Halo of light behind the art; it breathes while a song plays */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -inset-6 rounded-[2.5rem] bg-[radial-gradient(circle_at_30%_30%,var(--color-violet-500),transparent_60%),radial-gradient(circle_at_75%_75%,var(--color-violet-400),transparent_60%)] opacity-60 blur-2xl transition-opacity duration-700 ${
+          playing ? "opacity-100 animate-qt-glow" : "opacity-40"
+        }`}
+      />
+      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl shadow-black/60 ring-1 ring-violet-400/20">
+        {/* The song's own art, else the site's default art (only while a song is loaded) */}
+        <SongArt sources={hasTrack ? [url, defaultArtworkUrl] : [url]} className="h-full w-full object-cover" fallback={empty} />
+      </div>
     </div>
   );
 }
 
 function OfflineArt({ onGoLive }: { onGoLive: () => void }) {
   return (
-    <div className="aspect-square w-full max-w-[22rem] mx-auto rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 flex flex-col items-center justify-center gap-4 p-6 text-center">
+    <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 flex flex-col items-center justify-center gap-4 p-6 text-center">
       <div className="h-16 w-16 rounded-full bg-zinc-800 flex items-center justify-center">
         <Radio className="h-7 w-7 text-zinc-400" />
       </div>

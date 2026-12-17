@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Navbar } from "./Navbar";
 import { RouteProgress } from "./RouteProgress";
+import { MobileTabBar } from "./MobileTabBar";
 import { InstallAppLink, InstallBanner } from "@/components/InstallApp";
 
 /**
@@ -15,23 +16,38 @@ import { InstallAppLink, InstallBanner } from "@/components/InstallApp";
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   if (pathname.startsWith("/overlay")) return <>{children}</>;
+  // The host console fills the screen and has its own controls
+  const showTabBar = !pathname.startsWith("/host/studio");
 
   return (
     <>
+      {/* Slow moving glow behind every page, in the theme colours */}
+      <div className="qt-backdrop" aria-hidden="true">
+        <div className="qt-orb" />
+        <div className="qt-orb" />
+      </div>
       <RouteProgress />
       {/* Top Navigation Bar */}
       <Navbar />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {children}
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-zinc-800 bg-zinc-950 py-8 text-sm text-zinc-500">
+      <footer
+        className={`relative border-t border-white/10 bg-zinc-950/60 backdrop-blur-md py-8 text-sm text-zinc-500 ${showTabBar ? "qt-has-tabbar" : ""}`}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-violet-400/60 to-transparent"
+        />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-zinc-400">TheQueue</span>
+            <span className="font-display font-semibold text-gradient">
+              TheQueue
+            </span>
             <span>— Live Stream Music Submission Platform</span>
           </div>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-medium">
@@ -69,6 +85,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
+      {showTabBar && <MobileTabBar />}
       <InstallBanner />
     </>
   );

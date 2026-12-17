@@ -1,19 +1,119 @@
 @import "tailwindcss";
 
+/*
+ * Brand theme. These are the admin panel's theme colours (Admin > Site
+ * customization). The defaults below are the "Cyber Violet" preset; the
+ * ThemeProvider overwrites them on <html> with whatever theme is saved.
+ */
+:root {
+  --color-brand-primary: #8b5cf6;
+  --color-brand-primary-hover: #7c3aed;
+  --color-brand-secondary: #27272a;
+  --color-brand-accent: #a78bfa;
+  --color-brand-background: #09090b;
+  --color-brand-surface: #18181b;
+  --color-brand-text: #fafafa;
+  --color-brand-muted: #a1a1aa;
+  --color-brand-border: #27272a;
+  --color-brand-live: #ef4444;
+  --color-brand-success: #22c55e;
+  --color-brand-warning: #f59e0b;
+  --color-brand-danger: #ef4444;
+}
+
 @theme {
-  --color-background: #09090b; /* zinc-950 */
-  --color-foreground: #fafafa; /* zinc-50 */
+  /*
+   * The pages are written with Tailwind's violet (accent) and zinc (neutral)
+   * scales. Building both scales from the brand theme means every page, glow
+   * and effect follows the theme picked in the admin panel, instead of only
+   * the few places that used the brand variables directly.
+   */
+  --color-violet-50: color-mix(in oklab, var(--color-brand-accent) 12%, white);
+  --color-violet-100: color-mix(in oklab, var(--color-brand-accent) 25%, white);
+  --color-violet-200: color-mix(in oklab, var(--color-brand-accent) 50%, white);
+  --color-violet-300: color-mix(in oklab, var(--color-brand-accent) 78%, white);
+  --color-violet-400: var(--color-brand-accent);
+  --color-violet-500: var(--color-brand-primary);
+  --color-violet-600: var(--color-brand-primary-hover);
+  --color-violet-700: color-mix(
+    in oklab,
+    var(--color-brand-primary-hover) 78%,
+    black
+  );
+  --color-violet-800: color-mix(
+    in oklab,
+    var(--color-brand-primary-hover) 58%,
+    black
+  );
+  --color-violet-900: color-mix(
+    in oklab,
+    var(--color-brand-primary-hover) 42%,
+    black
+  );
+  --color-violet-950: color-mix(
+    in oklab,
+    var(--color-brand-primary-hover) 26%,
+    black
+  );
+
+  --color-zinc-50: var(--color-brand-text);
+  --color-zinc-100: color-mix(
+    in oklab,
+    var(--color-brand-text) 88%,
+    var(--color-brand-muted)
+  );
+  --color-zinc-200: color-mix(
+    in oklab,
+    var(--color-brand-text) 70%,
+    var(--color-brand-muted)
+  );
+  --color-zinc-300: color-mix(
+    in oklab,
+    var(--color-brand-text) 45%,
+    var(--color-brand-muted)
+  );
+  --color-zinc-400: var(--color-brand-muted);
+  --color-zinc-500: color-mix(
+    in oklab,
+    var(--color-brand-muted) 85%,
+    var(--color-brand-border)
+  );
+  --color-zinc-600: color-mix(
+    in oklab,
+    var(--color-brand-muted) 55%,
+    var(--color-brand-border)
+  );
+  --color-zinc-700: color-mix(
+    in oklab,
+    var(--color-brand-muted) 18%,
+    var(--color-brand-border)
+  );
+  --color-zinc-800: var(--color-brand-border);
+  --color-zinc-900: var(--color-brand-surface);
+  --color-zinc-950: var(--color-brand-background);
+
+  --color-live: var(--color-brand-live);
+
+  --font-sans:
+    "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
+  --font-display:
+    "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui,
+    sans-serif;
+
+  --color-background: var(--color-brand-background);
+  --color-foreground: var(--color-brand-text);
 
   --color-primary: #8b5cf6; /* violet-500 */
   --color-primary-hover: #7c3aed; /* violet-600 */
   --color-primary-foreground: #ffffff;
 
-  --color-secondary: #27272a; /* zinc-800 */
-  --color-secondary-hover: #3f3f46; /* zinc-700 */
+  --color-secondary: #27272a;
+  --color-secondary-hover: #3f3f46;
   --color-secondary-foreground: #fafafa;
 
-  --color-muted: #71717a; /* zinc-500 */
-  --color-muted-foreground: #a1a1aa; /* zinc-400 */
+  --color-muted: #71717a;
+  --color-muted-foreground: #a1a1aa;
 
   --color-danger: #ef4444; /* red-500 */
   --color-danger-foreground: #ffffff;
@@ -24,9 +124,40 @@
   --color-warning: #f59e0b; /* amber-500 */
   --color-warning-foreground: #000000;
 
-  --color-card: #09090b;
+  --color-card: #18181b;
   --color-card-foreground: #fafafa;
   --color-card-border: #27272a;
+
+  --animate-qt-glow: qt-glow 2.6s ease-in-out infinite;
+  --animate-qt-shimmer: qt-shimmer 2.4s linear infinite;
+  --animate-qt-float: qt-float 7s ease-in-out infinite;
+
+  @keyframes qt-glow {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes qt-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes qt-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
@@ -57,6 +188,7 @@
 
   body {
     background-color: var(--color-background);
+    font-family: var(--font-sans);
     color: var(--color-foreground);
     font-feature-settings:
       "rlig" 1,
@@ -65,9 +197,117 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Headings use the display face */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
   /* Accessible focus ring defaults */
   *:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+}
+
+/*
+ * Surfaces and glow, all built from the brand theme
+ */
+@utility glass {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.045),
+    rgb(255 255 255 / 0.01) 40%
+  );
+  background-color: color-mix(
+    in oklab,
+    var(--color-brand-surface) 72%,
+    transparent
+  );
+  border-color: color-mix(in oklab, var(--color-brand-text) 10%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.05),
+    0 12px 32px -16px rgb(0 0 0 / 0.7);
+}
+
+@utility glass-blur {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.05),
+    rgb(255 255 255 / 0.01) 50%
+  );
+  background-color: color-mix(
+    in oklab,
+    var(--color-brand-background) 78%,
+    transparent
+  );
+  border-color: color-mix(in oklab, var(--color-brand-text) 12%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.06),
+    0 24px 60px -20px rgb(0 0 0 / 0.75);
+}
+
+/* Soft halo in the theme's main colour */
+@utility glow {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-brand-accent) 40%, transparent),
+    0 10px 30px -8px
+      color-mix(in oklab, var(--color-brand-primary) 60%, transparent);
+}
+
+/* Text filled with the theme's main-to-accent gradient */
+@utility text-gradient {
+  background-image: linear-gradient(
+    100deg,
+    var(--color-brand-text) 0%,
+    var(--color-brand-accent) 45%,
+    var(--color-brand-primary) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-qt-glow,
+  .animate-qt-shimmer,
+  .animate-qt-float {
+    animation: none !important;
+  }
+}
+
+@utility glow-sm {
+  box-shadow: 0 0 16px -4px
+    color-mix(in oklab, var(--color-brand-primary) 70%, transparent);
+}
+
+@utility glow-lg {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-brand-accent) 30%, transparent),
+    0 18px 48px -12px
+      color-mix(in oklab, var(--color-brand-primary) 75%, transparent);
+}
+
+@utility glow-live {
+  box-shadow: 0 0 16px -3px
+    color-mix(in oklab, var(--color-brand-live) 75%, transparent);
+}
+
+@utility text-glow {
+  text-shadow: 0 0 24px
+    color-mix(in oklab, var(--color-brand-accent) 50%, transparent);
+}
+
+/* A theme-coloured gradient fill (buttons, badges, progress) */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(
+    110deg,
+    var(--color-brand-primary-hover),
+    var(--color-brand-primary) 45%,
+    var(--color-brand-accent)
+  );
 }

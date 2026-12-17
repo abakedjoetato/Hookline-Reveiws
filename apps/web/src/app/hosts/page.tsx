@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Button, Badge } from "@platform/ui";
-import { Radio, RefreshCw, AlertCircle, Loader2, Search } from "lucide-react";
+import { Button } from "@platform/ui";
+import { Radio, RefreshCw, AlertCircle, Search } from "lucide-react";
 import { PublicLiveSessionSummary, StationSummary } from "@platform/types";
 import { api } from "../../lib/api";
 import { LiveStationCard, StationCardData } from "../../components/LiveStationCard";
@@ -65,6 +65,8 @@ export default function LiveStationsPage() {
           queueCount: st.queueCount ?? liveSess?.queueCount,
           trusted: st.trusted ?? liveSess?.trusted,
           rating: st.rating ?? liveSess?.rating,
+          profileImageKey: st.profileImageKey ?? liveSess?.profileImageKey ?? null,
+          bannerImageKey: st.bannerImageKey ?? liveSess?.bannerImageKey ?? null,
         });
 
         seenSlugs.add(st.slug.toLowerCase());
@@ -90,6 +92,8 @@ export default function LiveStationsPage() {
             queueCount: liveSess.queueCount,
             trusted: liveSess.trusted,
             rating: liveSess.rating,
+            profileImageKey: liveSess.profileImageKey ?? null,
+            bannerImageKey: liveSess.bannerImageKey ?? null,
           });
           seenSlugs.add(liveSess.stationSlug.toLowerCase());
         }
@@ -155,44 +159,53 @@ export default function LiveStationsPage() {
   return (
     <div className="space-y-6 sm:space-y-8 pb-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-50 flex items-center gap-2.5">
-              <Radio className="h-6 w-6 sm:h-7 sm:text-violet-400 text-violet-500 animate-pulse" />
-              Host Station Directory
-            </h1>
-            {liveCount > 0 ? (
-              <Badge variant="success" className="text-xs">
-                {liveCount} Live Now
-              </Badge>
-            ) : (
-              <Badge variant="secondary" className="text-xs">
-                {stationCards.length} Stations
-              </Badge>
-            )}
-          </div>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+      <div className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-10 -top-16 -z-10 h-56 w-[min(36rem,90vw)] rounded-full bg-violet-600/15 blur-3xl"
+        />
+        <div className="space-y-2">
+          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-violet-300">
+            <span className="qt-bars" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            Station directory
+          </p>
+          <h1 className="text-3xl sm:text-5xl font-bold text-zinc-50">Live Stations</h1>
+          <p className="text-sm text-zinc-400 max-w-xl">
             Find streamers who review music. Submit tracks here, then watch their stream to hear them played.
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => fetchStations(true)}
-          disabled={isLoading || isRefreshing}
-          className="gap-2 self-start sm:self-auto min-h-[44px]"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
-          />
-          Refresh Directory
-        </Button>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center divide-x divide-white/10 rounded-2xl border glass">
+            <div className="px-4 py-2.5 text-center">
+              <p className="font-display text-2xl font-bold tabular-nums text-live">{liveCount}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Live now</p>
+            </div>
+            <div className="px-4 py-2.5 text-center">
+              <p className="font-display text-2xl font-bold tabular-nums text-zinc-100">{stationCards.length}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Stations</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchStations(true)}
+            disabled={isLoading || isRefreshing}
+            aria-label="Refresh the station list"
+            title="Refresh"
+            className="min-h-[44px] min-w-[44px] px-3"
+          >
+            <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+          </Button>
+        </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-3 rounded-xl border border-zinc-800 bg-zinc-900/40">
+      {/* Filter and search bar, stays in view while scrolling */}
+      <div className="sticky top-[4.5rem] sm:top-[5.25rem] z-30 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 p-2.5 rounded-2xl border glass-blur shadow-[0_12px_40px_-20px_rgb(0_0_0/0.9)]">
         {/* Search */}
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -201,50 +214,48 @@ export default function LiveStationsPage() {
             placeholder="Search stations, hosts, vanity slugs..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-10 pl-9 pr-3 rounded-md bg-zinc-950 border border-zinc-700/80 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500"
+            aria-label="Search stations"
+            className="w-full h-10 pl-9 pr-3 rounded-xl bg-zinc-950/70 border border-zinc-700/80 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400 focus:glow-sm transition-shadow"
           />
         </div>
 
-        {/* Live/Offline Filter */}
-        <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-lg border border-zinc-800 shrink-0">
-          <button
-            type="button"
-            onClick={() => setStatusFilter("ALL")}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors min-h-[34px] cursor-pointer ${
-              statusFilter === "ALL"
-                ? "bg-zinc-800 text-white shadow"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            All ({stationCards.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("LIVE")}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors min-h-[34px] cursor-pointer flex items-center gap-1.5 ${
-              statusFilter === "LIVE"
-                ? "bg-emerald-600 text-white shadow"
-                : "text-zinc-400 hover:text-emerald-400"
-            }`}
-          >
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            Live ({liveCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("OFFLINE")}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors min-h-[34px] cursor-pointer ${
-              statusFilter === "OFFLINE"
-                ? "bg-zinc-800 text-white shadow"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            Offline ({stationCards.length - liveCount})
-          </button>
-        </div>
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
+          {/* Live/Offline Filter */}
+          <div className="flex items-center gap-0.5 bg-zinc-950/70 p-1 rounded-xl border border-white/5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setStatusFilter("ALL")}
+              aria-pressed={statusFilter === "ALL"}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[34px] cursor-pointer whitespace-nowrap ${
+                statusFilter === "ALL" ? "bg-zinc-800 text-white" : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("LIVE")}
+              aria-pressed={statusFilter === "LIVE"}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[34px] cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                statusFilter === "LIVE" ? "bg-live text-white glow-live" : "text-zinc-400 hover:text-zinc-100"
+              }`}
+            >
+              <span className={`h-2 w-2 rounded-full animate-pulse ${statusFilter === "LIVE" ? "bg-white" : "bg-live"}`} />
+              Live ({liveCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("OFFLINE")}
+              aria-pressed={statusFilter === "OFFLINE"}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[34px] cursor-pointer whitespace-nowrap ${
+                statusFilter === "OFFLINE" ? "bg-zinc-800 text-white" : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              Offline ({stationCards.length - liveCount})
+            </button>
+          </div>
 
-        {/* Platform Filter Buttons */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+          {/* Platform Filter Buttons */}
           {platforms.map((p) => {
             const isSelected = selectedPlatform === p.id;
             return (
@@ -252,10 +263,11 @@ export default function LiveStationsPage() {
                 key={p.id}
                 type="button"
                 onClick={() => setSelectedPlatform(p.id)}
-                className={`px-3 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors min-h-[38px] cursor-pointer ${
+                aria-pressed={isSelected}
+                className={`px-3 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all min-h-[38px] cursor-pointer border ${
                   isSelected
-                    ? "bg-violet-600 text-white"
-                    : "bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 hover:text-white"
+                    ? "border-violet-400/50 bg-violet-500/20 text-zinc-50 glow-sm"
+                    : "border-white/5 bg-zinc-900/60 text-zinc-400 hover:text-zinc-100 hover:border-white/15"
                 }`}
               >
                 {p.label}
@@ -274,12 +286,17 @@ export default function LiveStationsPage() {
 
       {/* Directory Grid */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-20 space-y-3">
-          <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
-          <p className="text-sm text-zinc-400">Discovering active host stations...</p>
+        <div
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6"
+          role="status"
+          aria-label="Loading stations"
+        >
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="h-80 rounded-2xl border glass animate-pulse" />
+          ))}
         </div>
       ) : filteredCards.length === 0 ? (
-        <div className="text-center py-16 border border-dashed border-zinc-800 rounded-xl p-6 sm:p-8 space-y-4">
+        <div className="text-center py-16 border border-dashed border-zinc-700/60 rounded-2xl glass p-6 sm:p-8 space-y-4">
           <div className="h-14 w-14 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-500 flex items-center justify-center mx-auto">
             <Radio className="h-7 w-7" />
           </div>
@@ -311,8 +328,10 @@ export default function LiveStationsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          {filteredCards.map((station) => (
-            <LiveStationCard key={station.id} station={station} />
+          {filteredCards.map((station, i) => (
+            <div key={station.id} className="qt-rise-in" style={{ "--i": Math.min(i, 8) } as React.CSSProperties}>
+              <LiveStationCard station={station} />
+            </div>
           ))}
         </div>
       )}

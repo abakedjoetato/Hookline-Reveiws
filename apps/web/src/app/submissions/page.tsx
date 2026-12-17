@@ -13,7 +13,6 @@ import {
   Sparkles,
   RefreshCw,
   AlertCircle,
-  Loader2,
   Radio,
   ChevronRight,
   Repeat,
@@ -189,63 +188,52 @@ export default function UserSubmissionsPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8 pb-8">
+      {paymentNotice && (
+        <div
+          role="status"
+          className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+            paymentNotice.tone === "success"
+              ? "border-emerald-700/60 bg-emerald-950/40 text-emerald-200"
+              : "border-zinc-700 bg-zinc-900 text-zinc-200"
+          }`}
+        >
+          <span>{paymentNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setPaymentNotice(null)}
+            className="text-xs font-semibold opacity-70 hover:opacity-100"
+            aria-label="Dismiss"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          {paymentNotice && (
-            <div
-              role="status"
-              className={`mb-4 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-                paymentNotice.tone === "success"
-                  ? "border-emerald-700/60 bg-emerald-950/40 text-emerald-200"
-                  : "border-zinc-700 bg-zinc-900 text-zinc-200"
-              }`}
-            >
-              <span>{paymentNotice.text}</span>
-              <button
-                type="button"
-                onClick={() => setPaymentNotice(null)}
-                className="text-xs font-semibold opacity-70 hover:opacity-100"
-                aria-label="Dismiss"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-50 flex items-center gap-3">
-            <Send className="h-6 w-6 sm:h-7 sm:w-7 text-violet-500" />
-            My Submissions
-          </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+      <div className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-10 -top-16 -z-10 h-56 w-[min(36rem,90vw)] rounded-full bg-violet-600/15 blur-3xl"
+        />
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-violet-300">Your songs in line</p>
+          <h1 className="text-3xl sm:text-5xl font-bold text-zinc-50">My Submissions</h1>
+          <p className="text-sm text-zinc-400 max-w-xl">
             Track your song review status, queue positions, and priority upgrades across all stations
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchSubmissions(true)}
-            disabled={isLoading || isRefreshing}
-            className="gap-2 min-h-[44px]"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
-            />
-            Refresh
+        <Link href="/hosts" className="self-start sm:self-auto">
+          <Button variant="primary" size="sm" className="gap-2 min-h-[44px]">
+            <Radio className="h-4 w-4" />
+            Find Live Stations
           </Button>
-          <Link href="/hosts">
-            <Button variant="primary" size="sm" className="gap-2 min-h-[44px]">
-              <Radio className="h-4 w-4" />
-              Find Live Stations
-            </Button>
-          </Link>
-        </div>
+        </Link>
       </div>
 
       {/* Filter Tabs */}
       {submissions.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="sticky top-[4.5rem] sm:top-[5.25rem] z-30 flex items-center gap-1.5 overflow-x-auto scrollbar-none rounded-2xl border glass-blur p-2 shadow-[0_12px_40px_-20px_rgb(0_0_0/0.9)]">
           {filterTabs.map((tab) => {
             const isSelected = activeFilter === tab.id;
             return (
@@ -253,16 +241,27 @@ export default function UserSubmissionsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveFilter(tab.id)}
-                className={`px-3 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors min-h-[38px] cursor-pointer ${
+                aria-pressed={isSelected}
+                className={`px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all min-h-[38px] cursor-pointer border ${
                   isSelected
-                    ? "bg-violet-600 text-white"
-                    : "bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    ? "border-violet-400/50 bg-violet-500/20 text-zinc-50 glow-sm"
+                    : "border-transparent text-zinc-400 hover:text-zinc-100 hover:bg-white/5"
                 }`}
               >
                 {tab.label}
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => fetchSubmissions(true)}
+            disabled={isLoading || isRefreshing}
+            aria-label="Refresh your submissions"
+            title="Refresh"
+            className="ml-auto shrink-0 flex h-[38px] w-[38px] items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/5 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+          </button>
         </div>
       )}
 
@@ -275,12 +274,13 @@ export default function UserSubmissionsPage() {
 
       {/* Submissions List */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-20 space-y-3">
-          <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
-          <p className="text-sm text-zinc-400">Loading your submissions...</p>
+        <div className="space-y-2.5" role="status" aria-label="Loading your submissions">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-32 rounded-2xl border glass animate-pulse" />
+          ))}
         </div>
       ) : submissions.length === 0 ? (
-        <div className="text-center py-16 border border-dashed border-zinc-800 rounded-xl p-8 space-y-4">
+        <div className="text-center py-16 border border-dashed border-zinc-700/60 rounded-2xl glass p-8 space-y-4">
           <div className="h-14 w-14 rounded-full bg-zinc-900 text-zinc-500 flex items-center justify-center mx-auto">
             <Send className="h-7 w-7" />
           </div>
@@ -299,7 +299,7 @@ export default function UserSubmissionsPage() {
           </Link>
         </div>
       ) : filteredSubmissions.length === 0 ? (
-        <div className="text-center py-12 border border-dashed border-zinc-800 rounded-xl p-6 space-y-2">
+        <div className="text-center py-12 border border-dashed border-zinc-700/60 rounded-2xl glass p-6 space-y-2">
           <p className="text-sm font-semibold text-zinc-300">
             No submissions in this filter category
           </p>
@@ -313,32 +313,35 @@ export default function UserSubmissionsPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-zinc-400 font-semibold px-2">
-            <span>Showing {filteredSubmissions.length} of {submissions.length} Submissions</span>
-            <span>Live Status & Actions</span>
-          </div>
+          <p className="px-2 text-xs font-semibold text-zinc-500">
+            Showing {filteredSubmissions.length} of {submissions.length} submissions
+          </p>
 
           <div className="space-y-3">
-            {filteredSubmissions.map((sub) => {
+            {filteredSubmissions.map((sub, index) => {
               const isQueued = sub.currentQueueStatus === "QUEUED";
               const canUpgrade = isQueued && sub.sessionStatus !== "ENDED";
 
               return (
                 <Card
                   key={sub.id}
-                  className="border-zinc-800 bg-zinc-900/60 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-zinc-700 transition-all"
+                  className={`qt-rise-in p-4 sm:p-5 space-y-4 transition-all hover:border-white/15 ${
+                    sub.currentQueueStatus === QueueStatus.PLAYING ? "border-violet-400/40 glow-sm" : ""
+                  }`}
+                  style={{ "--i": Math.min(index, 10) } as React.CSSProperties}
                 >
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1 w-full sm:w-auto">
                     {sub.artworkUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={sub.artworkUrl}
                         alt=""
-                        className="h-11 w-11 rounded-lg object-cover bg-zinc-800 shrink-0 mt-0.5 sm:mt-0"
+                        className="h-14 w-14 rounded-xl object-cover bg-zinc-800 shrink-0 shadow-lg"
                       />
                     ) : (
-                      <div className="p-3 bg-violet-600/10 text-violet-400 rounded-lg shrink-0 mt-0.5 sm:mt-0">
-                        <Music className="h-5 w-5" />
+                      <div className="h-14 w-14 flex items-center justify-center bg-gradient-to-br from-violet-500/30 to-violet-800/30 text-violet-300 rounded-xl shrink-0 ring-1 ring-inset ring-white/10">
+                        <Music className="h-6 w-6" />
                       </div>
                     )}
 
@@ -349,12 +352,12 @@ export default function UserSubmissionsPage() {
                         </h4>
 
                         {sub.isPriority ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded bg-violet-950/80 text-violet-300 border border-violet-700/80">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-violet-500/15 text-violet-200 border border-violet-400/40">
                             <Sparkles className="h-3 w-3" />
                             {sub.tierName || "Priority"}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
+                          <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded-full bg-zinc-800/80 text-zinc-400 border border-white/5">
                             Free Line
                           </span>
                         )}
@@ -391,7 +394,7 @@ export default function UserSubmissionsPage() {
                   </div>
 
                   {/* Actions & Links */}
-                  <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-800">
+                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0 w-full sm:w-auto justify-end flex-wrap">
                     {sub.canChangeSong && (
                       <Button
                         variant="outline"
@@ -421,6 +424,9 @@ export default function UserSubmissionsPage() {
                       </Button>
                     </Link>
                   </div>
+                  </div>
+
+                  <QueueProgress status={sub.currentQueueStatus} />
                 </Card>
               );
             })}
@@ -447,5 +453,52 @@ export default function UserSubmissionsPage() {
         }}
       />
     </div>
+  );
+}
+
+/** Where a song is on its way to the stream, as a row of steps. */
+function QueueProgress({ status }: { status?: string | null }) {
+  const steps = ["Submitted", "In line", "Up next", "Playing", "Played"];
+  const reached: Record<string, number> = {
+    [QueueStatus.QUEUED]: 1,
+    [QueueStatus.CARRIED_OVER]: 1,
+    [QueueStatus.NEXT]: 2,
+    [QueueStatus.PLAYING]: 3,
+    [QueueStatus.PAUSED]: 3,
+    [QueueStatus.COMPLETED]: 4,
+    [QueueStatus.MOVED_TO_HISTORY]: 4,
+  };
+  const at = status ? reached[status] : undefined;
+  // Songs that left the line another way (skipped, removed, refunded) just keep their status label
+  if (at === undefined) return null;
+
+  return (
+    <ol className="grid grid-cols-5 gap-1.5" aria-label={`Progress: ${steps[at]}`}>
+      {steps.map((label, i) => {
+        const done = i < at;
+        const current = i === at;
+        return (
+          <li key={label} className="space-y-1.5">
+            <div
+              className={`h-1.5 rounded-full transition-colors ${
+                done
+                  ? "bg-violet-500"
+                  : current
+                    ? "bg-gradient-to-r from-violet-500 to-violet-300 text-violet-400 shadow-[0_0_10px_currentColor] animate-qt-glow"
+                    : "bg-zinc-800"
+              }`}
+            />
+            <p
+              className={`text-[10px] sm:text-[11px] font-semibold truncate ${
+                current ? "text-zinc-50" : done ? "text-zinc-400" : "text-zinc-600"
+              }`}
+              aria-current={current ? "step" : undefined}
+            >
+              {label}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

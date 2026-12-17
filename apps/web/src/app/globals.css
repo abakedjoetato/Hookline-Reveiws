@@ -1,6 +1,8 @@
 @import "@platform/ui/styles.css";
 
-/* Any app-specific overrides can go here */
+/* Tailwind only finds classes in the app's own folder by default; the shared
+   components live in packages/ui, so point it there too. */
+@source "../../../../packages/ui/src";
 
 /* Host console sliders: filled track up to --fill */
 .console-range {
@@ -8,11 +10,11 @@
   appearance: none;
   height: 6px;
   border-radius: 9999px;
-  background: linear-gradient(to right, rgb(139 92 246) var(--fill, 0%), rgb(39 39 42) var(--fill, 0%));
+  background: linear-gradient(to right, var(--color-brand-primary) var(--fill, 0%), var(--color-brand-border) var(--fill, 0%));
   cursor: pointer;
 }
 .console-range:focus-visible {
-  outline: 2px solid rgb(167 139 250);
+  outline: 2px solid var(--color-brand-accent);
   outline-offset: 4px;
 }
 .console-range::-webkit-slider-thumb {
@@ -21,7 +23,7 @@
   width: 16px;
   border-radius: 9999px;
   background: #fafafa;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-brand-primary) 35%, transparent);
 }
 .console-range::-moz-range-thumb {
   height: 16px;
@@ -29,7 +31,7 @@
   border: 0;
   border-radius: 9999px;
   background: #fafafa;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-brand-primary) 35%, transparent);
 }
 
 /* ==========================================================================
@@ -97,8 +99,8 @@
   width: 100%;
   pointer-events: none;
   transform-origin: left center;
-  background: linear-gradient(90deg, #7c3aed, #a78bfa 45%, #e879f9);
-  box-shadow: 0 0 12px rgba(167, 139, 250, 0.75), 0 0 4px rgba(232, 121, 249, 0.6);
+  background: linear-gradient(90deg, var(--color-brand-primary-hover), var(--color-brand-primary) 45%, var(--color-brand-accent));
+  box-shadow: 0 0 12px color-mix(in oklab, var(--color-brand-accent) 75%, transparent);
   transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease;
 }
 .route-progress::after {
@@ -125,7 +127,7 @@
   height: 36px;
   border-radius: 9999px;
   transform-origin: bottom;
-  background: linear-gradient(to top, #7c3aed, #e879f9);
+  background: linear-gradient(to top, var(--color-brand-primary-hover), var(--color-brand-accent));
   animation: qt-eq 900ms ease-in-out infinite;
 }
 .qt-eq > span:nth-child(2) { animation-delay: -150ms; }
@@ -148,7 +150,200 @@
     animation: none;
     transform: scaleY(0.6);
   }
+  .qt-backdrop .qt-orb,
+  .qt-bars > span,
+  .qt-scan::after,
+  .qt-rise-in,
+  .qt-marquee,
+  .animate-in,
+  [class*="animate-[qt-pulse-ring"] {
+    animation: none !important;
+  }
+  .qt-lift:hover,
+  .qt-press:active {
+    transform: none !important;
+  }
   .route-progress {
     transition: opacity 200ms ease;
+  }
+}
+
+/* ==========================================================================
+   Backdrop: two soft pools of the theme's colours behind every page (stream
+   overlays don't get it). Only transform animates, so it stays cheap.
+   ========================================================================== */
+.qt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-brand-background);
+}
+.qt-backdrop .qt-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  will-change: transform;
+}
+.qt-backdrop .qt-orb:nth-child(1) {
+  top: -18%;
+  left: -10%;
+  width: 52vmax;
+  height: 52vmax;
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-brand-primary) 32%, transparent), transparent 65%);
+  animation: qt-orb-a 30s ease-in-out infinite alternate;
+}
+.qt-backdrop .qt-orb:nth-child(2) {
+  top: 30%;
+  right: -16%;
+  width: 44vmax;
+  height: 44vmax;
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-brand-accent) 20%, transparent), transparent 65%);
+  animation: qt-orb-b 36s ease-in-out infinite alternate;
+}
+@keyframes qt-orb-a {
+  to { transform: translate3d(12vw, 8vh, 0) scale(1.1); }
+}
+@keyframes qt-orb-b {
+  to { transform: translate3d(-14vw, -10vh, 0) scale(0.92); }
+}
+
+/* ==========================================================================
+   Enter animations for menus, dialogs and drawers (the components already
+   used these tailwindcss-animate class names, but nothing styled them)
+   ========================================================================== */
+@keyframes qt-in {
+  from {
+    opacity: var(--qt-in-opacity, 1);
+    transform: translate3d(var(--qt-in-x, 0), var(--qt-in-y, 0), 0) scale(var(--qt-in-scale, 1));
+  }
+}
+.animate-in {
+  animation: qt-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-in.duration-150 { animation-duration: 150ms; }
+.animate-in.duration-300 { animation-duration: 300ms; }
+.fade-in { --qt-in-opacity: 0; }
+.zoom-in-95 { --qt-in-scale: 0.95; --qt-in-opacity: 0; }
+.slide-in-from-right { --qt-in-x: 100%; }
+.slide-in-from-left { --qt-in-x: -100%; }
+.slide-in-from-top-2 { --qt-in-y: -0.5rem; }
+.slide-in-from-bottom-2 { --qt-in-y: 0.5rem; }
+.slide-in-from-bottom { --qt-in-y: 100%; }
+
+/* ==========================================================================
+   Live and queue touches
+   ========================================================================== */
+
+/* Little equalizer next to "live" and "now playing" (takes the text colour) */
+.qt-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.qt-bars > span {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 9999px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: qt-eq 800ms ease-in-out infinite;
+}
+.qt-bars > span:nth-child(2) { animation-delay: -200ms; animation-duration: 650ms; }
+.qt-bars > span:nth-child(3) { animation-delay: -400ms; animation-duration: 950ms; }
+.qt-bars > span:nth-child(4) { animation-delay: -100ms; animation-duration: 720ms; }
+
+/* A light that sweeps across the now-playing panel */
+.qt-scan {
+  position: relative;
+  isolation: isolate;
+}
+.qt-scan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklab, var(--color-brand-accent) 16%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  animation: qt-shimmer 5s linear infinite;
+}
+@keyframes qt-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* Rows slide in one after another (set --i to the row's index) */
+.qt-rise-in {
+  animation: qt-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+}
+
+/* Cards that lift and light up under the pointer */
+.qt-lift {
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease;
+}
+@media (hover: hover) {
+  .qt-lift:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in oklab, var(--color-brand-accent) 45%, transparent);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--color-brand-accent) 20%, transparent),
+      0 20px 44px -18px color-mix(in oklab, var(--color-brand-primary) 70%, transparent);
+  }
+}
+.qt-press {
+  transition: transform 150ms ease;
+}
+.qt-press:active {
+  transform: scale(0.97);
+}
+
+/* Ring of light pulsing out of the play button while music plays */
+@keyframes qt-pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-brand-primary) 55%, transparent); }
+  70% { box-shadow: 0 0 0 16px color-mix(in oklab, var(--color-brand-primary) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* Sideways-scrolling rows (live stations) that snap to each card */
+.qt-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(17rem, 1fr);
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-bottom: 0.25rem;
+}
+.qt-rail::-webkit-scrollbar {
+  display: none;
+}
+.qt-rail > * {
+  scroll-snap-align: start;
+}
+@media (min-width: 1024px) {
+  .qt-rail {
+    grid-auto-columns: calc((100% - 2rem) / 3);
+  }
+}
+
+/* Room at the bottom of phone pages for the tab bar */
+@media (max-width: 767px) {
+  .qt-has-tabbar {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
