@@ -55,8 +55,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Start Postgres, Redis, MinIO and Mailpit
-        run: docker compose -f infrastructure/docker/docker-compose.yml up -d --wait postgres redis minio mailpit && docker compose -f infrastructure/docker/docker-compose.yml up minio-provisioner
+      # File storage (MinIO) is left out: its image is no longer published, and
+      # the audit doesn't upload files
+      - name: Start Postgres, Redis and Mailpit
+        run: docker compose -f infrastructure/docker/docker-compose.yml up -d --wait postgres redis mailpit
       - run: npm ci
       - name: Build packages and apply migrations
         run: npm run build:packages && npm run db:deploy && npm run db:seed
