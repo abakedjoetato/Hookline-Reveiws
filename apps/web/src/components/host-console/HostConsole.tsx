@@ -28,6 +28,7 @@ import { SidePanel } from "./SidePanel";
 import { StationSettingsDrawer, type SettingsTab, Toggle } from "./StationSettingsDrawer";
 import { useHostQueue, useNowPlaying } from "./useConsoleData";
 import { ReportDialog } from "@/components/ReportDialog";
+import { shareLink } from "@/lib/share";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -224,7 +225,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const track = nowPlaying.data?.currentTrack ?? null;
 
   return (
-    <div className="flex flex-col bg-zinc-950/85 lg:fixed lg:inset-x-0 lg:top-[4.75rem] lg:bottom-0 lg:z-30 -mx-4 sm:-mx-6 lg:mx-0 -my-8 lg:my-0">
+    <div className="flex flex-col bg-zinc-950/85 lg:fixed lg:inset-x-0 lg:top-[calc(4.75rem+env(safe-area-inset-top))] lg:bottom-0 lg:z-30 -mx-4 sm:-mx-6 lg:mx-0 -my-8 lg:my-0">
       {/* ── Top strip: what's loaded + status ───────────────────────── */}
       <header className="flex items-center gap-3 px-4 py-2.5 border-b border-white/10 bg-gradient-to-r from-violet-600/10 via-zinc-900/60 to-violet-400/5">
         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-violet-500 to-violet-800 flex items-center justify-center text-sm font-black text-white">
@@ -518,12 +519,9 @@ function ShareButton({ slug }: { slug: string }) {
     <button
       type="button"
       onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(`${window.location.origin}/${slug}`);
+        if ((await shareLink(`${window.location.origin}/${slug}`)) === "copied") {
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
-        } catch {
-          /* clipboard blocked */
         }
       }}
       className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
@@ -575,7 +573,7 @@ function GoLiveDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Go live">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
-      <form onSubmit={submit} className="relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-5 shadow-2xl">
+      <form onSubmit={submit} className="qt-pop relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-5 shadow-2xl">
         <div>
           <h2 className="text-lg font-bold text-zinc-50">Go live</h2>
           <p className="text-xs text-zinc-400 mt-1">
@@ -675,7 +673,7 @@ function BlockDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Block submitter">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
-      <form onSubmit={submit} className="relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
+      <form onSubmit={submit} className="qt-pop relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
         <div>
           <h2 className="text-lg font-bold text-zinc-50">Block {entry.submitterName}?</h2>
           <p className="text-xs text-zinc-400 mt-1">
@@ -792,7 +790,7 @@ function PriorityDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Change priority">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
-      <form onSubmit={submit} className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
+      <form onSubmit={submit} className="relative w-full max-w-md max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
         <div>
           <h2 className="text-lg font-bold text-zinc-50">Change priority</h2>
           <p className="text-xs text-zinc-400 mt-1 truncate">

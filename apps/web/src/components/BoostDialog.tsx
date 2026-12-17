@@ -7,6 +7,7 @@ import type { BoostOptions, PublicQueueEntry } from "@platform/types";
 import { api } from "../lib/api";
 import { useAuth } from "../providers/AuthProvider";
 import { tierHex } from "../lib/overlay-styles";
+import { goToCheckout } from "@/lib/checkout";
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 
@@ -48,7 +49,7 @@ export function BoostDialog({ entry, onClose }: { entry: PublicQueueEntry | null
     setError(null);
     try {
       const r = await api.liveSessions.boostEntry(entry.liveSessionId, entry.id, pick, idem.current);
-      if (r.checkoutUrl) window.location.href = r.checkoutUrl;
+      if (r.checkoutUrl) goToCheckout(r.checkoutUrl);
       else onClose();
     } catch (e: any) {
       setError(e?.message || "Couldn't start checkout");
@@ -57,13 +58,13 @@ export function BoostDialog({ entry, onClose }: { entry: PublicQueueEntry | null
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 p-3" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="boost-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-5 space-y-4 shadow-2xl"
+        className="qt-sheet w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>

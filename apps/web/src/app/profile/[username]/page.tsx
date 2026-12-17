@@ -25,6 +25,7 @@ import {
   Disc,
   Award,
 } from "lucide-react";
+import { shareLink } from "@/lib/share";
 
 export default function PublicUserProfilePage() {
   const params = useParams();
@@ -71,10 +72,11 @@ export default function PublicUserProfilePage() {
     };
   }, [username]);
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+  const handleCopyLink = async () => {
+    if ((await shareLink(window.location.href)) === "copied") {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
   };
 
   const handlePlayToggle = async (track: TrackSummary) => {

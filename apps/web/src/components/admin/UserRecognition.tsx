@@ -113,17 +113,20 @@ export function UserRecognition({ userId, username }: { userId: string; username
                   <span className="block truncate text-[11px] text-zinc-500">{b.note || b.description}</span>
                 </span>
                 {b.awarded ? (
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => run(`b-${b.id}`, () => api.admin.revokeBadge(b.id, userId))}
-                    className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-emerald-300 hover:text-rose-300 hover:bg-rose-500/10 group"
-                  >
-                    {busy === `b-${b.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 group-hover:hidden" />}
-                    <X className="h-3.5 w-3.5 hidden group-hover:inline" />
-                    <span className="group-hover:hidden">Has it</span>
-                    <span className="hidden group-hover:inline">Take back</span>
-                  </button>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 h-8 px-1.5 text-xs font-semibold text-emerald-300">
+                      <Check className="h-3.5 w-3.5" /> Has it
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => run(`b-${b.id}`, () => api.admin.revokeBadge(b.id, userId))}
+                      aria-label={`Take back ${b.name}`}
+                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-zinc-700 text-xs font-semibold text-zinc-300 hover:text-rose-300 hover:border-rose-500/50 hover:bg-rose-500/10"
+                    >
+                      {busy === `b-${b.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />} Take back
+                    </button>
+                  </span>
                 ) : (
                   <button
                     type="button"

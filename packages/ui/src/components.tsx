@@ -242,7 +242,7 @@ export const Dialog: React.FC<DialogProps> = ({
       <div
         ref={dialogRef}
         className={cn(
-          "relative w-full max-w-lg rounded-2xl border glass-blur p-4 sm:p-6 animate-in zoom-in-95 duration-200 my-auto max-h-[92vh] overflow-y-auto flex flex-col",
+          "relative w-full max-w-lg rounded-2xl border glass-blur p-4 sm:p-6 animate-in zoom-in-95 duration-200 my-auto max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] overflow-y-auto flex flex-col",
           className,
         )}
       >

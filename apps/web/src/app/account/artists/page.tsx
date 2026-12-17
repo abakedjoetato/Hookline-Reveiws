@@ -358,7 +358,7 @@ export default function AccountArtistsPage() {
       {/* Create / Edit Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900 p-6 sm:p-7 shadow-2xl space-y-5">
+          <div className="qt-pop w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900 p-6 sm:p-7 shadow-2xl space-y-5">
             <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
               <h2 className="text-lg font-bold text-zinc-100">
                 {editingIdentity ? "Edit Artist Identity" : "Create New Artist Identity"}
@@ -468,7 +468,7 @@ export default function AccountArtistsPage() {
       {/* Delete Confirmation Modal */}
       {deletingIdentity && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl space-y-4">
+          <div className="qt-pop w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3 text-red-400">
               <div className="h-10 w-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center shrink-0">
                 <Trash2 className="h-5 w-5" />

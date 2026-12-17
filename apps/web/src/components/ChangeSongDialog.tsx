@@ -94,7 +94,7 @@ export function ChangeSongDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="change-song-title"
-        className="relative w-full sm:max-w-lg max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+        className="qt-sheet relative w-full sm:max-w-lg flex flex-col rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
       >
         <div className="p-5 pb-3 border-b border-zinc-800">
           <button

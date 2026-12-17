@@ -19,6 +19,7 @@ function reasonText(reason: string): string {
 }
 import { Sparkles, Music, CheckCircle2, AlertCircle, CreditCard, Loader2, Info } from "lucide-react";
 import { api } from "../lib/api";
+import { goToCheckout } from "@/lib/checkout";
 
 interface UpgradeModalProps {
   isOpen: boolean;
@@ -93,7 +94,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
       if (res.checkoutUrl) {
         // Pay on Stripe's own page; it sends them back to "My submissions"
         setStep("PAYMENT");
-        window.location.assign(res.checkoutUrl);
+        goToCheckout(res.checkoutUrl);
         return;
       } else {
         setStep("SUCCESS");

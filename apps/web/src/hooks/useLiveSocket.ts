@@ -119,7 +119,14 @@ export const useLiveSocket = (
       const pollInterval = setInterval(() => {
         handlersRef.current.onReconcile?.();
       }, 5000);
-      return () => clearInterval(pollInterval);
+      const onReturn = () => {
+        if (document.visibilityState === "visible") handlersRef.current.onReconcile?.();
+      };
+      document.addEventListener("visibilitychange", onReturn);
+      return () => {
+        clearInterval(pollInterval);
+        document.removeEventListener("visibilitychange", onReturn);
+      };
     }
 
     const socketUrl = wsUrl;
@@ -225,7 +232,20 @@ export const useLiveSocket = (
       handlersRef.current.onReconcile?.();
     }, 10000);
 
+    // Phones pause pages in the background (switching to TikTok to watch the
+    // live, or locking the screen), and the socket gives up after a few tries.
+    // Coming back: catch up straight away and reconnect.
+    const onReturn = () => {
+      if (document.visibilityState !== "visible") return;
+      handlersRef.current.onReconcile?.();
+      if (socket && !socket.connected) socket.connect();
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("online", onReturn);
+
     return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("online", onReturn);
       clearInterval(pollInterval);
       if (socket) {
         socket.removeAllListeners();

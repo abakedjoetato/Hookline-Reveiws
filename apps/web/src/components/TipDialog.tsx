@@ -6,6 +6,7 @@ import { Heart, Loader2, X, Lock } from "lucide-react";
 import { MIN_TIP_CENTS, MAX_TIP_CENTS } from "@platform/validation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
+import { goToCheckout } from "@/lib/checkout";
 
 const PRESETS = [300, 500, 1000, 2000];
 const MAX_NOTE = 200;
@@ -58,7 +59,7 @@ export function TipDialog({ open, onClose, hostname, stationName, hostName }: Ti
         amountCents: amount,
         message: note.trim() || undefined,
       });
-      window.location.assign(checkoutUrl);
+      goToCheckout(checkoutUrl);
     } catch (err: any) {
       setError(err?.message || "Couldn't start the tip. Try again.");
       setBusy(false);
@@ -78,7 +79,7 @@ export function TipDialog({ open, onClose, hostname, stationName, hostName }: Ti
         role="dialog"
         aria-modal="true"
         aria-labelledby="tip-title"
-        className="relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6 shadow-2xl"
+        className="qt-sheet relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6 shadow-2xl"
       >
         <button
           type="button"

@@ -98,6 +98,17 @@ export function PlayerDeck({
   const [position, setPosition] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
   const [volume, setVolume] = React.useState(0.8);
+  // iPhones and iPads ignore volume set by a page; only the hardware buttons change it.
+  const [canSetVolume, setCanSetVolume] = React.useState(true);
+  React.useEffect(() => {
+    try {
+      const probe = new Audio();
+      probe.volume = 0.5;
+      if (Math.abs(probe.volume - 0.5) > 0.01) setCanSetVolume(false);
+    } catch {
+      setCanSetVolume(false);
+    }
+  }, []);
   const [muted, setMuted] = React.useState(false);
   const [autoload, setAutoload] = React.useState(false);
   const [playError, setPlayError] = React.useState<string | null>(null);
@@ -402,6 +413,8 @@ export function PlayerDeck({
                 >
                   <VolumeIcon className="h-4 w-4" />
                 </button>
+                {canSetVolume ? (
+                <>
                 <input
                   type="range"
                   min={0}
@@ -416,6 +429,10 @@ export function PlayerDeck({
                 <span className="w-10 text-right text-xs font-mono text-zinc-400 tabular-nums">
                   {Math.round((muted ? 0 : volume) * 100)}%
                 </span>
+                </>
+                ) : (
+                  <span className="text-xs text-zinc-500">Use your device's volume buttons.</span>
+                )}
               </div>
               {!hasNativeAudio && track && (
                 <p className="text-[11px] text-zinc-500 -mt-2">

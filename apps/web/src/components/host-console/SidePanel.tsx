@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { formatUsd } from "@/lib/money";
 import { LiveEarningsCard } from "@/components/LiveEarningsCard";
 import { timeAgo } from "./useConsoleData";
+import { copyLink } from "@/lib/share";
 
 interface SidePanelProps {
   isLive: boolean;
@@ -281,12 +282,9 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
     kind === "next" ? `440 × ${110 + count * 54}` : kind === "alerts" ? "600 × 180" : layout === "wide" ? "620 × 180" : "360 × 520";
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+    if ((await copyLink(`${window.location.origin}${path}`)) === "copied") {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* clipboard blocked */
     }
   };
   const sendTest = async () => {

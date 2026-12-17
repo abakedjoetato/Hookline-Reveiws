@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { GOLD_RING, StarsDisplay, TopHostPlaque } from "./badges/Badges";
 import { imageUrlForKey } from "./ImageUpload";
+import { shareLink } from "@/lib/share";
 
 export interface StationCardData {
   id: string;
@@ -73,13 +74,7 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
         ? `${window.location.origin}/${station.slug}`
         : `/${station.slug}`;
 
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-      }
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
+    if ((await shareLink(url, station.stationName)) === "copied") {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }

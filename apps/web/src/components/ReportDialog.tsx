@@ -71,7 +71,7 @@ export function ReportDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="report-title"
-        className="relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl"
+        className="qt-sheet relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl"
       >
         <button
           type="button"

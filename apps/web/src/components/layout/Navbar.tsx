@@ -76,7 +76,7 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full px-2 pt-2 sm:px-4 sm:pt-3">
+    <header className="sticky top-0 z-40 w-full px-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:pt-[max(0.75rem,env(safe-area-inset-top))]">
       {/* A floating glass bar rather than a full-width strip */}
       <div className="relative mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-950/65 px-3 shadow-[0_10px_40px_-16px_rgb(0_0_0/0.8)] backdrop-blur-xl backdrop-saturate-150 sm:h-16 sm:px-5">
         <div
