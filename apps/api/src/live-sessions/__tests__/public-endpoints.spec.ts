@@ -51,6 +51,8 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
           station: {
             stationName: "The Beat Station",
             slug: "the-beat-station",
+            profileImageKey: "stations/beat/photo.webp",
+            bannerImageKey: null,
             host: {
               publicHostName: "DJ Host",
             },
@@ -72,6 +74,8 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
         stationName: "The Beat Station",
         stationSlug: "the-beat-station",
         hostName: "DJ Host",
+        profileImageKey: "stations/beat/photo.webp",
+        bannerImageKey: null,
         liveTitle: "Friday Night Review",
         status: LiveSessionStatus.LIVE,
         startedAt: new Date("2026-01-01T00:00:00Z"),

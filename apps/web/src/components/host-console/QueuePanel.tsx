@@ -385,9 +385,9 @@ function QueueRow({
         drag?.dragging ? "opacity-40" : drag?.blocked ? "opacity-50" : ""
       } ${
         drag?.dropPos === "before"
-          ? "shadow-[0_-3px_0_0_rgb(139_92_246)]"
+          ? "glow-sm"
           : drag?.dropPos === "after"
-            ? "shadow-[0_3px_0_0_rgb(139_92_246)]"
+            ? "glow-sm"
             : ""
       } ${
         tint
@@ -648,7 +648,7 @@ function RowMenu({ items, busy }: { items: MenuItem[]; busy: boolean }) {
 /** The song loaded in the player, pinned at the top of the queue. */
 function NowPlayingRow({ entry }: { entry: HostQueueEntry }) {
   return (
-    <article className="qt-scan rounded-lg border border-violet-400/50 bg-gradient-to-r from-violet-600/20 to-cyan-500/10 p-2.5 flex items-start gap-2.5 shadow-[0_0_24px_-8px_rgb(139_92_246/0.8)]" aria-label="Now playing">
+    <article className="qt-scan rounded-lg border border-violet-400/50 bg-gradient-to-r from-violet-600/20 to-violet-400/5 p-2.5 flex items-start gap-2.5 glow-sm" aria-label="Now playing">
       <span className="mt-0.5 h-7 w-7 shrink-0 rounded-md bg-violet-600/30 text-violet-200 flex items-center justify-center">
         <AudioLines className="h-4 w-4" />
       </span>
@@ -660,7 +660,7 @@ function NowPlayingRow({ entry }: { entry: HostQueueEntry }) {
           <span className="text-zinc-600"> · from {entry.submitterName}</span>
         </p>
         <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gradient-to-r from-violet-600 to-violet-400 text-white">
             NOW PLAYING
             <span className="qt-bars !h-2.5" aria-hidden="true">
               <span />

@@ -1,22 +1,98 @@
 @import "tailwindcss";
 
+/*
+ * Brand theme. These are the admin panel's theme colours (Admin > Site
+ * customization). The defaults below are the "Cyber Violet" preset; the
+ * ThemeProvider overwrites them on <html> with whatever theme is saved.
+ */
+:root {
+  --color-brand-primary: #8b5cf6;
+  --color-brand-primary-hover: #7c3aed;
+  --color-brand-secondary: #27272a;
+  --color-brand-accent: #a78bfa;
+  --color-brand-background: #09090b;
+  --color-brand-surface: #18181b;
+  --color-brand-text: #fafafa;
+  --color-brand-muted: #a1a1aa;
+  --color-brand-border: #27272a;
+  --color-brand-live: #ef4444;
+  --color-brand-success: #22c55e;
+  --color-brand-warning: #f59e0b;
+  --color-brand-danger: #ef4444;
+}
+
 @theme {
   /*
-   * Deep-space palette. The app is written with Tailwind's zinc greys, so
-   * redefining them here re-tints every page at once: near-black navy
-   * surfaces with a cool blue cast instead of flat grey.
+   * The pages are written with Tailwind's violet (accent) and zinc (neutral)
+   * scales. Building both scales from the brand theme means every page, glow
+   * and effect follows the theme picked in the admin panel, instead of only
+   * the few places that used the brand variables directly.
    */
-  --color-zinc-50: #f5f7ff;
-  --color-zinc-100: #e7eaf7;
-  --color-zinc-200: #cdd3eb;
-  --color-zinc-300: #abb3d4;
-  --color-zinc-400: #8c96bd;
-  --color-zinc-500: #6e78a1;
-  --color-zinc-600: #4d567c;
-  --color-zinc-700: #333b5e;
-  --color-zinc-800: #1f2545;
-  --color-zinc-900: #111631;
-  --color-zinc-950: #080b1a;
+  --color-violet-50: color-mix(in oklab, var(--color-brand-accent) 12%, white);
+  --color-violet-100: color-mix(in oklab, var(--color-brand-accent) 25%, white);
+  --color-violet-200: color-mix(in oklab, var(--color-brand-accent) 50%, white);
+  --color-violet-300: color-mix(in oklab, var(--color-brand-accent) 78%, white);
+  --color-violet-400: var(--color-brand-accent);
+  --color-violet-500: var(--color-brand-primary);
+  --color-violet-600: var(--color-brand-primary-hover);
+  --color-violet-700: color-mix(
+    in oklab,
+    var(--color-brand-primary-hover) 78%,
+    black
+  );
+  --color-violet-800: color-mix(
+    in oklab,
+    var(--color-brand-primary-hover) 58%,
+    black
+  );
+  --color-violet-900: color-mix(
+    in oklab,
+    var(--color-brand-primary-hover) 42%,
+    black
+  );
+  --color-violet-950: color-mix(
+    in oklab,
+    var(--color-brand-primary-hover) 26%,
+    black
+  );
+
+  --color-zinc-50: var(--color-brand-text);
+  --color-zinc-100: color-mix(
+    in oklab,
+    var(--color-brand-text) 88%,
+    var(--color-brand-muted)
+  );
+  --color-zinc-200: color-mix(
+    in oklab,
+    var(--color-brand-text) 70%,
+    var(--color-brand-muted)
+  );
+  --color-zinc-300: color-mix(
+    in oklab,
+    var(--color-brand-text) 45%,
+    var(--color-brand-muted)
+  );
+  --color-zinc-400: var(--color-brand-muted);
+  --color-zinc-500: color-mix(
+    in oklab,
+    var(--color-brand-muted) 85%,
+    var(--color-brand-border)
+  );
+  --color-zinc-600: color-mix(
+    in oklab,
+    var(--color-brand-muted) 55%,
+    var(--color-brand-border)
+  );
+  --color-zinc-700: color-mix(
+    in oklab,
+    var(--color-brand-muted) 18%,
+    var(--color-brand-border)
+  );
+  --color-zinc-800: var(--color-brand-border);
+  --color-zinc-900: var(--color-brand-surface);
+  --color-zinc-950: var(--color-brand-background);
+
+  --color-live: var(--color-brand-live);
 
   --font-sans:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
@@ -25,19 +101,19 @@
     "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui,
     sans-serif;
 
-  --color-background: #05070f;
-  --color-foreground: #f5f7ff;
+  --color-background: var(--color-brand-background);
+  --color-foreground: var(--color-brand-text);
 
   --color-primary: #8b5cf6; /* violet-500 */
   --color-primary-hover: #7c3aed; /* violet-600 */
   --color-primary-foreground: #ffffff;
 
-  --color-secondary: #1f2545; /* zinc-800 */
-  --color-secondary-hover: #333b5e; /* zinc-700 */
+  --color-secondary: #27272a;
+  --color-secondary-hover: #3f3f46;
   --color-secondary-foreground: #fafafa;
 
-  --color-muted: #6e78a1; /* zinc-500 */
-  --color-muted-foreground: #8c96bd; /* zinc-400 */
+  --color-muted: #71717a;
+  --color-muted-foreground: #a1a1aa;
 
   --color-danger: #ef4444; /* red-500 */
   --color-danger-foreground: #ffffff;
@@ -48,9 +124,9 @@
   --color-warning: #f59e0b; /* amber-500 */
   --color-warning-foreground: #000000;
 
-  --color-card: #080b1a;
-  --color-card-foreground: #f5f7ff;
-  --color-card-border: #1f2545;
+  --color-card: #18181b;
+  --color-card-foreground: #fafafa;
+  --color-card-border: #27272a;
 
   --animate-qt-glow: qt-glow 2.6s ease-in-out infinite;
   --animate-qt-shimmer: qt-shimmer 2.4s linear infinite;
@@ -137,54 +213,59 @@
 }
 
 /*
- * Glass surfaces: a see-through panel with a faint light edge on top, used by
- * cards, menus and dialogs.
+ * Surfaces and glow, all built from the brand theme
  */
 @utility glass {
   background-image: linear-gradient(
     180deg,
-    rgb(255 255 255 / 0.05),
+    rgb(255 255 255 / 0.045),
     rgb(255 255 255 / 0.01) 40%
   );
-  background-color: rgb(17 22 49 / 0.55);
-  border-color: rgb(171 179 212 / 0.12);
+  background-color: color-mix(
+    in oklab,
+    var(--color-brand-surface) 72%,
+    transparent
+  );
+  border-color: color-mix(in oklab, var(--color-brand-text) 10%, transparent);
   box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.06),
-    0 10px 30px -12px rgb(0 0 0 / 0.6);
+    inset 0 1px 0 0 rgb(255 255 255 / 0.05),
+    0 12px 32px -16px rgb(0 0 0 / 0.7);
 }
 
-/* Glass that blurs what's behind it (menus, dialogs, the top bar) */
 @utility glass-blur {
   background-image: linear-gradient(
     180deg,
-    rgb(255 255 255 / 0.06),
-    rgb(255 255 255 / 0.015) 50%
+    rgb(255 255 255 / 0.05),
+    rgb(255 255 255 / 0.01) 50%
   );
-  background-color: rgb(8 11 26 / 0.72);
-  border-color: rgb(171 179 212 / 0.14);
+  background-color: color-mix(
+    in oklab,
+    var(--color-brand-background) 78%,
+    transparent
+  );
+  border-color: color-mix(in oklab, var(--color-brand-text) 12%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(18px) saturate(150%);
   box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.07),
+    inset 0 1px 0 0 rgb(255 255 255 / 0.06),
     0 24px 60px -20px rgb(0 0 0 / 0.75);
 }
 
-/* Violet-to-cyan glow for the main accents */
+/* Soft halo in the theme's main colour */
 @utility glow {
   box-shadow:
-    0 0 0 1px rgb(167 139 250 / 0.35),
-    0 8px 28px -6px rgb(139 92 246 / 0.55),
-    0 0 18px -4px rgb(34 211 238 / 0.35);
+    0 0 0 1px color-mix(in oklab, var(--color-brand-accent) 40%, transparent),
+    0 10px 30px -8px
+      color-mix(in oklab, var(--color-brand-primary) 60%, transparent);
 }
 
-/* Text filled with the brand gradient */
+/* Text filled with the theme's main-to-accent gradient */
 @utility text-gradient {
   background-image: linear-gradient(
     100deg,
-    #c4b5fd 0%,
-    #a78bfa 30%,
-    #e879f9 60%,
-    #22d3ee 100%
+    var(--color-brand-text) 0%,
+    var(--color-brand-accent) 45%,
+    var(--color-brand-primary) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -197,4 +278,36 @@
   .animate-qt-float {
     animation: none !important;
   }
+}
+
+@utility glow-sm {
+  box-shadow: 0 0 16px -4px
+    color-mix(in oklab, var(--color-brand-primary) 70%, transparent);
+}
+
+@utility glow-lg {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-brand-accent) 30%, transparent),
+    0 18px 48px -12px
+      color-mix(in oklab, var(--color-brand-primary) 75%, transparent);
+}
+
+@utility glow-live {
+  box-shadow: 0 0 16px -3px
+    color-mix(in oklab, var(--color-brand-live) 75%, transparent);
+}
+
+@utility text-glow {
+  text-shadow: 0 0 24px
+    color-mix(in oklab, var(--color-brand-accent) 50%, transparent);
+}
+
+/* A theme-coloured gradient fill (buttons, badges, progress) */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(
+    110deg,
+    var(--color-brand-primary-hover),
+    var(--color-brand-primary) 45%,
+    var(--color-brand-accent)
+  );
 }

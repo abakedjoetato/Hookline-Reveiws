@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
-import { Button, Badge, Card } from "@platform/ui";
+import { Button, Card } from "@platform/ui";
 import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse, HostRatingSummary, MyQueuePosition, UserSubmissionSummary } from "@platform/types";
 import { RESERVED_SLUGS } from "@platform/validation";
 import { api } from "@/lib/api";
@@ -213,7 +213,7 @@ export default function StationVanityPage() {
   const queueHidden = station.publicQueueVisibilityMode === "HIDE_PUBLIC_QUEUE";
 
   return (
-    <div className="space-y-6 pb-20 md:pb-8">
+    <div className="space-y-6 pb-24 md:pb-8">
       <Link
         href="/hosts"
         className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition-colors min-h-[44px]"
@@ -246,59 +246,104 @@ export default function StationVanityPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-6 items-start">
-        {/* ── Station info + how to take part ── */}
-        <div className="space-y-6">
-          <Card className="border-zinc-800 bg-gradient-to-b from-zinc-900 to-zinc-950 p-5 sm:p-6 space-y-5 overflow-hidden">
-            {station.bannerImageKey && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={imageUrlForKey(station.bannerImageKey)!}
-                alt=""
-                className="-mx-5 sm:-mx-6 -mt-5 sm:-mt-6 mb-1 h-36 sm:h-44 w-[calc(100%+2.5rem)] sm:w-[calc(100%+3rem)] max-w-none object-cover"
-              />
-            )}
-            <div className="flex items-center gap-2 flex-wrap">
-              {isLive ? (
-                <Badge variant="success" className="gap-1.5 text-[11px] font-bold">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                  LIVE ON {platform.toUpperCase()}
-                </Badge>
-              ) : (
-                <Badge variant="secondary" className="gap-1.5 text-[11px]">
-                  <span className="h-2 w-2 rounded-full bg-zinc-500" />
-                  OFFLINE
-                </Badge>
-              )}
-              <span className="text-xs font-mono px-2 py-0.5 rounded bg-violet-950/60 text-violet-300 border border-violet-800/40">
-                /{station.slug}
+      {/* ── Banner header: station art, photo, name and the main actions ── */}
+      <section
+        className={`relative overflow-hidden rounded-3xl border glass ${station.trusted ? GOLD_RING : ""}`}
+      >
+        <div className="relative h-40 sm:h-56 lg:h-64 overflow-hidden">
+          {station.bannerImageKey ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={imageUrlForKey(station.bannerImageKey)!}
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="h-full w-full bg-[radial-gradient(90%_120%_at_0%_0%,var(--color-violet-500)_0%,transparent_60%),radial-gradient(80%_120%_at_100%_100%,var(--color-violet-400)_0%,transparent_55%)] opacity-60"
+            />
+          )}
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/40 to-transparent" />
+          {isLive && <div aria-hidden="true" className="qt-scan absolute inset-0" />}
+
+          <div className="absolute left-4 top-4 sm:left-6 sm:top-6 flex items-center gap-2 flex-wrap">
+            {isLive ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-live px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white glow-live">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
+                </span>
+                Live on {platform}
               </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400 backdrop-blur">
+                <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" /> Offline
+              </span>
+            )}
+            <span className="rounded-full bg-zinc-950/70 px-2.5 py-1 text-[11px] font-mono text-zinc-300 backdrop-blur">
+              /{station.slug}
+            </span>
+          </div>
+        </div>
+
+        <div className="relative px-4 pb-5 sm:px-8 sm:pb-7">
+          <div className="-mt-14 sm:-mt-16 flex flex-col md:flex-row md:items-end gap-4 md:gap-6">
+            <div
+              className={`h-24 w-24 sm:h-32 sm:w-32 shrink-0 overflow-hidden rounded-3xl border-4 border-zinc-900 bg-gradient-to-br from-violet-500 to-violet-800 flex items-center justify-center text-4xl font-black text-white shadow-2xl ${
+                isLive ? "glow" : ""
+              }`}
+            >
+              {station.profileImageKey ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imageUrlForKey(station.profileImageKey)!} alt="" className="h-full w-full object-cover" />
+              ) : (
+                station.stationName.charAt(0).toUpperCase()
+              )}
             </div>
 
-            <div className="flex items-center gap-4">
-              {station.profileImageKey && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={imageUrlForKey(station.profileImageKey)!}
-                  alt=""
-                  className={`h-16 w-16 shrink-0 rounded-full object-cover border border-zinc-700 ${station.trusted ? GOLD_RING : ""}`}
-                />
-              )}
-              <div className="min-w-0">
-              {station.trusted && <TopHostPlaque className="mb-1.5" />}
-              <h1 className="text-3xl sm:text-4xl font-black text-zinc-50 tracking-tight break-words">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              {station.trusted && <TopHostPlaque />}
+              <h1 className="text-3xl sm:text-5xl font-bold text-zinc-50 break-words leading-tight">
                 {station.stationName}
               </h1>
-              <p className="text-sm font-semibold text-violet-400 mt-1">Hosted by {station.hostName}</p>
-              <div className="mt-1.5">
+              <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
+                <p className="text-sm font-medium text-zinc-400">
+                  Hosted by <span className="text-violet-300">{station.hostName}</span>
+                </p>
                 <StarsDisplay rating={rating ?? station.rating} />
-              </div>
               </div>
             </div>
 
+            {/* Main actions */}
+            <div className="flex flex-col sm:flex-row gap-2.5 md:shrink-0">
+              {isLive && liveSession && (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  disabled={!liveSession.submissionsOpen}
+                  onClick={() => setIsSubmissionModalOpen(true)}
+                  className="gap-2 h-12 px-6"
+                >
+                  <Send className="h-4 w-4" />
+                  {liveSession.submissionsOpen ? "Submit a track" : "Submissions paused"}
+                </Button>
+              )}
+              {streamUrl && (
+                <a
+                  href={streamUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 h-12 rounded-lg border border-white/15 bg-white/5 text-zinc-50 text-sm font-bold hover:bg-white/10 backdrop-blur transition-colors"
+                >
+                  <Tv className="h-4 w-4" />
+                  {isLive ? `Watch on ${platform}` : `Follow on ${platform}`}
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center gap-2 flex-wrap">
             <FollowButton hostname={station.slug} hostName={station.hostName} />
             {isModerator && (
               <Link
@@ -308,161 +353,46 @@ export default function StationVanityPage() {
                 <ShieldCheck className="h-3.5 w-3.5" /> Moderate the queue
               </Link>
             )}
-
-            {isLive && liveSession?.liveTitle && (
-              <p className="text-sm text-zinc-200">
-                <span className="text-zinc-500">On stream now: </span>
-                {liveSession.liveTitle}
-              </p>
-            )}
-
-            {station.description && (
-              <p className="text-sm text-zinc-300 leading-relaxed">{station.description}</p>
-            )}
-
-            <ScheduleCard schedule={station.schedule ?? []} isLive={isLive} />
-
-            {/* Primary actions */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              {streamUrl && (
-                <a
-                  href={streamUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 h-12 rounded-lg bg-zinc-100 text-zinc-900 text-sm font-bold hover:bg-white transition-colors"
-                >
-                  <Tv className="h-4 w-4" />
-                  {isLive ? `Watch & listen on ${platform}` : `Follow on ${platform}`}
-                </a>
-              )}
-              {isLive && liveSession && (
-                <Button
-                  variant="primary"
-                  size="lg"
-                  disabled={!liveSession.submissionsOpen}
-                  onClick={() => setIsSubmissionModalOpen(true)}
-                  className="flex-1 gap-2 h-12"
-                >
-                  <Send className="h-4 w-4" />
-                  {liveSession.submissionsOpen ? "Submit a track" : "Submissions paused"}
-                </Button>
-              )}
-            </div>
-
-            {boostNotice && (
-              <p role="status" className="rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3 text-sm text-fuchsia-100">
-                {boostNotice}
-              </p>
-            )}
-
-            {/* Your own songs in this live: place in line and rough wait */}
-            {isLive && myPositions.length > 0 && (
-              <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3 space-y-2" aria-label="Your songs in this live">
-                <p className="text-xs font-bold uppercase tracking-wider text-violet-300">Your songs in line</p>
-                <ul className="space-y-2">
-                  {myPositions.map((p) => (
-                    <li key={p.submissionId} className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="text-sm font-semibold text-zinc-100 truncate">{p.songName}</span>
-                        <QueuePositionPill position={p} />
-                      </div>
-                      <OwnSongActions
-                        submission={mySubs.find((s) => s.id === p.submissionId)}
-                        onChange={setChangeTarget}
-                        onUpgrade={setUpgradeTarget}
-                      />
-                    </li>
-                  ))}
-                </ul>
-                {songNotice && (
-                  <p role="status" className="text-xs text-emerald-300">
-                    {songNotice}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Discord: only when the host has added an invite */}
-            {station.discordUrl && (
-              <a
-                href={station.discordUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-lg bg-[#5865F2] text-white text-sm font-bold hover:bg-[#4752C4] transition-colors"
-              >
-                <DiscordIcon className="h-5 w-5" /> Join {station.hostName}&apos;s Discord
-              </a>
-            )}
-
-            {/* Tips work whether or not the host is live */}
-            {station.tipsEnabled && (
-              <button
-                type="button"
-                onClick={() => setIsTipOpen(true)}
-                className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-200 text-sm font-bold hover:bg-rose-500/20 transition-colors"
-              >
-                <Heart className="h-4 w-4 fill-current text-rose-400" /> Tip {station.hostName}
-              </button>
-            )}
-
-            {/* How it works: the music plays on the host's stream, not here */}
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
-                <Headphones className="h-3.5 w-3.5 text-violet-400" /> How it works
-              </p>
-              <ol className="mt-3 space-y-2 text-sm text-zinc-300">
-                <li className="flex gap-2">
-                  <span className="text-violet-400 font-bold">1</span>
-                  Submit your track here{isLive ? "" : " when the host is live"}.
-                </li>
-                <li className="flex gap-2">
-                  <span className="text-violet-400 font-bold">2</span>
-                  Follow its place in the queue on this page.
-                </li>
-                <li className="flex gap-2">
-                  <span className="text-violet-400 font-bold">3</span>
-                  Join {station.hostName}'s stream on {platform} to hear it played and reviewed. Tracks
-                  don't play on this website.
-                </li>
-              </ol>
-            </div>
-
-            <div className="flex items-center gap-x-4 gap-y-2 flex-wrap pt-1 text-xs text-zinc-400">
-              <span className="flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-zinc-500" />
-                Max length{" "}
-                <span className="text-zinc-200 font-semibold">
-                  {Math.floor(station.maxTrackDurationSeconds / 60)}m
-                  {station.maxTrackDurationSeconds % 60 ? ` ${station.maxTrackDurationSeconds % 60}s` : ""}
-                </span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5 text-zinc-500" />
-                In queue{" "}
-                <span className="text-zinc-200 font-semibold tabular-nums">
-                  {station.queueCount ?? 0}
-                </span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-zinc-500" />
-                <span className={station.explicitContentAllowed ? "text-emerald-400" : "text-amber-400"}>
-                  {station.explicitContentAllowed ? "Explicit OK" : "Clean only"}
-                </span>
-              </span>
-            </div>
-            {station.acceptedContentRules && (
-              <div className="pt-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">More information</p>
-                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-zinc-300">
-                  {station.acceptedContentRules}
-                </p>
-              </div>
-            )}
-          </Card>
+          </div>
         </div>
+      </section>
 
-        {/* ── Live queue ── */}
-        <div className="space-y-6 lg:sticky lg:top-24">
+      {/* ── Two columns: the live queue, and everything about taking part ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-6 items-start">
+        <div className="space-y-6 min-w-0">
+          {boostNotice && (
+            <p role="status" className="rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3 text-sm text-fuchsia-100">
+              {boostNotice}
+            </p>
+          )}
+
+          {/* Your own songs in this live: place in line and rough wait */}
+          {isLive && myPositions.length > 0 && (
+            <div className="rounded-2xl border border-violet-400/30 bg-violet-500/10 p-4 space-y-3 glow-sm" aria-label="Your songs in this live">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-200">Your songs in line</p>
+              <ul className="space-y-3">
+                {myPositions.map((p) => (
+                  <li key={p.submissionId} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-sm font-semibold text-zinc-100 truncate">{p.songName}</span>
+                      <QueuePositionPill position={p} />
+                    </div>
+                    <OwnSongActions
+                      submission={mySubs.find((s) => s.id === p.submissionId)}
+                      onChange={setChangeTarget}
+                      onUpgrade={setUpgradeTarget}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {songNotice && (
+                <p role="status" className="text-xs text-emerald-300">
+                  {songNotice}
+                </p>
+              )}
+            </div>
+          )}
+
           {isLive && liveSession ? (
             <PublicQueueView
               entries={queueEntries}
@@ -476,11 +406,11 @@ export default function StationVanityPage() {
               )}
             />
           ) : (
-            <Card className="border-dashed border-zinc-800 p-8 text-center space-y-3 bg-zinc-900/30">
-              <div className="h-12 w-12 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-500 flex items-center justify-center mx-auto">
-                <Radio className="h-6 w-6" />
+            <Card className="border-dashed p-8 sm:p-10 text-center space-y-3">
+              <div className="h-14 w-14 rounded-2xl bg-zinc-800/80 text-zinc-500 flex items-center justify-center mx-auto">
+                <Radio className="h-7 w-7" />
               </div>
-              <h3 className="text-base font-bold text-zinc-200">Not live right now</h3>
+              <h3 className="font-display text-xl font-bold text-zinc-100">Not live right now</h3>
               <p className="text-sm text-zinc-400 max-w-sm mx-auto">
                 When {station.hostName} goes live on {platform}, the queue and submissions open here.
               </p>
@@ -494,13 +424,130 @@ export default function StationVanityPage() {
             </Card>
           )}
         </div>
+
+        {/* Side column */}
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          {/* Quick facts */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="rounded-2xl border glass p-3 text-center">
+              <Users className="mx-auto h-4 w-4 text-violet-300" />
+              <p className="mt-1 font-display text-xl font-bold tabular-nums text-zinc-50">{station.queueCount ?? 0}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">In queue</p>
+            </div>
+            <div className="rounded-2xl border glass p-3 text-center">
+              <Clock className="mx-auto h-4 w-4 text-violet-300" />
+              <p className="mt-1 font-display text-xl font-bold tabular-nums text-zinc-50">
+                {Math.floor(station.maxTrackDurationSeconds / 60)}m
+                {station.maxTrackDurationSeconds % 60 ? ` ${station.maxTrackDurationSeconds % 60}s` : ""}
+              </p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Max length</p>
+            </div>
+            <div className="rounded-2xl border glass p-3 text-center">
+              <ShieldCheck className="mx-auto h-4 w-4 text-violet-300" />
+              <p
+                className={`mt-1 font-display text-base font-bold leading-7 ${
+                  station.explicitContentAllowed ? "text-emerald-400" : "text-amber-400"
+                }`}
+              >
+                {station.explicitContentAllowed ? "Explicit OK" : "Clean only"}
+              </p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Content</p>
+            </div>
+          </div>
+
+          <Card className="p-5 space-y-4">
+            {isLive && liveSession?.liveTitle && (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">On stream now</p>
+                <p className="mt-1 text-sm text-zinc-100">{liveSession.liveTitle}</p>
+              </div>
+            )}
+            {station.description && (
+              <p className="text-sm text-zinc-300 leading-relaxed">{station.description}</p>
+            )}
+            <ScheduleCard schedule={station.schedule ?? []} isLive={isLive} />
+            {station.acceptedContentRules && (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">More information</p>
+                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-zinc-300">
+                  {station.acceptedContentRules}
+                </p>
+              </div>
+            )}
+
+            {(station.discordUrl || station.tipsEnabled) && (
+              <div className="space-y-2.5">
+                {/* Discord: only when the host has added an invite */}
+                {station.discordUrl && (
+                  <a
+                    href={station.discordUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-lg bg-[#5865F2] text-white text-sm font-bold hover:bg-[#4752C4] transition-colors"
+                  >
+                    <DiscordIcon className="h-5 w-5" /> Join {station.hostName}&apos;s Discord
+                  </a>
+                )}
+
+                {/* Tips work whether or not the host is live */}
+                {station.tipsEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => setIsTipOpen(true)}
+                    className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-200 text-sm font-bold hover:bg-rose-500/20 transition-colors"
+                  >
+                    <Heart className="h-4 w-4 fill-current text-rose-400" /> Tip {station.hostName}
+                  </button>
+                )}
+              </div>
+            )}
+          </Card>
+
+          {/* How it works: the music plays on the host's stream, not here */}
+          <div className="rounded-2xl border glass p-5">
+            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+              <Headphones className="h-3.5 w-3.5 text-violet-400" /> How it works
+            </p>
+            <ol className="mt-3 space-y-2.5 text-sm text-zinc-300">
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-xs font-bold text-violet-300">1</span>
+                Submit your track here{isLive ? "" : " when the host is live"}.
+              </li>
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-xs font-bold text-violet-300">2</span>
+                Follow its place in the queue on this page.
+              </li>
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-xs font-bold text-violet-300">3</span>
+                <span>
+                  Join {station.hostName}'s stream on {platform} to hear it played and reviewed. Tracks
+                  don't play on this website.
+                </span>
+              </li>
+            </ol>
+          </div>
+
+          {station.hostBadges && station.hostBadges.length > 0 && (
+            <section className="rounded-2xl border glass p-5 space-y-3">
+              <h2 className="text-base font-bold text-zinc-100">Host badges</h2>
+              <BadgeList badges={station.hostBadges} />
+            </section>
+          )}
+        </aside>
       </div>
 
-      {station.hostBadges && station.hostBadges.length > 0 && (
-        <section className="rounded-2xl border glass p-5 space-y-3">
-          <h2 className="text-base font-black text-zinc-100">Host badges</h2>
-          <BadgeList badges={station.hostBadges} />
-        </section>
+      {/* Phones: keep Submit in reach while scrolling the queue */}
+      {isLive && liveSession?.submissionsOpen && (
+        <div className="md:hidden fixed inset-x-3 bottom-[5.5rem] z-30">
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => setIsSubmissionModalOpen(true)}
+            className="w-full gap-2 h-12 shadow-2xl"
+          >
+            <Send className="h-4 w-4" /> Submit a track
+          </Button>
+        </div>
       )}
 
       <RateHostCard hostname={station.slug} hostName={station.hostName} onRated={(r) => setRating(r.summary)} />

@@ -302,6 +302,9 @@ export interface PublicLiveSessionSummary {
   stationName: string;
   stationSlug: string;
   hostName: string;
+  /** Station photo and banner, for the live tiles */
+  profileImageKey?: string | null;
+  bannerImageKey?: string | null;
   liveTitle: string;
   status: LiveSessionStatus;
   startedAt: Date | string | null;

@@ -32,13 +32,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           "inline-flex items-center justify-center rounded-lg font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none",
           // Variant classes
           {
-            "qt-sheen bg-gradient-to-r from-violet-600 via-violet-500 to-fuchsia-500 text-white shadow-[0_6px_24px_-6px_rgb(139_92_246/0.7)] ring-1 ring-inset ring-white/15 hover:shadow-[0_8px_32px_-4px_rgb(168_85_247/0.85),0_0_20px_-6px_rgb(34_211_238/0.6)] hover:brightness-110 active:brightness-95 active:scale-[0.98]":
+            "bg-violet-600 text-white ring-1 ring-inset ring-white/15 glow-sm hover:bg-violet-500 hover:glow-lg active:scale-[0.98]":
               variant === "primary",
             "bg-zinc-800/80 text-zinc-100 hover:bg-zinc-700/80 active:bg-zinc-600 border border-white/10 backdrop-blur-sm":
               variant === "secondary",
-            "bg-gradient-to-r from-red-600 to-rose-500 text-white shadow-[0_6px_20px_-8px_rgb(239_68_68/0.7)] hover:brightness-110 active:scale-[0.98]":
+            "bg-red-600 text-white hover:bg-red-500 active:scale-[0.98]":
               variant === "danger",
-            "border border-violet-400/30 bg-white/[0.02] text-zinc-100 hover:border-violet-300/60 hover:bg-violet-500/10 hover:text-white hover:shadow-[0_0_20px_-6px_rgb(139_92_246/0.6)] active:bg-violet-500/15":
+            "border border-violet-400/30 bg-white/[0.02] text-zinc-100 hover:border-violet-300/60 hover:bg-violet-500/10 hover:text-white hover:glow-sm active:bg-violet-500/15":
               variant === "outline",
             "text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100 active:bg-zinc-800":
               variant === "ghost",
@@ -75,7 +75,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         ref={ref}
         className={cn(
-          "flex h-10 w-full rounded-lg border border-zinc-700/80 bg-zinc-950/70 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:border-violet-400 focus-visible:shadow-[0_0_0_3px_rgb(139_92_246/0.2),0_0_18px_-4px_rgb(139_92_246/0.5)] disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-10 w-full rounded-lg border border-zinc-700/80 bg-zinc-950/70 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:border-violet-400 focus-visible:glow-sm disabled:cursor-not-allowed disabled:opacity-50",
           error && "border-red-500 focus-visible:border-red-500",
           className,
         )}
@@ -99,7 +99,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       <select
         ref={ref}
         className={cn(
-          "flex h-10 w-full rounded-lg border border-zinc-700/80 bg-zinc-950/70 px-3 py-2 text-sm text-zinc-100 transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:border-violet-400 focus-visible:shadow-[0_0_0_3px_rgb(139_92_246/0.2),0_0_18px_-4px_rgb(139_92_246/0.5)] disabled:cursor-not-allowed disabled:opacity-50 appearance-none",
+          "flex h-10 w-full rounded-lg border border-zinc-700/80 bg-zinc-950/70 px-3 py-2 text-sm text-zinc-100 transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:border-violet-400 focus-visible:glow-sm disabled:cursor-not-allowed disabled:opacity-50 appearance-none",
           error && "border-red-500 focus-visible:border-red-500",
           className,
         )}
@@ -231,7 +231,7 @@ export const Dialog: React.FC<DialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#03040c]/75 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -311,7 +311,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex bg-[#03040c]/75 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex bg-black/70 backdrop-blur-md animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -492,7 +492,7 @@ export const Tabs: React.FC<TabsProps> = ({
           className={cn(
             "pb-3 text-sm font-medium transition-all border-b-2 border-transparent hover:text-zinc-100",
             activeTab === tab.id
-              ? "border-violet-400 text-zinc-50 [text-shadow:0_0_14px_rgb(167_139_250/0.6)]"
+              ? "border-violet-400 text-zinc-50 text-glow"
               : "text-zinc-400",
           )}
         >
@@ -674,16 +674,16 @@ export const LiveStatusBadge: React.FC<LiveStatusBadgeProps> = ({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-400/40 shadow-[0_0_18px_-4px_rgb(239_68_68/0.7)]",
+          "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-live/15 text-live border border-live/40 glow-live",
           className,
         )}
       >
         <span className="relative flex h-2 w-2">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500 shadow-[0_0_8px_rgb(239_68_68)]"></span>
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-live opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-live"></span>
         </span>
         LIVE ON AIR
-        <span className="qt-bars text-red-300/80" aria-hidden="true">
+        <span className="qt-bars opacity-80" aria-hidden="true">
           <span />
           <span />
           <span />
@@ -771,7 +771,7 @@ export const TierBadge: React.FC<TierBadgeProps> = ({
     TIER_COLOR_3: "bg-blue-500/15 text-blue-300 border-blue-500/30",
     TIER_COLOR_4: "bg-purple-500/15 text-purple-300 border-purple-500/30",
     TIER_COLOR_5: "bg-pink-500/15 text-pink-300 border-pink-500/30",
-    TIER_COLOR_6: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+    TIER_COLOR_6: "bg-cyan-500/15 text-violet-300 border-cyan-500/30",
     TIER_COLOR_7: "bg-orange-500/15 text-orange-300 border-orange-500/30",
     TIER_COLOR_8: "bg-lime-500/15 text-lime-300 border-lime-500/30",
     TIER_COLOR_9: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",

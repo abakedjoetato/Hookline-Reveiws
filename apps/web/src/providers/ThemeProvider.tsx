@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { PublicThemeConfig, ThemeTokens } from "@platform/types";
 import { api } from "@/lib/api";
+import { THEME_CACHE_KEY } from "@/lib/theme-cache";
 
 const DEFAULT_THEME_TOKENS: ThemeTokens = {
   primaryColor: "#8B5CF6",
@@ -93,6 +94,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (res && res.tokens) {
         setThemeConfig(res);
         applyCssVariables(res.tokens);
+        // Remember the theme so the next visit paints in it straight away
+        // (see THEME_BOOT_SCRIPT in the root layout)
+        try {
+          localStorage.setItem(THEME_CACHE_KEY, JSON.stringify(res.tokens));
+        } catch {
+          /* storage may be unavailable */
+        }
 
         // Update favicon if provided
         if (res.faviconUrl) {
@@ -107,7 +115,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       console.warn("Could not load public theme config, using defaults:", err);
-      applyCssVariables(DEFAULT_THEME_TOKENS);
+      // Keep a remembered theme if the boot script applied one
+      let remembered = false;
+      try {
+        remembered = Boolean(localStorage.getItem(THEME_CACHE_KEY));
+      } catch {
+        /* storage may be unavailable */
+      }
+      if (!remembered) applyCssVariables(DEFAULT_THEME_TOKENS);
     } finally {
       setIsLoading(false);
     }

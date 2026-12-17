@@ -21,8 +21,6 @@ import {
   LogOut,
   ChevronDown,
   Search,
-  Menu,
-  X,
   Sparkles,
   Lock,
   DollarSign,
@@ -46,7 +44,6 @@ export function Navbar() {
   useEffect(() => setSearchOpen(false), [pathname]);
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const userDropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown on outside click
@@ -62,7 +59,6 @@ export function Navbar() {
 
   // Close mobile menu on path change
   useEffect(() => {
-    setMobileMenuOpen(false);
     setUserDropdownOpen(false);
   }, [pathname]);
 
@@ -80,15 +76,15 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-zinc-950/60 backdrop-blur-xl backdrop-saturate-150">
-      {/* glowing line under the bar */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-violet-400/50 to-transparent"
-      />
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 w-full px-2 pt-2 sm:px-4 sm:pt-3">
+      {/* A floating glass bar rather than a full-width strip */}
+      <div className="relative mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-950/65 px-3 shadow-[0_10px_40px_-16px_rgb(0_0_0/0.8)] backdrop-blur-xl backdrop-saturate-150 sm:h-16 sm:px-5">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-6 -bottom-px h-px bg-gradient-to-r from-transparent via-violet-400/50 to-transparent"
+        />
         {/* Brand & Desktop Navigation */}
-        <div className="flex items-center gap-8 min-w-0">
+        <div className="flex items-center gap-6 min-w-0">
           <Link
             href="/"
             className="flex items-center gap-2.5 font-bold text-lg text-violet-400 hover:text-violet-300 font-sans tracking-wide transition-colors group"
@@ -101,17 +97,16 @@ export function Navbar() {
                 className="h-7 w-auto object-contain"
               />
             ) : (
-              <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-violet-600 via-fuchsia-500 to-cyan-400 flex items-center justify-center text-white shadow-[0_0_18px_-2px_rgb(139_92_246/0.8)] ring-1 ring-white/20 group-hover:scale-105 group-hover:shadow-[0_0_24px_0_rgb(34_211_238/0.6)] transition-all">
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-violet-600 to-violet-400 flex items-center justify-center text-white glow-sm ring-1 ring-white/20 group-hover:scale-105 group-hover:glow-sm transition-all">
                 <Radio className="h-4.5 w-4.5" />
               </div>
             )}
-            {/* Just the logo on narrow phones, so the menu button stays on screen */}
             <span className="hidden min-[430px]:inline font-display text-zinc-50 font-bold tracking-tight text-base sm:text-lg group-hover:text-gradient">
               {siteName || "TheQueue"}
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-0.5 rounded-xl border border-white/5 bg-white/[0.03] p-1 text-sm font-medium">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
@@ -120,7 +115,7 @@ export function Navbar() {
                   href={link.href}
                   className={`px-3 py-1.5 rounded-lg transition-all ${
                     isActive
-                      ? "bg-violet-500/15 text-violet-200 font-semibold ring-1 ring-inset ring-violet-400/30 shadow-[0_0_16px_-4px_rgb(139_92_246/0.6)]"
+                      ? "bg-violet-500/20 text-zinc-50 font-semibold ring-1 ring-inset ring-violet-400/40 glow-sm"
                       : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"
                   }`}
                 >
@@ -182,7 +177,7 @@ export function Navbar() {
                 className="flex items-center gap-2.5 p-1 rounded-full hover:bg-zinc-900 border border-zinc-800 transition-colors"
                 aria-expanded={userDropdownOpen}
               >
-                <div className="h-8 w-8 rounded-full bg-gradient-to-br from-violet-600 to-indigo-700 flex items-center justify-center text-xs font-bold text-white shadow-inner">
+                <div className="h-8 w-8 rounded-full bg-gradient-to-br from-violet-500 to-violet-800 flex items-center justify-center text-xs font-bold text-white shadow-inner">
                   {user.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -377,116 +372,15 @@ export function Navbar() {
               </Link>
             </div>
           )}
-
-          {/* Mobile Menu Toggle Button */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 md:hidden transition-colors"
-            aria-label="Toggle navigation menu"
-          >
-            {mobileMenuOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
-          </button>
         </div>
       </div>
 
       {searchOpen && (
-        <div className="lg:hidden border-t border-zinc-800/80 px-4 py-3 sm:px-6">
+        <div className="lg:hidden mx-auto mt-2 max-w-7xl rounded-2xl border border-white/10 glass-blur px-3 py-3 animate-in fade-in slide-in-from-top-2 duration-200">
           <PeopleSearch autoFocus onDone={() => setSearchOpen(false)} />
         </div>
       )}
 
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-b border-zinc-800 bg-zinc-950 px-4 pt-2 pb-6 space-y-3 animate-in slide-in-from-top-4 duration-200">
-          <nav className="space-y-1">
-            {navLinks.map((link) => {
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-zinc-900 text-violet-400 font-semibold"
-                      : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/50"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {isAuthenticated && user && (
-            <div className="pt-3 border-t border-zinc-800/80 space-y-1">
-              <div className="px-3 py-2 text-xs font-semibold text-zinc-400 uppercase tracking-wider">
-                Account
-              </div>
-              <Link
-                href="/account"
-                className="block px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900 rounded-lg"
-              >
-                Profile & Details
-              </Link>
-              <Link
-                href="/account/security"
-                className="block px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900 rounded-lg"
-              >
-                Security & Password
-              </Link>
-              <Link
-                href="/account/settings"
-                className="block px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900 rounded-lg"
-              >
-                Preferences
-              </Link>
-              {isHost ? (
-                <>
-                  <Link
-                    href="/host/studio"
-                    className="block px-3 py-2 text-sm text-amber-400 font-semibold hover:bg-amber-950/40 rounded-lg"
-                  >
-                    Host Studio & Broadcast
-                  </Link>
-                  <Link
-                    href="/host/payments"
-                    className="block px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900 rounded-lg"
-                  >
-                    Income
-                  </Link>
-                </>
-              ) : (
-                <Link
-                  href="/host/onboarding"
-                  className="block px-3 py-2 text-sm text-emerald-400 font-semibold hover:bg-emerald-950/40 rounded-lg"
-                >
-                  Become a Broadcaster
-                </Link>
-              )}
-              {isAdmin && (
-                <Link
-                  href="/admin"
-                  className="block px-3 py-2 text-sm text-violet-400 font-semibold hover:bg-violet-950/40 rounded-lg"
-                >
-                  Admin Headquarters
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={() => logout()}
-                className="w-full text-left px-3 py-2 text-sm text-red-400 hover:bg-red-950/30 rounded-lg"
-              >
-                Sign Out
-              </button>
-            </div>
-          )}
-        </div>
-      )}
     </header>
   );
 }

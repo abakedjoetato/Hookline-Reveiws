@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Navbar } from "./Navbar";
 import { RouteProgress } from "./RouteProgress";
+import { MobileTabBar } from "./MobileTabBar";
 import { InstallAppLink, InstallBanner } from "@/components/InstallApp";
 
 /**
@@ -15,12 +16,13 @@ import { InstallAppLink, InstallBanner } from "@/components/InstallApp";
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   if (pathname.startsWith("/overlay")) return <>{children}</>;
+  // The host console fills the screen and has its own controls
+  const showTabBar = !pathname.startsWith("/host/studio");
 
   return (
     <>
-      {/* Moving aurora and grid behind every page */}
+      {/* Slow moving glow behind every page, in the theme colours */}
       <div className="qt-backdrop" aria-hidden="true">
-        <div className="qt-orb" />
         <div className="qt-orb" />
         <div className="qt-orb" />
       </div>
@@ -29,12 +31,14 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       <Navbar />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {children}
       </main>
 
       {/* Footer */}
-      <footer className="relative border-t border-white/10 bg-zinc-950/60 backdrop-blur-md py-8 text-sm text-zinc-500">
+      <footer
+        className={`relative border-t border-white/10 bg-zinc-950/60 backdrop-blur-md py-8 text-sm text-zinc-500 ${showTabBar ? "qt-has-tabbar" : ""}`}
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-violet-400/60 to-transparent"
@@ -81,6 +85,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
+      {showTabBar && <MobileTabBar />}
       <InstallBanner />
     </>
   );

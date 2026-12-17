@@ -31,7 +31,7 @@ export function QueuePositionPill({
   }
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-200 ring-1 ring-violet-400/40 shadow-[0_0_14px_-6px_rgb(139_92_246/0.8)]"
+      className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-200 ring-1 ring-violet-400/40 glow-sm"
       title="An estimate: the host can reorder the queue, and new priority songs can go ahead of yours."
     >
       <ListOrdered className="h-3.5 w-3.5" aria-hidden />

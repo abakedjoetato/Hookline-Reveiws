@@ -128,10 +128,12 @@ export const TrackItem: React.FC<TrackItemProps> = ({
   return (
     <div
       onClick={() => onSelect?.(track)}
-      className={`flex flex-col sm:flex-row items-start sm:items-center justify-between p-3.5 sm:p-4 rounded-lg border transition-all ${
+      className={`group relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl border transition-all ${
         isSelected
-          ? "border-violet-500 bg-violet-950/20"
-          : "border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900 hover:border-zinc-700"
+          ? "border-violet-400/60 bg-violet-500/10 glow-sm"
+          : isPlaying
+            ? "border-violet-400/40 bg-violet-500/10"
+            : "border-white/5 bg-zinc-900/40 hover:bg-zinc-900/70 hover:border-white/10"
       } ${onSelect ? "cursor-pointer" : ""}`}
     >
       <audio
@@ -154,7 +156,7 @@ export const TrackItem: React.FC<TrackItemProps> = ({
             onClick={(e) => e.stopPropagation()}
             aria-label={`Open ${track.songName} on ${trackLinkLabel(track.externalUrl)}`}
             title={`Open on ${trackLinkLabel(track.externalUrl)}`}
-            className="h-11 w-11 shrink-0 rounded-full bg-zinc-800 hover:bg-violet-600 text-zinc-200 hover:text-white flex items-center justify-center transition-colors min-h-[44px] min-w-[44px]"
+            className="h-11 w-11 shrink-0 rounded-full bg-white/5 ring-1 ring-inset ring-white/10 hover:bg-violet-600 hover:ring-violet-400/50 text-zinc-200 hover:text-white flex items-center justify-center transition-all min-h-[44px] min-w-[44px]"
           >
             <PlatformIcon platform={detectTrackLink(track.externalUrl)?.platform} className="h-4 w-4" />
           </a>
@@ -164,7 +166,11 @@ export const TrackItem: React.FC<TrackItemProps> = ({
           onClick={handlePlayToggle}
           disabled={track.processingState !== "READY" || isLoadingAudio}
           aria-label={isPlaying ? `Pause preview of ${track.songName}` : `Play preview of ${track.songName}`}
-          className="h-11 w-11 shrink-0 rounded-full bg-zinc-800 hover:bg-violet-600 text-zinc-200 hover:text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:hover:bg-zinc-800 cursor-pointer min-h-[44px] min-w-[44px]"
+          className={`h-11 w-11 shrink-0 rounded-full flex items-center justify-center transition-all disabled:opacity-40 disabled:hover:bg-zinc-800 cursor-pointer min-h-[44px] min-w-[44px] ${
+            isPlaying
+              ? "bg-violet-600 text-white ring-1 ring-inset ring-white/20 glow-sm"
+              : "bg-white/5 ring-1 ring-inset ring-white/10 text-zinc-200 hover:bg-violet-600 hover:text-white"
+          }`}
         >
           {isLoadingAudio ? (
             <Activity className="h-4 w-4 animate-spin text-violet-400" />
@@ -187,7 +193,14 @@ export const TrackItem: React.FC<TrackItemProps> = ({
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h4 className="font-bold text-sm text-zinc-100 truncate">
+            {isPlaying && (
+              <span className="qt-bars text-violet-400" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+            )}
+            <h4 className={`font-semibold text-sm sm:text-base truncate ${isPlaying ? "text-violet-200" : "text-zinc-50"}`}>
               {track.songName}
             </h4>
             {track.explicitContent && (
@@ -197,11 +210,11 @@ export const TrackItem: React.FC<TrackItemProps> = ({
             )}
             {track.externalUrl ? <TrackLinkChip url={track.externalUrl} size="xs" /> : getProcessingBadge()}
             {track.isPublic ? (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-emerald-950/60 text-emerald-400 rounded border border-emerald-800/60">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-emerald-500/10 text-emerald-400 rounded-full border border-emerald-500/25">
                 <Globe className="h-2.5 w-2.5" /> Public
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-zinc-800 text-zinc-400 rounded border border-zinc-700">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-zinc-800/80 text-zinc-400 rounded-full border border-white/5">
                 <Lock className="h-2.5 w-2.5" /> Private
               </span>
             )}
@@ -221,7 +234,7 @@ export const TrackItem: React.FC<TrackItemProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 mt-3 sm:mt-0 self-end sm:self-center shrink-0">
+      <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
         {onSelect && (
           <Button
             type="button"
@@ -242,7 +255,7 @@ export const TrackItem: React.FC<TrackItemProps> = ({
           onClick={handleToggleVisibility}
           disabled={isTogglingVisibility}
           aria-label={track.isPublic ? "Make track private" : "Make track public"}
-          className="p-2 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-md transition-colors disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+          className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-white/5 rounded-lg transition-colors disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
           title={track.isPublic ? "Public on your creator profile. Click to make private." : "Private (only visible to you). Click to make public on your profile."}
         >
           {isTogglingVisibility ? (
@@ -260,7 +273,7 @@ export const TrackItem: React.FC<TrackItemProps> = ({
             onClick={handleDelete}
             disabled={isDeleting}
             aria-label={`Delete ${track.songName}`}
-            className="p-2 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded-md transition-colors disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+            className="p-2 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
             title="Delete Track"
           >
             <Trash2 className="h-4 w-4" />

@@ -219,7 +219,7 @@ export function PlayerDeck({
             {!isLive ? (
               <OfflineArt onGoLive={onGoLive} />
             ) : loading ? (
-              <div className="aspect-square w-full max-w-[22rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
+              <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-zinc-600" />
               </div>
             ) : (
@@ -229,7 +229,7 @@ export function PlayerDeck({
 
           {/* Title block */}
           <div className="text-center space-y-1.5 w-full min-w-0">
-            <h2 className="text-xl sm:text-2xl font-bold text-zinc-50 truncate [text-shadow:0_0_24px_rgb(167_139_250/0.4)]">
+            <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 truncate text-glow">
               {!isLive ? "You're offline" : track?.songName ?? "No track loaded"}
             </h2>
             {isLive && track ? (
@@ -312,14 +312,14 @@ export function PlayerDeck({
 
           {/* Transport */}
           {isLive && (
-            <div className="w-full flex flex-col items-center gap-4">
+            <div className="w-full flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-zinc-950/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_20px_60px_-30px_rgb(0_0_0/0.9)]">
               <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
                 <div className="flex flex-col items-center gap-1.5">
                   <button
                     type="button"
                     onClick={onLoadNext}
                     disabled={busyKey === "play-next" || waitingCount === 0}
-                    className="qt-sheen inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 hover:brightness-110 text-white text-sm font-black uppercase tracking-wide shadow-[0_8px_24px_-8px_rgb(168_85_247/0.8)] ring-1 ring-inset ring-white/15 disabled:opacity-40 disabled:shadow-none transition-all"
+                    className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-violet-400 hover:brightness-110 text-white text-sm font-black uppercase tracking-wide glow-sm ring-1 ring-inset ring-white/15 disabled:opacity-40 disabled:shadow-none transition-all"
                   >
                     {busyKey === "play-next" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -365,7 +365,7 @@ export function PlayerDeck({
                   onClick={togglePlay}
                   disabled={!hasNativeAudio}
                   aria-label={isPlaying ? "Pause" : "Play"}
-                  className={`h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-white flex items-center justify-center ring-1 ring-inset ring-white/25 shadow-[0_0_30px_-4px_rgb(168_85_247/0.8)] hover:shadow-[0_0_40px_0_rgb(34_211_238/0.6)] hover:scale-105 active:scale-95 disabled:from-zinc-800 disabled:via-zinc-800 disabled:to-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-all ${
+                  className={`h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 to-violet-400 text-white flex items-center justify-center ring-1 ring-inset ring-white/25 glow-lg hover:glow-lg hover:scale-105 active:scale-95 disabled:from-zinc-800 disabled:via-zinc-800 disabled:to-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-all ${
                     isPlaying ? "animate-[qt-pulse-ring_2s_ease-out_infinite]" : ""
                   }`}
                 >
@@ -476,7 +476,7 @@ function Artwork({
 }) {
   const { defaultArtworkUrl } = useTheme();
   const empty = (
-    <div className="h-full w-full flex flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_30%_20%,rgba(139,92,246,0.35),transparent_55%),radial-gradient(circle_at_80%_90%,rgba(16,185,129,0.18),transparent_50%)]">
+    <div className="h-full w-full flex flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_30%_20%,color-mix(in_oklab,var(--color-violet-500)_35%,transparent),transparent_55%),radial-gradient(circle_at_80%_90%,color-mix(in_oklab,var(--color-violet-400)_20%,transparent),transparent_50%)]">
       <div className="h-20 w-20 rounded-full border border-violet-400/30 bg-zinc-950/60 flex items-center justify-center">
         {platform ? (
           <PlatformIcon platform={platform} className="h-9 w-9 text-violet-200" />
@@ -490,11 +490,11 @@ function Artwork({
     </div>
   );
   return (
-    <div className="relative w-full max-w-[22rem] mx-auto">
+    <div className="relative w-full max-w-[24rem] mx-auto">
       {/* Halo of light behind the art; it breathes while a song plays */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute -inset-6 rounded-[2.5rem] bg-[radial-gradient(circle_at_30%_30%,rgb(139_92_246/0.55),transparent_60%),radial-gradient(circle_at_75%_75%,rgb(34_211_238/0.4),transparent_60%)] blur-2xl transition-opacity duration-700 ${
+        className={`pointer-events-none absolute -inset-6 rounded-[2.5rem] bg-[radial-gradient(circle_at_30%_30%,var(--color-violet-500),transparent_60%),radial-gradient(circle_at_75%_75%,var(--color-violet-400),transparent_60%)] opacity-60 blur-2xl transition-opacity duration-700 ${
           playing ? "opacity-100 animate-qt-glow" : "opacity-40"
         }`}
       />
@@ -508,7 +508,7 @@ function Artwork({
 
 function OfflineArt({ onGoLive }: { onGoLive: () => void }) {
   return (
-    <div className="aspect-square w-full max-w-[22rem] mx-auto rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 flex flex-col items-center justify-center gap-4 p-6 text-center">
+    <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 flex flex-col items-center justify-center gap-4 p-6 text-center">
       <div className="h-16 w-16 rounded-full bg-zinc-800 flex items-center justify-center">
         <Radio className="h-7 w-7 text-zinc-400" />
       </div>

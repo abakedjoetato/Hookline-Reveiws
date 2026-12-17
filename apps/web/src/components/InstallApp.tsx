@@ -62,7 +62,7 @@ export function InstallBanner() {
     <div
       role="region"
       aria-label="Install TheQueue"
-      className="fixed inset-x-3 bottom-3 z-50 flex items-center gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 p-3 shadow-2xl backdrop-blur"
+      className="fixed inset-x-3 bottom-24 md:bottom-3 z-50 flex items-center gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 p-3 shadow-2xl backdrop-blur"
       style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
