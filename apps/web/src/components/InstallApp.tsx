@@ -96,15 +96,48 @@ export function InstallBanner() {
     }
   };
 
-  if (installed || dismissed || !phone || pathname.startsWith("/host/") || (!canPrompt && !ios && !android && !inApp)) {
-    return null;
-  }
+  const hidden =
+    installed ||
+    dismissed ||
+    !phone ||
+    pathname.startsWith("/host/") ||
+    // Don't float over a sign-in or sign-up form while someone is filling it in
+    /^\/(login|register|forgot-password|reset-password|verify-email)(\/|$)/.test(pathname) ||
+    (!canPrompt && !ios && !android && !inApp);
+
+  // The banner floats over the page, so while it shows, give every page room
+  // at the bottom to scroll its last buttons (like Sign in) clear of it
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const box = boxRef.current;
+    if (hidden || !box) {
+      root.style.removeProperty("--qt-banner-space");
+      return;
+    }
+    const measure = () => root.style.setProperty("--qt-banner-space", `${box.offsetHeight + 112}px`);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--qt-banner-space");
+    };
+  }, [hidden]);
+
+  if (hidden) return null;
   return (
     <div
+      ref={boxRef}
       role="region"
       aria-label="Install TheQueue"
-      className="fixed inset-x-3 bottom-24 md:bottom-3 z-50 flex items-center gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 p-3 shadow-2xl backdrop-blur"
-      style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      className="fixed inset-x-3 z-50 flex items-center gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 p-3 shadow-2xl backdrop-blur"
+      style={{
+        // Above the tab bar and anything a page pins there, like a station's
+        // Submit button (--qt-pinned-bottom)
+        bottom: "calc(6rem + var(--qt-pinned-bottom, 0px))",
+        paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+      }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icons/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />

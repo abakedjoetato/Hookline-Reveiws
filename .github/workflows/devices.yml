@@ -1,0 +1,113 @@
+name: Device audit
+
+# Opens every page of the site on iPhone, Android, iPad and desktop browsers
+# against a full local stack with test data, and keeps screenshots and a
+# list of problems (sideways scrolling, tiny buttons, boxes that make iPhone
+# zoom, buttons hidden under fixed bars, errors). Never touches production
+# or real payments.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/ui/**"
+      - "e2e/devices/**"
+      - "playwright.devices.config.ts"
+      - ".github/workflows/devices.yml"
+      - "apps/api/src/tracks/**"
+      - "apps/api/src/storage/**"
+      - "apps/worker/**"
+      - "packages/validation/**"
+
+jobs:
+  devices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://postgres:local_postgres_secret_123@localhost:5432/thequeue_dev
+      REDIS_URL: redis://localhost:6379
+      NEXT_PUBLIC_WEB_URL: http://localhost:3000
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+      API_INTERNAL_URL: http://localhost:4000
+      SESSION_SECRET: ci-session-secret-0123456789abcdef
+      ENCRYPTION_SECRET: ci-encryption-secret-0123456789abcd
+      S3_ENDPOINT: http://localhost:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: thequeue-media-local
+      S3_ACCESS_KEY: local_minio_admin
+      S3_SECRET_KEY: local_minio_secret_123
+      S3_FORCE_PATH_STYLE: "true"
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      SMTP_FROM: noreply@thequeue.local
+      STRIPE_SECRET_KEY: sk_test_not_a_real_key
+      STRIPE_WEBHOOK_SECRET: whsec_not_a_real_secret
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_not_a_real_key
+      STRIPE_CONNECT_DEV_BYPASS: "true"
+      ADMIN_BOOTSTRAP_EMAIL: owner@example.com
+      ADMIN_BOOTSTRAP_USERNAME: owner
+      ADMIN_BOOTSTRAP_PASSWORD: Change-Me-Owner-123
+      RATE_LIMIT_PER_MINUTE: "100000"
+      WORKER_PORT: "4001"
+      LOG_LEVEL: info
+      E2E_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Start Postgres, Redis and Mailpit
+        run: docker compose -f infrastructure/docker/docker-compose.yml up -d --wait postgres redis mailpit
+      # MinIO's image is no longer published, so uploads go to a stand-in S3
+      # server (moto) for the upload checks
+      - name: Start file storage
+        run: |
+          python3 -m pip install --quiet "moto[server]"
+          mkdir -p device-results/logs
+          nohup moto_server -H 0.0.0.0 -p 9000 > device-results/logs/storage.log 2>&1 &
+          for i in $(seq 1 30); do curl -s http://localhost:9000/ > /dev/null && break; sleep 1; done
+          curl -sf -X PUT http://localhost:9000/thequeue-media-local > /dev/null && echo "bucket ready"
+      - name: Make test files (songs, pictures, wrong files)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libheif-examples > /dev/null
+          bash e2e/devices/make-fixtures.sh
+      - run: npm ci
+      - name: Build packages and apply migrations
+        run: npm run build:packages && npm run db:deploy && npm run db:seed
+      - name: Build apps
+        run: npm run build -w apps/api && npm run build -w apps/worker && NODE_ENV=production npm run build -w apps/web
+      - name: Start the site, API and worker
+        run: |
+          mkdir -p device-results/logs
+          nohup node apps/api/dist/main.js > device-results/logs/api.log 2>&1 &
+          nohup node apps/worker/dist/index.js > device-results/logs/worker.log 2>&1 &
+          (cd apps/web && NODE_ENV=production nohup npx next start -p 3000 > ../../device-results/logs/web.log 2>&1 &)
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/api/v1/health > /dev/null && curl -sf http://localhost:3000/ > /dev/null && echo "stack up" && exit 0
+            sleep 2
+          done
+          echo "stack did not start"; tail -50 device-results/logs/*.log; exit 1
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium webkit msedge
+      - name: Run the device audit
+        id: audit
+        continue-on-error: true
+        run: npx playwright test -c playwright.devices.config.ts
+      - name: Summary of problems found
+        if: always()
+        run: node e2e/devices/summarize.mjs device-results/findings.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Server logs (errors only)
+        if: always()
+        run: grep -hiE "error|exception" device-results/logs/*.log | grep -v "DEBUG" | head -80 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-audit
+          path: device-results/
+          retention-days: 14
+      - name: Fail when the audit failed
+        if: steps.audit.outcome == 'failure'
+        run: exit 1

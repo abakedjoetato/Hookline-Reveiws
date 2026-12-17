@@ -210,7 +210,7 @@ export class TracksService {
       await this.trackRepo.update(trackId, {
         processingState: ProcessingState.FAILED,
       });
-      throw new BadRequestException("Upload object not found in storage");
+      throw new BadRequestException("The song didn't finish uploading. Try again.");
     }
 
     const currentMedia = await this.mediaRepo.findCurrentByTrackId(trackId);
@@ -482,7 +482,7 @@ export class TracksService {
     }
     if (!exists) {
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);
-      throw new BadRequestException("Upload object not found in storage");
+      throw new BadRequestException("The artwork didn't finish uploading. Try again.");
     }
 
     const artwork = await this.artworkRepo.create({

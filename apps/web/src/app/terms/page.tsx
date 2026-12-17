@@ -22,6 +22,7 @@ import { Button, Card, Badge } from "@platform/ui";
 import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
 import { TERMS_METADATA, getLegalConfig } from "@platform/config";
+import { copyLink } from "@/lib/share";
 
 interface LegalSection {
   id: string;
@@ -87,9 +88,8 @@ export default function TermsOfServicePage() {
     }
   };
 
-  const copyPageUrl = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
+  const copyPageUrl = async () => {
+    if ((await copyLink(window.location.href)) === "copied") {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     }

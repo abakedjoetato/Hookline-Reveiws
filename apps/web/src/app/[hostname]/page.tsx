@@ -100,6 +100,17 @@ export default function StationVanityPage() {
     station?.isLive && liveSession && (liveSession.status === "LIVE" || liveSession.status === "PAUSED"),
   );
   const sessionId = isLive ? liveSession!.id : null;
+  const showPinnedSubmit = isLive && Boolean(liveSession?.submissionsOpen);
+
+  // Phones pin Submit above the tab bar: leave room for it at the end of the page
+  React.useEffect(() => {
+    if (!showPinnedSubmit) return;
+    const root = document.documentElement;
+    root.style.setProperty("--qt-pinned-bottom", "4rem");
+    return () => {
+      root.style.removeProperty("--qt-pinned-bottom");
+    };
+  }, [showPinnedSubmit]);
 
   const fetchStation = React.useCallback(
     async (silent = false) => {
@@ -555,8 +566,8 @@ export default function StationVanityPage() {
       </div>
 
       {/* Phones: keep Submit in reach while scrolling the queue */}
-      {isLive && liveSession?.submissionsOpen && (
-        <div className="md:hidden fixed inset-x-3 bottom-[5.5rem] z-30">
+      {showPinnedSubmit && (
+        <div className="md:hidden fixed inset-x-3 qt-above-tabbar z-30">
           <Button
             variant="primary"
             size="lg"

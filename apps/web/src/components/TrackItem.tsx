@@ -121,7 +121,7 @@ export const TrackItem: React.FC<TrackItemProps> = ({
       case "FAILED":
         return <Badge variant="danger">Failed</Badge>;
       default:
-        return <Badge variant="info">{track.processingState}</Badge>;
+        return <Badge variant="warning">Uploading</Badge>;
     }
   };
 
@@ -231,6 +231,14 @@ export const TrackItem: React.FC<TrackItemProps> = ({
               {formatDuration(track.durationSeconds)}
             </span>
           </div>
+          {!track.externalUrl && track.processingState === "FAILED" && (
+            <p role="alert" className="mt-1 text-xs text-rose-300">
+              This file couldn&apos;t be read as a song. Delete it and upload an MP3, WAV, FLAC, AAC, M4A or OGG file.
+            </p>
+          )}
+          {!track.externalUrl && (track.processingState === "PROCESSING" || track.processingState === "UPLOADING") && (
+            <p className="mt-1 text-xs text-zinc-500">Checking your song. This takes a few seconds.</p>
+          )}
         </div>
       </div>
 

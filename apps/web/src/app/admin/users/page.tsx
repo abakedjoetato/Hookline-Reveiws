@@ -540,7 +540,7 @@ function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label={copy.title}>
       <button type="button" aria-label="Cancel" onClick={onClose} className="absolute inset-0 bg-black/70" />
-      <form onSubmit={submit} className="relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
+      <form onSubmit={submit} className="qt-pop relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
         <h3 className="text-lg font-bold text-zinc-50">{copy.title.replace("{name}", name).replace("{artist}", artistName)}</h3>
         <p className="text-sm text-zinc-400">{copy.body}</p>
         {needsReason && (

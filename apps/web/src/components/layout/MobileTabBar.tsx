@@ -44,7 +44,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Main"
-      className="md:hidden fixed inset-x-2 bottom-2 z-40 rounded-2xl border border-white/10 bg-zinc-950/80 shadow-[0_-8px_40px_-16px_rgb(0_0_0/0.9)] backdrop-blur-xl backdrop-saturate-150 pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden fixed inset-x-[max(0.5rem,env(safe-area-inset-left))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-2xl border border-white/10 bg-zinc-950/80 shadow-[0_-8px_40px_-16px_rgb(0_0_0/0.9)] backdrop-blur-xl backdrop-saturate-150"
     >
       <ul className="grid grid-cols-5">
         {tabs.map(({ href, label, icon: Icon, active }) => (

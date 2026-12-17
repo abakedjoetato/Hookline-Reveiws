@@ -7,6 +7,7 @@ import { Navbar } from "./Navbar";
 import { RouteProgress } from "./RouteProgress";
 import { MobileTabBar } from "./MobileTabBar";
 import { InstallAppLink, InstallBanner } from "@/components/InstallApp";
+import { reloadIfBackFromCheckout } from "@/lib/checkout";
 
 /**
  * The site's menu, page frame and footer. Stream overlays are loaded into OBS
@@ -50,7 +51,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             </span>
             <span>— Live Stream Music Submission Platform</span>
           </div>
-          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-medium">
+          <div className="qt-footer-links flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-medium">
             <InstallAppLink />
             <Link
               href="/hosts"
@@ -87,6 +88,16 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       </footer>
       {showTabBar && <MobileTabBar />}
       <InstallBanner />
+      <FreshAfterCheckout />
     </>
   );
+}
+
+/** Back from Stripe's page: load the page fresh instead of showing a stuck spinner */
+function FreshAfterCheckout() {
+  React.useEffect(() => {
+    window.addEventListener("pageshow", reloadIfBackFromCheckout);
+    return () => window.removeEventListener("pageshow", reloadIfBackFromCheckout);
+  }, []);
+  return null;
 }

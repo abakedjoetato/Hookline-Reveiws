@@ -16,14 +16,14 @@ import {
 } from "lucide-react";
 import { Button, Badge } from "@platform/ui";
 import { PRIVACY_METADATA, getLegalConfig } from "@platform/config";
+import { copyLink } from "@/lib/share";
 
 export default function PrivacyPolicyPage() {
   const [copiedLink, setCopiedLink] = React.useState(false);
   const legalConfig = getLegalConfig();
 
-  const copyPageUrl = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
+  const copyPageUrl = async () => {
+    if ((await copyLink(window.location.href)) === "copied") {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     }

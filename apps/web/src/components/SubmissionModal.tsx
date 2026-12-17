@@ -26,6 +26,7 @@ import { TrackItem } from "./TrackItem";
 import { TrackUploader } from "./TrackUploader";
 import { NO_SLOTS, PrioritySlotsPicker, type SlotPick } from "./PrioritySlotsPicker";
 import { detectArtistLinkPlatform } from "@platform/validation";
+import { goToCheckout } from "@/lib/checkout";
 
 
 /** Plain-language reason a line can't be used right now. */
@@ -325,7 +326,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
         if (res.checkoutUrl) {
           // Pay on Stripe's own page; it sends them back to "My submissions"
           setStep("PAYMENT");
-          window.location.assign(res.checkoutUrl);
+          goToCheckout(res.checkoutUrl);
           return;
         } else {
           // If no payment was required

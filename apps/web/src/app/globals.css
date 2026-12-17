@@ -341,10 +341,64 @@
   }
 }
 
-/* Room at the bottom of phone pages for the tab bar */
+/* Room at the bottom of phone pages for the tab bar, plus anything else a
+   page pins above it (--qt-pinned-bottom, e.g. the station's Submit button) */
 @media (max-width: 767px) {
   .qt-has-tabbar {
-    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(5rem + max(0.5rem, env(safe-area-inset-bottom)) + var(--qt-pinned-bottom, 0px));
+  }
+}
+
+/* ==========================================================================
+   Phones: notches, home bars and keyboards
+   ========================================================================== */
+
+/* The page draws edge to edge (viewport-fit=cover), so keep content clear of
+   the notch when a phone is turned sideways */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* Room under the page while the install banner floats over it */
+  padding-bottom: var(--qt-banner-space, 0px);
+}
+html {
+  scroll-padding-bottom: var(--qt-banner-space, 0px);
+}
+
+/* Things pinned to the bottom of a phone screen sit above the home bar */
+.qt-above-tabbar {
+  bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 5rem);
+}
+
+/* Sheets that slide up from the bottom keep their buttons clear of the home
+   bar, and never grow taller than the visible screen */
+.qt-sheet {
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 639px) {
+  .qt-sheet {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Pop-ups in the middle of the screen scroll inside themselves when a phone
+   (or its keyboard) leaves too little room, so no button ends up off screen */
+.qt-pop {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* iPhones zoom the whole page in when a box with text under 16px is tapped,
+   and don't zoom back out. Only iPhone/iPad Safari understands
+   -webkit-touch-callout, so other phones and computers look the same. */
+@supports (-webkit-touch-callout: none) {
+  :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]):is(.text-xs, .text-sm, [class*="text-[1"]) {
+    font-size: 16px;
   }
 }
 
@@ -579,5 +633,18 @@
   .qt-sky-spoke,
   .qt-sky-orb {
     animation: none;
+  }
+}
+
+/* Phones and tablets: footer links get a finger-sized tap area */
+@media (pointer: coarse) {
+  .qt-footer-links {
+    row-gap: 0;
+  }
+  .qt-footer-links > a,
+  .qt-footer-links > button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 }
