@@ -16,7 +16,8 @@ Accepted (supersedes the "paid priority plays count immediately" rule)
 - The decision is made once, at play time, in `apps/api/src/live-sessions/play-counting.ts` and stored on the queue entry (`countedAsPlay`, `countedPlayAt`, `playTrackKey`, `countedHostUserId`).
 - A transaction-scoped Postgres advisory lock on `(host, track)` stops two simultaneous completions from both counting.
 - Track identity is the library track id; external links fall back to normalized `song|artist`.
-- Weekly Top 3 and play statistics read the stored flag instead of recomputing the window.
+- Every decision is also logged as a playback event: `QUALIFIED_PLAY` when it counts, `QUALIFIED_PLAY_NOT_COUNTED` when it doesn't.
+- Weekly Top 3 and play statistics (songs-played badges and host trust) count the `QUALIFIED_PLAY` events instead of recomputing the window. They don't count queue entries, because a song put back from history and counted again reuses its queue entry, which keeps only its latest counted play.
 - The window length is `PLAY_COUNT_WINDOW_MS` in `@platform/config`.
 
 ## Consequences

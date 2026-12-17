@@ -46,7 +46,7 @@ describe("Artist badges", () => {
     const prisma: any = {
       user: { findUnique: vi.fn().mockResolvedValue({ createdAt: new Date("2025-11-01") }) },
       submission: { count: vi.fn().mockResolvedValue(57) },
-      queueEntry: { count: vi.fn().mockResolvedValue(30) },
+      playbackEvent: { count: vi.fn().mockResolvedValue(30) },
       payment: { count: vi.fn().mockResolvedValue(1) },
       weeklyChartEntry: { findMany: vi.fn().mockResolvedValue([{ rank: 2 }, { rank: 1 }]) },
       tip: { count: vi.fn().mockResolvedValue(0) },
@@ -61,6 +61,9 @@ describe("Artist badges", () => {
     const by = Object.fromEntries(badges.map((b) => [b.category, b]));
     expect(by.submissions).toMatchObject({ label: "50 Submissions", tier: 3 });
     expect(by.plays).toMatchObject({ label: "25 Plays", tier: 2 });
+    expect(prisma.playbackEvent.count).toHaveBeenCalledWith({
+      where: { eventType: "QUALIFIED_PLAY", queueEntry: { submission: { submittingUserId: "u1" } } },
+    });
     expect(by.member).toMatchObject({ label: "1 year on TheQueue", tier: 3 });
     expect(by.priority).toMatchObject({ label: "Priority Pass", tier: 1 });
     expect(by.chart).toMatchObject({ label: "Weekly Top 3", tier: 1 });

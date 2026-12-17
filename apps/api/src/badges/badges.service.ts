@@ -232,10 +232,10 @@ export class BadgesService {
       }),
       this.prisma.$queryRaw<{ hostId: string; n: bigint }[]>`
         SELECT st."hostId" AS "hostId", count(*) AS n
-        FROM "queue_entries" q
-        JOIN "live_sessions" ls ON ls.id = q."liveSessionId"
+        FROM "playback_events" pe
+        JOIN "live_sessions" ls ON ls.id = pe."liveSessionId"
         JOIN "stations" st ON st.id = ls."stationId"
-        WHERE q."countedAsPlay" = true
+        WHERE pe."eventType" = 'QUALIFIED_PLAY'
           AND st."hostId" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
         GROUP BY st."hostId"
       `,
@@ -322,7 +322,11 @@ export class BadgesService {
       this.prisma.submission.count({
         where: { submittingUserId: userId, currentQueueStatus: { notIn: ["AWAITING_PAYMENT", "REJECTED"] as any } },
       }),
-      this.prisma.queueEntry.count({ where: { countedAsPlay: true, submission: { submittingUserId: userId } } }),
+      // Every counted play, from the play log: a song put back from history
+      // and counted again keeps one queue entry but gets a second log entry.
+      this.prisma.playbackEvent.count({
+        where: { eventType: "QUALIFIED_PLAY", queueEntry: { submission: { submittingUserId: userId } } },
+      }),
       this.prisma.payment.count({
         where: { payingUserId: userId, submissionId: { not: null }, status: { in: PAID_STATUSES as any } },
       }),
