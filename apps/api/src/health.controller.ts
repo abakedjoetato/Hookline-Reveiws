@@ -75,6 +75,7 @@ export class HealthController {
       redisClient = new Redis(redisUrl, {
         maxRetriesPerRequest: 0,
         connectTimeout: 2000,
+        family: 0,
       });
       const pingResponse = await redisClient.ping();
       if (pingResponse === "PONG") {

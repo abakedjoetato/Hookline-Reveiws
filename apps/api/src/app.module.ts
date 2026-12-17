@@ -62,7 +62,7 @@ import { PublicModule } from "./public/public.module";
           ],
           // Store rate limits in Redis
           storage: new ThrottlerStorageRedisService(
-            new Redis(redisUrl, { maxRetriesPerRequest: 1 }),
+            new Redis(redisUrl, { maxRetriesPerRequest: 1, family: 0 }),
           ),
         };
       },

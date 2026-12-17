@@ -9,7 +9,7 @@ The repo ships one `Dockerfile` with four targets (`api`, `worker`, `web`, `migr
 3. **Email:** an SMTP provider (Postmark, SES, Mailgun, Resend). Verification and password-reset emails depend on it.
 4. **Stripe:**
    - Activate Connect (Express accounts) on the platform account.
-   - Create a webhook endpoint at `https://SITE_DOMAIN/api/v1/payments/webhook` that also listens to **connected accounts**, with events `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`, `account.updated`.
+   - Create a webhook endpoint at `https://SITE_DOMAIN/api/v1/payments/webhook` that also listens to **connected accounts**, with events `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`, `account.updated`. Without `checkout.session.expired`, songs whose buyer abandons Stripe's checkout page (and unpaid tips) are never released when the 30-minute checkout runs out.
    - Put the secret key, webhook signing secret and publishable key in `.env.production`.
 5. **Secrets:** `cp .env.production.example .env.production` and fill every value. Generate `SESSION_SECRET` and `ENCRYPTION_SECRET` with `openssl rand -base64 48`.
 
@@ -48,6 +48,21 @@ Every dependency is configured by environment variables, so you can remove a con
 The bucket must stay **private**, with CORS allowing `PUT` and `GET` from `https://SITE_DOMAIN`.
 
 Platforms such as Railway, Render or Fly.io can run the same images: build each target, run `migrate` as a release/pre-deploy command, and route `/api/*` and `/socket.io/*` to the API (or set `API_INTERNAL_URL` at web build time so the web server proxies them).
+
+### Railway
+
+Railway can't pass `--target`, so each service picks its image with the `RAILWAY_APP` variable (`web`, `api`, `worker` or `migrate`), which the Dockerfile reads as a build argument. The web service proxies `/api` and `/socket.io` to the API, so only the web service needs the public domain.
+
+| Service | Settings that matter |
+|---|---|
+| web | `RAILWAY_APP=web`. `API_INTERNAL_URL` = the API's private address, e.g. `http://<api-service>.railway.internal:4000` (read at build time for the `/api` forwarding and at runtime for server-side calls). `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (build time). |
+| api | `RAILWAY_APP=api`. `NEXT_PUBLIC_WEB_URL=https://<your domain>` (email links, Stripe return pages). `CORS_ALLOWED_ORIGINS=https://<your domain>` (also guards the live-queue socket). `TRUST_PROXY_HOPS` (below). Plus the database, Redis, S3, SMTP, Stripe and secret variables from `.env.production.example`. |
+| worker | `RAILWAY_APP=worker`. Database, Redis and S3 variables. |
+| migrate | `RAILWAY_APP=migrate`, run once per deploy before the API (or run `prisma migrate deploy` from `packages/database` as the API's pre-deploy command). |
+
+`TRUST_PROXY_HOPS` decides which address the API treats as the visitor's, for rate limits and sign-in lockouts. With `API_INTERNAL_URL` on the private network (recommended), keep the default `1`. If `API_INTERNAL_URL` is the API's public Railway URL, requests pass through Railway's edge a second time and it usually needs to be `2`; with the wrong value every visitor looks like the same address, and one person's failed sign-ins can lock everyone out for a while.
+
+After a deploy, `https://<your domain>/version` shows where the website forwards `/api` and whether the website and API run the same commit.
 
 ## 5. Operations
 

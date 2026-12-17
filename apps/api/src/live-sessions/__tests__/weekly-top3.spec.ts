@@ -40,11 +40,9 @@ describe("Weekly Top 3 & Period Boundaries", () => {
       liveSession: {
         findUnique: vi.fn(),
       },
-      queueEntry: {
-        findMany: vi.fn(),
-      },
       playbackEvent: {
         create: vi.fn(),
+        findMany: vi.fn(),
       },
     };
 
@@ -75,18 +73,20 @@ describe("Weekly Top 3 & Period Boundaries", () => {
       });
 
       const played = (id: string, at: string, track: string, song: string, isPriority = false) => ({
-        id,
-        countedAsPlay: true,
-        countedPlayAt: new Date(at),
-        completedAt: new Date(at),
-        submission: {
-          isPriority,
-          sourceTrackId: track,
-          trackSnapshot: { songName: song, artistName: "Miles Davis" },
+        id: `pe-${id}`,
+        eventType: "QUALIFIED_PLAY",
+        timestamp: new Date(at),
+        queueEntry: {
+          id,
+          submission: {
+            isPriority,
+            sourceTrackId: track,
+            trackSnapshot: { songName: song, artistName: "Miles Davis" },
+          },
         },
       });
 
-      mockPrisma.queueEntry.findMany.mockResolvedValue([
+      mockPrisma.playbackEvent.findMany.mockResolvedValue([
         played("a1", "2026-03-08T10:00:00Z", "track-a", "Blue in Green"),
         played("a2", "2026-03-08T15:00:00Z", "track-a", "Blue in Green"),
         played("b1", "2026-03-08T09:00:00Z", "track-b", "So What", true),
@@ -96,14 +96,39 @@ describe("Weekly Top 3 & Period Boundaries", () => {
 
       const result = await service.getWeeklyTop3(stationId, referenceDate);
 
-      const where = mockPrisma.queueEntry.findMany.mock.calls[0][0].where;
-      expect(where.countedAsPlay).toBe(true);
+      const where = mockPrisma.playbackEvent.findMany.mock.calls[0][0].where;
+      expect(where.eventType).toBe("QUALIFIED_PLAY");
       expect(where.liveSession.stationId).toBe(stationId);
 
       expect(result.items.map((i) => [i.songName, i.qualifyingPlayCount])).toEqual([
         ["So What", 3],
         ["Blue in Green", 2],
       ]);
+    });
+
+    it("counts a song put back from history and counted again as two plays", async () => {
+      const stationId = "station-uuid-1";
+      mockPrisma.station.findFirst.mockResolvedValue({
+        id: stationId,
+        stationName: "The Jazz Station",
+        slug: "the-jazz-station",
+        host: { user: { displayName: "DJ Miles" } },
+      });
+      // One queue entry, played, put back from history and counted again 5 hours later
+      const entry = {
+        id: "qe-replayed",
+        submission: { sourceTrackId: "track-a", trackSnapshot: { songName: "Blue in Green", artistName: "Miles Davis" } },
+      };
+      mockPrisma.playbackEvent.findMany.mockResolvedValue([
+        { eventType: "QUALIFIED_PLAY", timestamp: new Date("2026-03-08T10:00:00Z"), queueEntry: entry },
+        { eventType: "QUALIFIED_PLAY", timestamp: new Date("2026-03-08T15:00:00Z"), queueEntry: entry },
+      ]);
+
+      const result = await service.getWeeklyTop3(stationId, new Date("2026-03-10T12:00:00Z"));
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].qualifyingPlayCount).toBe(2);
+      expect(result.items[0].lastQualifyingPlayAt).toBe("2026-03-08T15:00:00.000Z");
     });
 
     it("applies deterministic tie-breaking (count DESC, recent DESC, id ASC) and caps at Top 3", async () => {
@@ -120,45 +145,53 @@ describe("Weekly Top 3 & Period Boundaries", () => {
       });
 
       // 4 songs with 1 qualifying play each, different timestamps
-      mockPrisma.queueEntry.findMany.mockResolvedValue([
+      mockPrisma.playbackEvent.findMany.mockResolvedValue([
         {
-          id: "qe-1",
-          countedAsPlay: true,
-          countedPlayAt: new Date("2026-03-08T10:00:00Z"),
-          submission: {
-            isPriority: false,
-            sourceTrackId: "track-1",
-            trackSnapshot: { songName: "Song 1", artistName: "Artist A" },
+          eventType: "QUALIFIED_PLAY",
+          timestamp: new Date("2026-03-08T10:00:00Z"),
+          queueEntry: {
+            id: "qe-1",
+            submission: {
+              isPriority: false,
+              sourceTrackId: "track-1",
+              trackSnapshot: { songName: "Song 1", artistName: "Artist A" },
+            },
           },
         },
         {
-          id: "qe-2",
-          countedAsPlay: true,
-          countedPlayAt: new Date("2026-03-08T15:00:00Z"), // Most recent
-          submission: {
-            isPriority: false,
-            sourceTrackId: "track-2",
-            trackSnapshot: { songName: "Song 2", artistName: "Artist B" },
+          eventType: "QUALIFIED_PLAY",
+          timestamp: new Date("2026-03-08T15:00:00Z"), // Most recent
+          queueEntry: {
+            id: "qe-2",
+            submission: {
+              isPriority: false,
+              sourceTrackId: "track-2",
+              trackSnapshot: { songName: "Song 2", artistName: "Artist B" },
+            },
           },
         },
         {
-          id: "qe-3",
-          countedAsPlay: true,
-          countedPlayAt: new Date("2026-03-08T12:00:00Z"), // Second most recent
-          submission: {
-            isPriority: false,
-            sourceTrackId: "track-3",
-            trackSnapshot: { songName: "Song 3", artistName: "Artist C" },
+          eventType: "QUALIFIED_PLAY",
+          timestamp: new Date("2026-03-08T12:00:00Z"), // Second most recent
+          queueEntry: {
+            id: "qe-3",
+            submission: {
+              isPriority: false,
+              sourceTrackId: "track-3",
+              trackSnapshot: { songName: "Song 3", artistName: "Artist C" },
+            },
           },
         },
         {
-          id: "qe-4",
-          countedAsPlay: true,
-          countedPlayAt: new Date("2026-03-08T11:00:00Z"), // Third most recent
-          submission: {
-            isPriority: false,
-            sourceTrackId: "track-4",
-            trackSnapshot: { songName: "Song 4", artistName: "Artist D" },
+          eventType: "QUALIFIED_PLAY",
+          timestamp: new Date("2026-03-08T11:00:00Z"), // Third most recent
+          queueEntry: {
+            id: "qe-4",
+            submission: {
+              isPriority: false,
+              sourceTrackId: "track-4",
+              trackSnapshot: { songName: "Song 4", artistName: "Artist D" },
+            },
           },
         },
       ]);

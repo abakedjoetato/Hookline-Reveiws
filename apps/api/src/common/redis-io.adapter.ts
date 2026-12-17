@@ -17,7 +17,8 @@ export class RedisIoAdapter extends IoAdapter {
   }
 
   async connect(redisUrl: string): Promise<void> {
-    const pub = new Redis(redisUrl, { lazyConnect: true });
+    // family 0: resolve IPv4 or IPv6 (Railway private network hostnames)
+    const pub = new Redis(redisUrl, { lazyConnect: true, family: 0 });
     const sub = pub.duplicate();
     await Promise.all([pub.connect(), sub.connect()]);
     this.adapterConstructor = createAdapter(pub, sub);

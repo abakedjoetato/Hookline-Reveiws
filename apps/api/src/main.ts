@@ -20,6 +20,7 @@ import { validateApiEnv } from "@platform/validation";
 import { randomUUID } from "crypto";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { RedisIoAdapter } from "./common/redis-io.adapter";
+import { UuidParamsPipe } from "./common/uuid-params.pipe";
 
 // Prisma returns BigInt for some columns (e.g. file sizes). Serialize them as
 // numbers; every BigInt column we store is far below 2^53.
@@ -99,6 +100,8 @@ async function bootstrap() {
 
   // 4. Global Validation Pipe
   app.useGlobalPipes(
+    // Malformed ids in the URL get a 400 instead of reaching Postgres
+    new UuidParamsPipe(),
     new ValidationPipe({
       whitelist: true,
       transform: true,

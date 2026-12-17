@@ -24,6 +24,7 @@ export class AuthProtectionService {
     this.redisClient = new Redis(redisUrl, {
       maxRetriesPerRequest: 1, // Don't hang forever if Redis is down
       enableOfflineQueue: false,
+      family: 0, // IPv4 or IPv6 (Railway private network hostnames)
     });
 
     this.redisClient.on("error", (err) => {
@@ -37,7 +38,7 @@ export class AuthProtectionService {
    */
   async verifyActionAllowed(email: string, ipAddress: string): Promise<void> {
     try {
-      const emailLockKey = `auth:lockout:email:${email}`;
+      const emailLockKey = `auth:lockout:email:${lockoutId(email)}`;
       const ipLockKey = `auth:lockout:ip:${ipAddress}`;
 
       const [isEmailLocked, isIpLocked] = await Promise.all([
@@ -102,14 +103,14 @@ export class AuthProtectionService {
       if (wasSuccessful) {
         // Clear counters on success
         await Promise.all([
-          this.redisClient.del(`auth:failed:email:${email}`),
+          this.redisClient.del(`auth:failed:email:${lockoutId(email)}`),
           this.redisClient.del(`auth:failed:ip:${ipAddress}`),
         ]);
         return;
       }
 
       // Increment counters on failure
-      const emailCounterKey = `auth:failed:email:${email}`;
+      const emailCounterKey = `auth:failed:email:${lockoutId(email)}`;
       const ipCounterKey = `auth:failed:ip:${ipAddress}`;
 
       const [emailFails, ipFails] = await Promise.all([
@@ -135,7 +136,7 @@ export class AuthProtectionService {
         this.logger.warn(`Triggering lockout for email: ${email}`);
         lockActions.push(
           this.redisClient.setex(
-            `auth:lockout:email:${email}`,
+            `auth:lockout:email:${lockoutId(email)}`,
             this.LOCKOUT_DURATION_SECONDS,
             "1",
           ),
@@ -165,4 +166,13 @@ export class AuthProtectionService {
   async onModuleDestroy() {
     await this.redisClient.quit();
   }
+}
+
+/**
+ * Sign-in accepts an email or username in any letter case, so failed attempts
+ * are counted under one lower-case key. Otherwise "Sam@x.com" and "sam@x.com"
+ * each got their own 5 tries and the per-account lockout could be sidestepped.
+ */
+export function lockoutId(emailOrUsername: string): string {
+  return (emailOrUsername ?? "").trim().toLowerCase();
 }

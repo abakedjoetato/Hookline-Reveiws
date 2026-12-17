@@ -131,4 +131,23 @@ describe("Carrying the queue into the next broadcast", () => {
     expect(tx.submission.update).toHaveBeenCalledWith({ where: { id: "sw" }, data: { liveSessionId: "new" } });
     expect(tx.liveSession.update).toHaveBeenCalledWith({ where: { id: "new" }, data: { currentQueueEntryId: "p" } });
   });
+
+  it("restarts the loaded song's play timer, so the gap between lives never counts as playback", async () => {
+    const tx: any = makePrisma();
+    const before = Date.now();
+    tx.queueEntry.findMany.mockResolvedValue([
+      { id: "p1", liveSessionId: "old", submissionId: "sp1", status: "PLAYING", loadedIntoPlayerAt: new Date("2026-12-01T00:00:00Z") },
+      { id: "p2", liveSessionId: "older", submissionId: "sp2", status: "PLAYING", loadedIntoPlayerAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    tx.submission.findUnique.mockResolvedValue({ priorityTierSnapshot: null });
+    await carryOverQueue(tx, "st_1", "new");
+
+    const updates = tx.queueEntry.update.mock.calls.map((c: any[]) => c[0]);
+    const kept = updates.find((u: any) => u.where.id === "p1" && "loadedIntoPlayerAt" in u.data);
+    expect(kept.data.status).toBe("PLAYING");
+    expect(kept.data.loadedIntoPlayerAt.getTime()).toBeGreaterThanOrEqual(before);
+    // The second loaded song goes back to waiting, with no timer
+    const demoted = updates.find((u: any) => u.where.id === "p2" && "loadedIntoPlayerAt" in u.data);
+    expect(demoted.data).toEqual({ status: "QUEUED", loadedIntoPlayerAt: null });
+  });
 });

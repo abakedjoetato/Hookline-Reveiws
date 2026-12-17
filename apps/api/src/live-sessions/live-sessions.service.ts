@@ -2043,28 +2043,35 @@ export class LiveSessionsService {
     stationId?: string,
   ): Promise<WeeklyTop3Item[]> {
 
-    // Counted plays on this station in the period. Whether a play counts
-    // (once per track, per host, per 4 hours) was decided when it was played.
-    const playedEntries = await this.prisma.queueEntry.findMany({
+    // Counted plays in the period, read from the play log rather than the
+    // queue entries: a song put back from history and counted again reuses
+    // its queue entry, so only the log keeps every counted play. Whether a
+    // play counts (once per track, per host, per 4 hours) was decided when it
+    // was played, and the station is the one of the live it was played in.
+    const countedPlays = await this.prisma.playbackEvent.findMany({
       where: {
-        ...(stationId ? { liveSession: { stationId } } : {}),
-        countedAsPlay: true,
-        countedPlayAt: {
+        eventType: "QUALIFIED_PLAY",
+        timestamp: {
           gte: period.startDate,
           lt: period.endDate,
         },
+        ...(stationId ? { liveSession: { stationId } } : {}),
       },
       include: {
-        submission: {
+        queueEntry: {
           include: {
-            trackSnapshot: true,
-            sourceTrack: true,
-            artistIdentity: true,
+            submission: {
+              include: {
+                trackSnapshot: true,
+                sourceTrack: true,
+                artistIdentity: true,
+              },
+            },
           },
         },
       },
       orderBy: {
-        countedPlayAt: "asc",
+        timestamp: "asc",
       },
     });
 
@@ -2081,7 +2088,8 @@ export class LiveSessionsService {
       }
     >();
 
-    for (const entry of playedEntries) {
+    for (const play of countedPlays) {
+      const entry = play.queueEntry;
       const sub = entry.submission;
       const songName =
         sub.trackSnapshot?.songName ||
@@ -2107,7 +2115,7 @@ export class LiveSessionsService {
         aggregateMap.set(trackId, item);
       }
       item.qualifyingPlayCount++;
-      item.lastQualifyingPlayAt = (entry.countedPlayAt ?? entry.completedAt ?? new Date()).toISOString();
+      item.lastQualifyingPlayAt = play.timestamp.toISOString();
     }
 
     const aggregates = [...aggregateMap.values()];
