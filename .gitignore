@@ -71,3 +71,4 @@ packages/database/src/generated/
 dump.rdb
 device-results/
 e2e/devices/.state/
+e2e/devices/.fixtures/

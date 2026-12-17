@@ -130,6 +130,17 @@ export function ImageUpload({
             </span>
           )}
         </button>
+        {error && (
+          // Phones can't hover to read the button's tooltip, so show the problem
+          <button
+            type="button"
+            role="alert"
+            onClick={() => setError(null)}
+            className="absolute left-0 top-full mt-1 z-20 w-56 rounded-lg border border-rose-500/40 bg-zinc-950 p-2 text-left text-[11px] text-rose-300 shadow-lg"
+          >
+            {error} <span className="text-zinc-500">(tap to close)</span>
+          </button>
+        )}
         {fileInput}
       </span>
     );
@@ -186,7 +197,7 @@ export function ImageUpload({
         <p className="text-[11px] text-zinc-500" aria-live="polite">
           {busy ? progressLabel(label, progress) : IMAGE_SIZE_HINT}
         </p>
-        {error && <p className="text-[11px] text-rose-400">{error}</p>}
+        {error && <p role="alert" className="text-[11px] text-rose-400">{error}</p>}
       </div>
 
       {fileInput}

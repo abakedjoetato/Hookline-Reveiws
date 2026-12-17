@@ -36,6 +36,24 @@ export default function MusicLibraryPage() {
     fetchTracks();
   }, []);
 
+  // New uploads are checked in the background: refresh until they're ready or failed
+  const checking = tracks.some(
+    (t) => !t.externalUrl && (t.processingState === "PROCESSING" || t.processingState === "UPLOADING"),
+  );
+  React.useEffect(() => {
+    if (!checking) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (tries > 60) {
+        clearInterval(timer);
+        return;
+      }
+      api.tracks.list().then(setTracks).catch(() => {});
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [checking]);
+
   return (
     <div className="space-y-6 sm:space-y-8 pb-8">
       {/* Header */}

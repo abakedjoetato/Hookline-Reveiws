@@ -14,6 +14,10 @@ on:
       - "e2e/devices/**"
       - "playwright.devices.config.ts"
       - ".github/workflows/devices.yml"
+      - "apps/api/src/tracks/**"
+      - "apps/api/src/storage/**"
+      - "apps/worker/**"
+      - "packages/validation/**"
 
 jobs:
   devices:
@@ -55,10 +59,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # File storage (MinIO) is left out: its image is no longer published, and
-      # the audit doesn't upload files
       - name: Start Postgres, Redis and Mailpit
         run: docker compose -f infrastructure/docker/docker-compose.yml up -d --wait postgres redis mailpit
+      # MinIO's image is no longer published, so uploads go to a stand-in S3
+      # server (moto) for the upload checks
+      - name: Start file storage
+        run: |
+          python3 -m pip install --quiet "moto[server]"
+          mkdir -p device-results/logs
+          nohup moto_server -H 0.0.0.0 -p 9000 > device-results/logs/storage.log 2>&1 &
+          for i in $(seq 1 30); do curl -s http://localhost:9000/ > /dev/null && break; sleep 1; done
+          curl -sf -X PUT http://localhost:9000/thequeue-media-local > /dev/null && echo "bucket ready"
+      - name: Make test files (songs, pictures, wrong files)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libheif-examples > /dev/null
+          bash e2e/devices/make-fixtures.sh
       - run: npm ci
       - name: Build packages and apply migrations
         run: npm run build:packages && npm run db:deploy && npm run db:seed

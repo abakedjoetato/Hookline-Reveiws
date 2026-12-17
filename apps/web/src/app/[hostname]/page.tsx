@@ -107,7 +107,9 @@ export default function StationVanityPage() {
     if (!showPinnedSubmit) return;
     const root = document.documentElement;
     root.style.setProperty("--qt-pinned-bottom", "4rem");
-    return () => root.style.removeProperty("--qt-pinned-bottom");
+    return () => {
+      root.style.removeProperty("--qt-pinned-bottom");
+    };
   }, [showPinnedSubmit]);
 
   const fetchStation = React.useCallback(

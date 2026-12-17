@@ -135,6 +135,15 @@ export async function prepareImage(file: File, allowed: string[] = STORED_IMAGE_
   const limit = (gif ? MAX_GIF_MB : MAX_IMAGE_MB) * MB;
 
   if (allowed.includes(type) && file.size <= limit) {
+    // A renamed or damaged file would upload fine and then show as a broken
+    // picture everywhere, so make sure the browser can open it first
+    if (type !== "image/svg+xml" && type !== "image/x-icon") {
+      try {
+        (await decode(file)).close();
+      } catch {
+        throw new UploadError("That file isn't a picture we can open. Use a PNG, JPG, WebP or GIF image.");
+      }
+    }
     return type === file.type ? file : new File([file], file.name, { type });
   }
   if (gif) {
@@ -142,7 +151,9 @@ export async function prepareImage(file: File, allowed: string[] = STORED_IMAGE_
     throw new UploadError(`GIFs must be ${MAX_GIF_MB} MB or smaller`);
   }
   if (type === "image/svg+xml" || type === "image/x-icon") {
-    if (!allowed.includes(type)) throw new UploadError("That file type isn't supported here");
+    if (!allowed.includes(type)) {
+      throw new UploadError("SVG and ICO files only work for the site logo and icon here. Use a PNG, JPG, WebP or GIF image.");
+    }
     throw new UploadError(`Images must be ${MAX_IMAGE_MB} MB or smaller`);
   }
   let picture: Awaited<ReturnType<typeof decode>>;

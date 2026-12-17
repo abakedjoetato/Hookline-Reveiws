@@ -22,4 +22,20 @@ for (const r of rows) {
   if (r.flow && !problems.length) problems.push(`ok ${JSON.stringify({ ...r, project: undefined, flow: undefined })}`.slice(0, 300));
   if (problems.length) out.push(`- **${r.project}** ${r.role ?? ""} ${r.url ?? r.flow}: ${problems.join("; ")}`);
 }
+// Upload results as a table: one row per file or link, one column per device
+const uploads = rows.filter((r) => r.upload);
+if (uploads.length) {
+  const projects = [...new Set(uploads.map((r) => r.project))];
+  const cases = [...new Set(uploads.map((r) => r.upload))];
+  out.push("", "## Uploads and links", "", `| What | Expected | ${projects.join(" | ")} |`, `|---|---|${projects.map(() => "---").join("|")}|`);
+  for (const c of cases) {
+    const mine = uploads.filter((r) => r.upload === c);
+    const cell = (p) => {
+      const r = mine.find((m) => m.project === p);
+      if (!r) return "–";
+      return r.problem ? `**${r.outcome}**` : r.outcome;
+    };
+    out.push(`| ${c.replace(/\|/g, "/")} | ${mine[0].expected} | ${projects.map(cell).join(" | ")} |`);
+  }
+}
 console.log(out.join("\n"));
