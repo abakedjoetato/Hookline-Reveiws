@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { StripeService } from "./stripe.service";
 import { WebhooksService } from "./webhooks.service";
+import { StripeFeesService } from "./stripe-fees.service";
 import { PaymentsController } from "./payments.controller";
 import { LiveSessionsModule } from "../live-sessions/live-sessions.module";
 
@@ -10,7 +11,8 @@ import { LiveSessionsModule } from "../live-sessions/live-sessions.module";
   providers: [
     StripeService,
     WebhooksService,
+    StripeFeesService,
   ],
-  exports: [StripeService],
+  exports: [StripeService, StripeFeesService],
 })
 export class PaymentsModule {}

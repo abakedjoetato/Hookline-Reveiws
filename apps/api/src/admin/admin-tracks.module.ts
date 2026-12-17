@@ -15,6 +15,9 @@ import { AdminLiveSessionsController } from "./admin-live-sessions.controller";
 import { AdminLiveSessionsService } from "./admin-live-sessions.service";
 import { AdminLedgerController } from "./admin-ledger.controller";
 import { AdminLedgerService } from "./admin-ledger.service";
+import { AdminIncomeController } from "./admin-income.controller";
+import { AdminIncomeService } from "./admin-income.service";
+import { PaymentsModule } from "../payments/payments.module";
 import { AdminPaymentsController } from "./admin-payments.controller";
 import { AdminPaymentsService } from "./admin-payments.service";
 import { AdminReconciliationController } from "./admin-reconciliation.controller";
@@ -37,6 +40,7 @@ import { MEDIA_PROCESSING_QUEUE } from "../tracks/media-processing-queue.service
   imports: [
     AuthModule,
     TracksModule,
+    PaymentsModule,
     BullModule.registerQueue({
       name: MEDIA_PROCESSING_QUEUE,
     }),
@@ -53,6 +57,7 @@ import { MEDIA_PROCESSING_QUEUE } from "../tracks/media-processing-queue.service
     AdminStationsController,
     AdminLiveSessionsController,
     AdminLedgerController,
+    AdminIncomeController,
     AdminPaymentsController,
     AdminReconciliationController,
     AdminReservationsController,
@@ -70,6 +75,7 @@ import { MEDIA_PROCESSING_QUEUE } from "../tracks/media-processing-queue.service
     AdminStationsService,
     AdminLiveSessionsService,
     AdminLedgerService,
+    AdminIncomeService,
     AdminPaymentsService,
     AdminReconciliationService,
     AdminReservationsService,

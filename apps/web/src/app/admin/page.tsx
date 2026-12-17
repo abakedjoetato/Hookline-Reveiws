@@ -4,15 +4,15 @@ import React from "react";
 import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
 import { EmailStatusCard } from "@/components/admin/EmailStatusCard";
+import { IncomePanel } from "@/components/admin/IncomePanel";
 import { Role } from "@platform/types";
 import { Shield, Palette, Users, Radio, Music, ArrowRight, Flag, Award, Crown } from "lucide-react";
 
 export default function AdminDashboardPage() {
   const { user, isLoading } = useAuth();
 
-  const isAdmin =
-    user?.roles?.includes(Role.OWNER_ADMIN) ||
-    user?.roles?.includes(Role.MODERATOR);
+  const isOwner = !!user?.roles?.includes(Role.OWNER_ADMIN);
+  const isAdmin = isOwner || user?.roles?.includes(Role.MODERATOR);
 
   if (isLoading) {
     return <div className="h-64 bg-zinc-900 rounded-2xl animate-pulse" />;
@@ -144,6 +144,9 @@ export default function AdminDashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* Money is for the owner only (the API checks this too) */}
+      {isOwner && <IncomePanel />}
 
       <EmailStatusCard />
 

@@ -916,6 +916,12 @@ export class ApiClient {
         `/admin/live-sessions/${id}`,
       ),
 
+    // Owner's income panel (the site's share after Stripe fees)
+    getIncome: (timeZone: string) =>
+      this.get<import("@platform/types").AdminIncomeReport>(
+        `/admin/income?tz=${encodeURIComponent(timeZone)}`,
+      ),
+
     // Financial Ledger
     getLedger: (query?: { page?: number; limit?: number }) => {
       const params = new URLSearchParams();

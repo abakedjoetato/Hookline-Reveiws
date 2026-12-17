@@ -2276,6 +2276,7 @@ model Tip {
   hostAllocationCents     Int
   platformAllocationCents Int
   refundedCents           Int       @default(0)
+  processorFeeCents       Int?      // Stripe's processing fee, read from the charge once paid
   currency                String    @default("USD") @db.VarChar(3)
   status                  TipStatus @default(PENDING)
   providerCheckoutId      String?   @unique  // Stripe checkout session

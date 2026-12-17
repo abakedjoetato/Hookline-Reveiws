@@ -98,6 +98,33 @@ export class StripeService {
     await this.stripe.checkout.sessions.expire(sessionId);
   }
 
+  /**
+   * Stripe's processing fee on a paid payment intent, in cents, read from the
+   * charge's balance transaction. Charges are made on the platform account
+   * (destination charges), so this fee comes out of the platform's share.
+   * Returns null while Stripe hasn't settled the balance transaction yet.
+   */
+  async getProcessingFeeCents(paymentIntentId: string): Promise<number | null> {
+    const intent = await this.stripe.paymentIntents.retrieve(paymentIntentId, {
+      expand: ["latest_charge.balance_transaction"],
+    });
+    const charge = intent.latest_charge;
+    if (!charge || typeof charge === "string") return null;
+    const bt = charge.balance_transaction;
+    if (!bt || typeof bt === "string") return null;
+    // Only Stripe's own fees (and tax on them), never an application fee line
+    const appFees = (bt.fee_details ?? [])
+      .filter((d) => d.type === "application_fee")
+      .reduce((sum, d) => sum + d.amount, 0);
+    const fee = Math.max(0, bt.fee - appFees);
+    // The platform account may settle in another currency (e.g. CAD). The
+    // fee is then in that currency, so turn it back into the charge's (USD).
+    if (bt.exchange_rate && bt.currency !== charge.currency) {
+      return Math.round(fee / bt.exchange_rate);
+    }
+    return fee;
+  }
+
   // --------------------------------------------------------------------------
   // Stripe Connect (Express accounts for hosts)
   // --------------------------------------------------------------------------
