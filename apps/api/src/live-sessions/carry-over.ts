@@ -82,6 +82,10 @@ export async function carryOverQueue(tx: any, stationId: string, newSessionId: s
   if (!entries.length) return 0;
 
   const map = await tierSnapshotMap(tx, newSessionId);
+  // A song left loaded starts its 120 s play timer again in the new live.
+  // Otherwise the time between the two broadcasts counted as playback, and
+  // skipping it straight away in the new live still counted as a play.
+  const now = new Date();
   // Only one song can be loaded; if several old broadcasts left one, keep the newest
   let loaded: any = null;
   for (const entry of entries) {
@@ -94,8 +98,15 @@ export async function carryOverQueue(tx: any, stationId: string, newSessionId: s
       }
     }
     await adoptEntryIntoSession(tx, entry, newSessionId, map);
-    if (status !== entry.status) {
+    if (entry.status === QueueStatus.PLAYING) {
+      await tx.queueEntry.update({
+        where: { id: entry.id },
+        data: { status, loadedIntoPlayerAt: status === QueueStatus.PLAYING ? now : null },
+      });
+    } else if (status !== entry.status) {
       await tx.queueEntry.update({ where: { id: entry.id }, data: { status } });
+    }
+    if (status !== entry.status) {
       await tx.submission.update({ where: { id: entry.submissionId }, data: { currentQueueStatus: status } });
     }
   }

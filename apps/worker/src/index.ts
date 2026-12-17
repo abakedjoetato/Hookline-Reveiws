@@ -42,6 +42,7 @@ const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
 const connectionConfig = {
   maxRetriesPerRequest: null, // Critical requirement for BullMQ
   connectTimeout: 5000,
+  family: 0, // resolve IPv4 or IPv6 (Railway private network hostnames)
 };
 
 logger.info("Initializing worker application...");
