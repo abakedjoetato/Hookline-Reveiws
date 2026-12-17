@@ -5,6 +5,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { splitPayment } from "@platform/config";
 import { postLedgerTransaction } from "./ledger";
+import { StripeFeesService } from "./stripe-fees.service";
 import {
   PrismaClient,
   PaymentStatus,
@@ -94,6 +95,15 @@ export class WebhooksService {
           errorState: null,
         },
       });
+
+      // Note Stripe's processing fee for the owner's income panel. Runs after
+      // the webhook is done and never fails it; a miss is filled in later.
+      if (event.type === "payment_intent.succeeded") {
+        const fees = this.feesService();
+        if (typeof fees?.recordFeeQuietly === "function") {
+          void fees.recordFeeQuietly((event.data.object as Stripe.PaymentIntent).id);
+        }
+      }
     } catch (error: any) {
       this.logger.error(
         `Error processing webhook event ${event.id}: ${error.message}`,
@@ -103,6 +113,14 @@ export class WebhooksService {
         data: { processingState: "FAILED", errorState: error.message },
       });
       throw error;
+    }
+  }
+
+  private feesService(): StripeFeesService | null {
+    try {
+      return this.moduleRef.get(StripeFeesService, { strict: false }) ?? null;
+    } catch {
+      return null;
     }
   }
 

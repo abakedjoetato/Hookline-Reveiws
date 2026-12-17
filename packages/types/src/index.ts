@@ -1649,6 +1649,52 @@ export interface AdminLedgerSummary {
   pendingPaymentsCount: number;
 }
 
+/**
+ * Owner's income panel: what the site keeps from song payments and tips
+ * (its share of each payment) after Stripe's processing fees and refunds.
+ * All amounts are USD cents.
+ */
+export interface AdminIncomeTotals {
+  /** Everything viewers paid, hosts' share included */
+  chargedCents: number;
+  /** The site's share of those payments, before fees */
+  siteShareCents: number;
+  /** Stripe's processing fees (they come out of the site's share) */
+  stripeFeesCents: number;
+  /** The site's share given back on refunds */
+  refundsCents: number;
+  /** siteShareCents - stripeFeesCents - refundsCents */
+  netCents: number;
+  /** Paid song payments and tips counted */
+  paymentsCount: number;
+}
+
+export interface AdminIncomePoint {
+  /** YYYY-MM-DD for a day, YYYY-MM for a month, in the report's time zone */
+  key: string;
+  chargedCents: number;
+  netCents: number;
+}
+
+export interface AdminIncomeReport {
+  timeZone: string;
+  generatedAt: string;
+  periods: {
+    today: AdminIncomeTotals;
+    week: AdminIncomeTotals;
+    month: AdminIncomeTotals;
+    allTime: AdminIncomeTotals;
+  };
+  /** All time, split by where the money came from */
+  sources: { songs: AdminIncomeTotals; tips: AdminIncomeTotals };
+  /** The last 30 days, oldest first */
+  daily: AdminIncomePoint[];
+  /** The last 12 months, oldest first */
+  monthly: AdminIncomePoint[];
+  /** Paid items whose Stripe fee isn't known yet (net is too high by those fees) */
+  feesPendingCount: number;
+}
+
 export interface AdminLedgerEntryDetail {
   id: string;
   transactionId?: string;

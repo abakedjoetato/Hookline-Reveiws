@@ -36,6 +36,11 @@ function readSaved(): string | null {
   }
 }
 
+/** The visitor's chosen time zone, or their device's (browser only). */
+export function currentViewerTimeZone(): string {
+  return readSaved() ?? deviceTimeZone();
+}
+
 /** [time zone, set it (null goes back to the device's)] */
 export function useViewerTimeZone(): [string, (tz: string | null) => void] {
   const [zone, setZone] = React.useState<string>("UTC");
