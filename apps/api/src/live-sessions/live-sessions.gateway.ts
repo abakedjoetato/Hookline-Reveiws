@@ -14,11 +14,12 @@ import { LiveSessionsService } from "./live-sessions.service";
 import { PrismaClient } from "@platform/database";
 import { LiveSessionsEventService } from "./live-sessions-event.service";
 import { SESSION_COOKIE_NAME } from "../auth/services/cookie.service";
+import { withSisterOrigins } from "@platform/validation";
 
-const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || "http://localhost:3000")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
+// Each listed site plus its www/plain twin (example.com and www.example.com)
+const allowedOrigins = withSisterOrigins(
+  (process.env.CORS_ALLOWED_ORIGINS || "http://localhost:3000").split(","),
+);
 
 @WebSocketGateway({
   cors: {

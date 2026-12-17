@@ -10,4 +10,4 @@ export function imageTooBig(file: File, noun = "Images"): string | null {
   return gif ? `GIFs must be ${MAX_GIF_MB} MB or smaller` : `${noun} must be ${MAX_IMAGE_MB} MB or smaller`;
 }
 
-export const IMAGE_SIZE_HINT = `PNG, JPG, WebP or GIF (animated GIFs work). Up to ${MAX_IMAGE_MB} MB, or ${MAX_GIF_MB} MB for GIFs.`;
+export const IMAGE_SIZE_HINT = `PNG, JPG, WebP or GIF (animated GIFs work). Big photos are shrunk to fit; GIFs up to ${MAX_GIF_MB} MB.`;
