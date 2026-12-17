@@ -53,6 +53,24 @@ export function ImageUpload({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [progress, setProgress] = React.useState<number | null>(null);
+  const errorRef = React.useRef<HTMLElement>(null);
+  const [nudge, setNudge] = React.useState(0);
+
+  // Keep the problem message on screen: slide it left if it would run past
+  // the right edge of a narrow phone, then bring it into view
+  React.useLayoutEffect(() => {
+    const el = errorRef.current;
+    if (!error || !el) {
+      setNudge(0);
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    const left = r.left - nudge;
+    const over = left + r.width - (window.innerWidth - 8);
+    setNudge(over > 0 ? -Math.min(over, Math.max(0, left - 8)) : 0);
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   React.useEffect(() => {
     if (!busy) setPreview(value || null);
@@ -133,10 +151,12 @@ export function ImageUpload({
         {error && (
           // Phones can't hover to read the button's tooltip, so show the problem
           <button
+            ref={errorRef as React.RefObject<HTMLButtonElement>}
             type="button"
             role="alert"
             onClick={() => setError(null)}
-            className="absolute left-0 top-full mt-1 z-20 w-56 rounded-lg border border-rose-500/40 bg-zinc-950 p-2 text-left text-[11px] text-rose-300 shadow-lg"
+            style={nudge ? { transform: `translateX(${nudge}px)` } : undefined}
+            className="absolute left-0 top-full mt-1 z-20 w-56 max-w-[calc(100vw-1rem)] rounded-lg border border-rose-500/40 bg-zinc-950 p-2 text-left text-[11px] text-rose-300 shadow-lg"
           >
             {error} <span className="text-zinc-500">(tap to close)</span>
           </button>
@@ -197,7 +217,11 @@ export function ImageUpload({
         <p className="text-[11px] text-zinc-500" aria-live="polite">
           {busy ? progressLabel(label, progress) : IMAGE_SIZE_HINT}
         </p>
-        {error && <p role="alert" className="text-[11px] text-rose-400">{error}</p>}
+        {error && (
+          <p ref={errorRef as React.RefObject<HTMLParagraphElement>} role="alert" className="text-[11px] text-rose-400">
+            {error}
+          </p>
+        )}
       </div>
 
       {fileInput}

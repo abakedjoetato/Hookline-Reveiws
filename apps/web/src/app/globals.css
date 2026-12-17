@@ -358,6 +358,11 @@
 body {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+  /* Room under the page while the install banner floats over it */
+  padding-bottom: var(--qt-banner-space, 0px);
+}
+html {
+  scroll-padding-bottom: var(--qt-banner-space, 0px);
 }
 
 /* Things pinned to the bottom of a phone screen sit above the home bar */

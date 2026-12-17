@@ -75,7 +75,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
   // On a phone the message sits below the fold, under the file picker: bring it into view
   const errorRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (error) errorRef.current?.scrollIntoView({ block: "center" });
   }, [error]);
   // iPhone / iPad (iPadOS reports itself as a Mac with a touch screen)
   const [isIOS, setIsIOS] = React.useState(false);
