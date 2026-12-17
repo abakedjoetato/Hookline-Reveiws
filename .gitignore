@@ -69,3 +69,5 @@ packages/database/src/generated/
 
 # Local Redis snapshots
 dump.rdb
+device-results/
+e2e/devices/.state/
