@@ -74,4 +74,53 @@ export function nextOccurrence(
   return zonedTimeToUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), slot.startMinute, slot.timeZone);
 }
 
+export type SlotTiming = {
+  dayOfWeek: number;
+  startMinute: number;
+  durationMinutes: number;
+  timeZone: string;
+  oneOffDate?: string | null;
+};
+
+/** "2026-12-20" → its parts, or null when it isn't a real date */
+export function parseDate(value: string): { year: number; month: number; day: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+  if (!m) return null;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
+  return { year, month, day };
+}
+
+/**
+ * When a slot next starts, or null when it's a one-off show that has already
+ * finished. Weekly slots always have a next time.
+ */
+export function upcomingStart(slot: SlotTiming, now: Date): Date | null {
+  if (slot.oneOffDate) {
+    const d = parseDate(slot.oneOffDate);
+    if (!d) return null;
+    const start = zonedTimeToUtc(d.year, d.month, d.day, slot.startMinute, slot.timeZone);
+    const end = start.getTime() + slot.durationMinutes * 60000;
+    return end > now.getTime() ? start : null;
+  }
+  return nextOccurrence(slot, now);
+}
+
+/** The soonest upcoming start among a host's slots, or null when nothing is coming up. */
+export function soonestStart(slots: SlotTiming[], now: Date): Date | null {
+  let soonest: Date | null = null;
+  for (const slot of slots) {
+    const at = upcomingStart(slot, now);
+    if (at && at.getTime() >= now.getTime() && (!soonest || at < soonest)) soonest = at;
+  }
+  return soonest;
+}
+
+/** Today's date (YYYY-MM-DD) in a time zone */
+export function todayIn(timeZone: string, now = new Date()): string {
+  const p = localParts(now, timeZone);
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+}
+
 export const MAX_SLOTS = 14;

@@ -132,7 +132,7 @@ export class HostController {
   @Put("station/schedule")
   async setSchedule(@Req() req: RequestWithUser, @Body() body: { timeZone?: string; slots?: ScheduleSlotInput[] }) {
     const { station } = await this.host.requireApprovedHost(req.user.id);
-    return this.follows.setSchedule(station.id, body?.slots ?? [], body?.timeZone ?? "");
+    return this.follows.setSchedule(station.id, body?.slots ?? [], body?.timeZone ?? "", req.user.id);
   }
 
   /** Shows a test pop-up on the host's alerts overlay */

@@ -10,7 +10,8 @@ import type {
   ScheduleSlotInput,
 } from "@platform/types";
 import type { MailDeliveryService } from "../mail/mail.interface";
-import { MAX_SLOTS, isValidTimeZone, nextOccurrence } from "./schedule-time";
+import { ImagesService } from "../storage/images.service";
+import { MAX_SLOTS, isValidTimeZone, parseDate, soonestStart, todayIn, upcomingStart } from "./schedule-time";
 
 const ON_AIR = [LiveSessionStatus.LIVE, LiveSessionStatus.PAUSED];
 /** A host who restarts within this long doesn't alert followers again */
@@ -28,14 +29,22 @@ const VISIBLE_STATION = {
 const imageUrl = (key: string | null | undefined) =>
   !key ? null : /^(https?:)?\/\//.test(key) || key.startsWith("/") ? key : `/api/v1/media/image/${key}`;
 
-export function toSlot(s: {
+type StoredSlot = {
   id: string;
   dayOfWeek: number;
   startMinute: number;
   durationMinutes: number;
   timeZone: string;
   title: string | null;
-}, now = new Date()): ScheduleSlot {
+  oneOffDate?: string | null;
+  description?: string | null;
+  posterImageKey?: string | null;
+};
+
+/** A stored slot as the public sees it, or null for a one-off show that's over */
+export function toSlot(s: StoredSlot, now = new Date()): ScheduleSlot | null {
+  const next = upcomingStart(s, now);
+  if (!next) return null;
   return {
     id: s.id,
     dayOfWeek: s.dayOfWeek,
@@ -43,17 +52,30 @@ export function toSlot(s: {
     durationMinutes: s.durationMinutes,
     timeZone: s.timeZone,
     title: s.title,
-    nextStartsAt: nextOccurrence(s, now).toISOString(),
+    nextStartsAt: next.toISOString(),
+    date: s.oneOffDate ?? null,
+    description: s.oneOffDate ? (s.description ?? null) : null,
+    posterImageKey: s.oneOffDate ? (s.posterImageKey ?? null) : null,
+    posterUrl: s.oneOffDate ? imageUrl(s.posterImageKey) : null,
   };
 }
 
 /** Checks a host's weekly schedule before saving it */
-export function cleanSchedule(slots: ScheduleSlotInput[], timeZone: string) {
+export function cleanSchedule(slots: ScheduleSlotInput[], timeZone: string, now = new Date()) {
   if (!Array.isArray(slots)) throw new BadRequestException("Send a list of times");
-  if (slots.length > MAX_SLOTS) throw new BadRequestException(`Up to ${MAX_SLOTS} times a week`);
+  if (slots.length > MAX_SLOTS) throw new BadRequestException(`Up to ${MAX_SLOTS} shows`);
   if (!isValidTimeZone(timeZone)) throw new BadRequestException("Unknown time zone");
   return slots.map((s) => {
-    const day = Number(s.dayOfWeek);
+    // A one-off show: the date sets the day of the week
+    let oneOffDate: string | null = null;
+    let day = Number(s.dayOfWeek);
+    if (s.date) {
+      const d = parseDate(String(s.date));
+      if (!d) throw new BadRequestException("Pick a real date for the one-off show");
+      oneOffDate = String(s.date);
+      if (oneOffDate < todayIn(timeZone, now)) throw new BadRequestException("A one-off show can't be in the past");
+      day = new Date(Date.UTC(d.year, d.month - 1, d.day)).getUTCDay();
+    }
     const start = Number(s.startMinute);
     const length = Number(s.durationMinutes);
     if (!Number.isInteger(day) || day < 0 || day > 6) throw new BadRequestException("Pick a day of the week");
@@ -62,7 +84,10 @@ export function cleanSchedule(slots: ScheduleSlotInput[], timeZone: string) {
       throw new BadRequestException("Lives are 15 minutes to 12 hours");
     }
     const title = (s.title ?? "").trim().slice(0, 60) || null;
-    return { dayOfWeek: day, startMinute: start, durationMinutes: length, title, timeZone };
+    // Events (one-off shows) can also have a description and a poster
+    const description = oneOffDate ? (s.description ?? "").trim().slice(0, 500) || null : null;
+    const posterImageKey = oneOffDate ? (s.posterImageKey ?? "").trim() || null : null;
+    return { dayOfWeek: day, startMinute: start, durationMinutes: length, title, timeZone, oneOffDate, description, posterImageKey };
   });
 }
 
@@ -73,6 +98,7 @@ export class FollowsService {
   constructor(
     private readonly prisma: PrismaClient,
     @Optional() @Inject("MailDeliveryService") private readonly mail?: MailDeliveryService,
+    @Optional() private readonly images?: ImagesService,
   ) {}
 
   private async stationBySlug(hostname: string) {
@@ -126,9 +152,7 @@ export class FollowsService {
       },
     });
     const items = rows.map((r) => {
-      const next = r.station.scheduleSlots
-        .map((s) => nextOccurrence(s, now))
-        .sort((a, b) => a.getTime() - b.getTime())[0];
+      const next = soonestStart(r.station.scheduleSlots, now);
       return {
         stationId: r.station.id,
         slug: r.station.slug,
@@ -244,12 +268,21 @@ export class FollowsService {
 
   async schedule(stationId: string, now = new Date()): Promise<ScheduleSlot[]> {
     const slots = await this.prisma.stationScheduleSlot.findMany({ where: { stationId } });
-    return slots.map((s) => toSlot(s, now)).sort((a, b) => a.nextStartsAt.localeCompare(b.nextStartsAt));
+    return slots
+      .map((s) => toSlot(s, now))
+      .filter((s): s is ScheduleSlot => s !== null)
+      .sort((a, b) => a.nextStartsAt.localeCompare(b.nextStartsAt));
   }
 
-  /** Replaces the host's weekly schedule */
-  async setSchedule(stationId: string, slots: ScheduleSlotInput[], timeZone: string) {
+  /** Replaces the host's schedule (weekly times and events). `userId` owns any event posters. */
+  async setSchedule(stationId: string, slots: ScheduleSlotInput[], timeZone: string, userId?: string) {
     const clean = cleanSchedule(slots, timeZone);
+    // A poster has to be a picture this host uploaded for an event
+    for (const s of clean) {
+      if (!s.posterImageKey) continue;
+      if (!this.images || !userId) throw new BadRequestException("Posters can't be saved right now");
+      s.posterImageKey = await this.images.assertOwnedImage(userId, "event-poster", s.posterImageKey);
+    }
     await this.prisma.$transaction([
       this.prisma.stationScheduleSlot.deleteMany({ where: { stationId } }),
       this.prisma.stationScheduleSlot.createMany({
@@ -276,7 +309,8 @@ export class FollowsService {
       });
       let sent = 0;
       for (const slot of slots) {
-        const next = nextOccurrence(slot, now);
+        const next = upcomingStart(slot, now);
+        if (!next) continue;
         const lead = next.getTime() - now.getTime();
         if (lead <= 0 || lead > REMINDER_LEAD_MS) continue;
         if (slot.lastReminderFor && slot.lastReminderFor.getTime() === next.getTime()) continue;
@@ -292,7 +326,7 @@ export class FollowsService {
           slot.station,
           "SCHEDULE_REMINDER",
           `${name} goes live in ${mins} min`,
-          slot.title ? `“${slot.title}”. Get your songs ready.` : "Get your songs ready.",
+          slot.title ? `${slot.oneOffDate ? "Event: " : ""}“${slot.title}”. Get your songs ready.` : "Get your songs ready.",
           null,
         );
       }

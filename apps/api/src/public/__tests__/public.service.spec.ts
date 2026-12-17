@@ -141,6 +141,60 @@ describe("PublicService", () => {
     expect(result.map((s) => s.id)).toEqual(["b", "a"]);
   });
 
+  it("tells the home page when each off-air host was last on and is next on", async () => {
+    prisma.station.findMany.mockResolvedValue([
+      {
+        ...station,
+        id: "a",
+        scheduleSlots: [{ dayOfWeek: 1, startMinute: 20 * 60, durationMinutes: 60, timeZone: "America/Halifax" }],
+      },
+      { ...station, id: "b" },
+    ]);
+    prisma.liveSession.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ stationId: "b", endedAt: new Date("2026-12-16T03:00:00Z") }]);
+
+    const result = await service.listStations();
+
+    const a = result.find((s) => s.id === "a")!;
+    expect(a.lastLiveAt).toBeNull();
+    expect(new Date(a.nextLiveAt!).getTime()).toBeGreaterThan(Date.now() - 1000);
+    expect(result.find((s) => s.id === "b")!.nextLiveAt).toBeNull();
+    expect(a.nextEvent).toBeNull();
+    expect(result.find((s) => s.id === "b")!.lastLiveAt).toBe("2026-12-16T03:00:00.000Z");
+  });
+
+  it("shows a host's next event, with its poster, on the home page", async () => {
+    prisma.station.findMany.mockResolvedValue([
+      {
+        ...station,
+        id: "a",
+        scheduleSlots: [
+          { id: "w", dayOfWeek: 1, startMinute: 0, durationMinutes: 60, timeZone: "UTC", title: null },
+          {
+            id: "e",
+            dayOfWeek: 0,
+            startMinute: 0,
+            durationMinutes: 60,
+            timeZone: "UTC",
+            title: "Holiday special",
+            oneOffDate: "2099-01-04",
+            posterImageKey: "public-images/event-poster/u1/p.png",
+          },
+        ],
+      },
+    ]);
+    prisma.liveSession.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const [a] = await service.listStations();
+
+    expect(a.nextEvent).toEqual({
+      title: "Holiday special",
+      startsAt: "2099-01-04T00:00:00.000Z",
+      posterUrl: "/api/v1/media/image/public-images/event-poster/u1/p.png",
+    });
+  });
+
   it("rejects an invalid weekly-top3 date", async () => {
     await expect(service.getWeeklyTop3("not-a-date")).rejects.toBeInstanceOf(
       BadRequestException,

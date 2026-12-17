@@ -2425,15 +2425,18 @@ model UserNotification {
   @@map("user_notifications")
 }
 
-/// A weekly time slot when a host plans to go live
+/// A time when a host plans to go live: every week, or once on a set date
 model StationScheduleSlot {
   id              String   @id @db.Uuid
   stationId       String   @db.Uuid
   dayOfWeek       Int      // 0 = Sunday … 6 = Saturday, in the host's time zone
+  oneOffDate      String?  @db.VarChar(10) // YYYY-MM-DD in the host's time zone for a one-off show; null = every week
   startMinute     Int      // minutes after midnight, host's time zone
   durationMinutes Int
   timeZone        String   @db.VarChar(64) // IANA, e.g. America/Halifax
   title           String?  @db.VarChar(60)
+  description     String?  @db.VarChar(500) // events only: what the show is about
+  posterImageKey  String?  // events only: uploaded poster (purpose event-poster)
   createdAt       DateTime @default(now())
   lastReminderFor DateTime? // the occurrence followers were last reminded about
 

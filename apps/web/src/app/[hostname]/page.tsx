@@ -35,6 +35,7 @@ import { TopSupportersCard } from "@/components/TopSupportersCard";
 import { RateHostCard } from "@/components/RateHostCard";
 import { FollowButton } from "@/components/follows/FollowButton";
 import { ScheduleCard } from "@/components/follows/ScheduleCard";
+import { EventPosters } from "@/components/follows/EventPosters";
 import { ReportDialog } from "@/components/ReportDialog";
 import { BadgeList, GOLD_RING, StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
 import { imageUrlForKey } from "@/components/ImageUpload";
@@ -393,6 +394,15 @@ export default function StationVanityPage() {
             </div>
           )}
 
+          {/* Events: up top while off air, below the queue while live */}
+          {!isLive && (
+            <EventPosters
+              schedule={station.schedule ?? []}
+              hostName={station.hostName}
+              photoUrl={imageUrlForKey(station.profileImageKey)}
+            />
+          )}
+
           {isLive && liveSession ? (
             <PublicQueueView
               entries={queueEntries}
@@ -422,6 +432,14 @@ export default function StationVanityPage() {
                 </Link>
               </div>
             </Card>
+          )}
+
+          {isLive && (
+            <EventPosters
+              schedule={station.schedule ?? []}
+              hostName={station.hostName}
+              photoUrl={imageUrlForKey(station.profileImageKey)}
+            />
           )}
         </div>
 

@@ -287,7 +287,7 @@ export class ApiClient {
   // Uploaded pictures (profile, artist, station)
   public media = {
     createImageUploadUrl: (data: {
-      purpose: "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge";
+      purpose: "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge" | "event-poster";
       mimeType: string;
       fileSize: number;
     }) =>
