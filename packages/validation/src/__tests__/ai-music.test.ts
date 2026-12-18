@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiMusicFlagFor, modulateAiMusicResponseSchema } from "../ai-music";
+import { aiMusicFlagFor, estimateModulateCredits, modulateAiMusicResponseSchema } from "../ai-music";
 
 const base = {
   primary_verdict: "not-ai-music" as const,
@@ -56,5 +56,17 @@ describe("modulateAiMusicResponseSchema", () => {
 
   it("rejects an unknown verdict", () => {
     expect(modulateAiMusicResponseSchema.safeParse({ primary_verdict: "maybe" }).success).toBe(false);
+  });
+});
+
+describe("estimateModulateCredits", () => {
+  it("charges by length at 7 credits an hour", () => {
+    expect(estimateModulateCredits(3600)).toBeCloseTo(7);
+    expect(estimateModulateCredits(180)).toBeCloseTo(0.35);
+  });
+
+  it("charges at least the minimum for a short song", () => {
+    expect(estimateModulateCredits(10)).toBeCloseTo(0.117);
+    expect(estimateModulateCredits(0)).toBeCloseTo(0.117);
   });
 });

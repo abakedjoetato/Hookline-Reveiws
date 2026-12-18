@@ -2572,3 +2572,24 @@ export interface HostBattleState extends BattleState {
   /** The site's default Song Wars picture, used when the host hasn't set one */
   defaultImageUrl: string | null;
 }
+
+/** Owner's AI music check panel: how many songs have a result and what checking the rest costs */
+export interface AdminAiMusicStatus {
+  /** Songs on the site (not deleted) with an uploaded file */
+  totalSongs: number;
+  checkedSongs: number;
+  /** Songs Modulate can't check (bad file, or it kept failing) */
+  failedSongs: number;
+  /** Songs with no result yet */
+  waitingSongs: number;
+  /** Total length of the waiting songs, in hours */
+  waitingHours: number;
+  /** Waiting songs that are the same file as one already checked (no credits needed) */
+  waitingReused: number;
+  /** Rough Modulate credits needed to check the waiting songs */
+  estimatedCredits: number;
+  flags: Record<"HUMAN" | "AI_GENERATED" | "AI_VOCAL" | "AI_INSTRUMENTAL", number>;
+  /** Whether the worker checks older songs in the background */
+  backCheckOn: boolean;
+  lastCheckedAt: string | null;
+}

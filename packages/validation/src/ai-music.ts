@@ -57,3 +57,16 @@ export const MODULATE_MAX_FILE_BYTES = 100 * 1024 * 1024;
 export const MODULATE_AI_MUSIC_BATCH_URL = "https://platform.modulate.ai/api/velma-2-ai-music-detection-batch";
 /** Station setting: the host sees AI music flags ("true"); off when missing */
 export const SHOW_AI_FLAGS_KEY = "aiFlags.show";
+
+/** Platform switch (in PlatformConfiguration.featureFlags) for checking songs uploaded before AI flags existed */
+export const AI_MUSIC_BACKCHECK_FLAG = "aiMusicBackCheck";
+
+/** Modulate's price for batch AI music detection, in credits */
+export const MODULATE_CREDITS_PER_HOUR = 7;
+export const MODULATE_MIN_CREDITS_PER_CALL = 0.117;
+
+/** Roughly what checking one song of this length costs in Modulate credits */
+export function estimateModulateCredits(durationSeconds: number): number {
+  const byLength = (Math.max(0, durationSeconds) / 3600) * MODULATE_CREDITS_PER_HOUR;
+  return Math.max(MODULATE_MIN_CREDITS_PER_CALL, byLength);
+}
