@@ -782,6 +782,8 @@ export interface PublicThemeConfig {
   faviconUrl: string | null;
   /** Shown on the stream overlay when a track has no artwork. */
   defaultArtworkUrl: string | null;
+  /** Shown on stations running Song Wars when the host hasn't set their own picture. */
+  songWarsImageUrl: string | null;
   tokens: ThemeTokens;
   updatedAt: string;
 }
@@ -798,6 +800,7 @@ export interface UpdateCustomizationDto {
   alternateLogoUrl?: string | null;
   faviconUrl?: string | null;
   defaultArtworkUrl?: string | null;
+  songWarsImageUrl?: string | null;
   tokens?: Partial<ThemeTokens>;
   primaryColor?: string;
   primaryHoverColor?: string;
@@ -2421,4 +2424,142 @@ export interface PeopleSearchResult {
   artistNames: string[];
   /** Set when they host a public station */
   host: { stationName: string; stationSlug: string; isLive: boolean } | null;
+}
+
+// ============================================================================
+// Song battles
+// ============================================================================
+
+export type BattleMode = "KING_OF_THE_HILL" | "HEAD_TO_HEAD" | "TOURNAMENT";
+export type BattleStatusName = "READY" | "VOTING" | "TIED" | "DECIDED" | "CANCELLED";
+export type BattleSideName = "A" | "B";
+
+/** The host's battle rules (saved per station; a game keeps the rules it started with) */
+export interface BattleSettings {
+  enabled: boolean;
+  mode: BattleMode;
+  voteSeconds: number;
+  showLiveCounts: boolean;
+  tieRule: "HOST_PICKS" | "REVOTE" | "CHAMPION_KEEPS";
+  loserOutcome: "OUT" | "BACK_OF_LINE";
+  pointsEnabled: boolean;
+  pointsPerWin: number;
+  pointsToWin: number;
+  championSong: "SAME_SONG" | "NEW_SONG";
+  maxReign: number;
+  bracketSize: 4 | 8 | 16;
+  allowSelfVote: boolean;
+  /** Host's own Song Wars picture (storage key); null uses the site default */
+  imageKey: string | null;
+}
+
+export interface BattleSideView {
+  entryId: string;
+  songName: string;
+  artistName: string;
+  artworkKey: string | null;
+  submitterUserId: string;
+  submitterName: string;
+  /** King of the hill: this side holds the crown, with wins in a row */
+  isChampion: boolean;
+  reign: number;
+  /** Hidden (null) from viewers while voting is open unless the host shows live counts */
+  votes: number | null;
+  percent: number | null;
+}
+
+export interface BattleView {
+  id: string;
+  round: number;
+  bracketRound: number | null;
+  bracketSlot: number | null;
+  status: BattleStatusName;
+  votingStartedAt: string | null;
+  votingEndsAt: string | null;
+  /** Server clock when this was read, so countdowns line up on every device */
+  serverNow: string;
+  revotes: number;
+  sideA: BattleSideView;
+  sideB: BattleSideView;
+  winnerSide: BattleSideName | null;
+  decidedBy: string | null;
+  pointsAwarded: number;
+  totalVotes: number | null;
+  /** The signed-in viewer's vote */
+  myVote: BattleSideName | null;
+}
+
+export interface BattleScore {
+  userId: string;
+  name: string;
+  points: number;
+  wins: number;
+}
+
+export interface BattleBracketSide {
+  name: string;
+  songName: string;
+}
+
+export interface BattleBracketMatch {
+  round: number;
+  slot: number;
+  sideA: BattleBracketSide | null;
+  sideB: BattleBracketSide | null;
+  winnerSide: BattleSideName | null;
+}
+
+export interface BattleGameView {
+  id: string;
+  mode: BattleMode;
+  status: "ACTIVE" | "FINISHED";
+  settings: BattleSettings;
+  championUserId: string | null;
+  championName: string | null;
+  championReign: number;
+  winnerUserId: string | null;
+  winnerName: string | null;
+  finishReason: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  scoreboard: BattleScore[];
+  /** TOURNAMENT: every match, round by round */
+  bracket: BattleBracketMatch[][] | null;
+  battlesPlayed: number;
+}
+
+export interface BattleUpNext {
+  songName: string;
+  artistName: string;
+}
+
+/** What viewers see: the game, the current battle and the last result */
+export interface BattleState {
+  enabled: boolean;
+  /** Picture shown while Song Wars is on: the host's own, else the site default, else null (built-in design) */
+  imageUrl: string | null;
+  game: BattleGameView | null;
+  battle: BattleView | null;
+  /** Most recent finished battle, for showing the result between battles */
+  lastBattle: BattleView | null;
+  /** Songs at the front of the line, who battle next */
+  upNext: BattleUpNext[];
+}
+
+export interface BattleCandidate {
+  entryId: string;
+  songName: string;
+  artistName: string;
+  submitterName: string;
+  status: string;
+}
+
+/** What the host sees: everything viewers see, plus the rules and songs to swap in */
+export interface HostBattleState extends BattleState {
+  settings: BattleSettings;
+  candidates: BattleCandidate[];
+  /** Entry statuses of the current battle's songs (PLAYING, MOVED_TO_HISTORY…) */
+  sideStatus: { A: string | null; B: string | null };
+  /** The site's default Song Wars picture, used when the host hasn't set one */
+  defaultImageUrl: string | null;
 }

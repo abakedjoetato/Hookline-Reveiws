@@ -16,6 +16,7 @@ import {
   Settings,
   SlidersHorizontal,
   Square,
+  Swords,
   X,
   AlertTriangle,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import { useHostQueue, useNowPlaying } from "./useConsoleData";
 import { MIN_PLAYER_WIDTH, MIN_QUEUE_WIDTH, MIN_SIDE_WIDTH, useConsoleLayout } from "./useConsoleLayout";
 import { ReportDialog } from "@/components/ReportDialog";
 import { shareLink } from "@/lib/share";
+import { SongWarsPanel } from "@/components/battles/SongWarsPanel";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -163,6 +165,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     link?: { href: string; label: string };
   } | null>(null);
   const [settingsTab, setSettingsTab] = React.useState<SettingsTab | null>(null);
+  const [songWarsOpen, setSongWarsOpen] = React.useState(false);
   const [showSkips, setShowSkips] = React.useState(false);
   const [skipSale, setSkipSale] = React.useState<HostSkipSaleStatus["sale"]>(null);
   // A sale started earlier (or in another window) shows on the Skips button
@@ -207,6 +210,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   }, [notice]);
 
   const revision = queue.data?.queueRevision ?? nowPlaying.data?.queueRevision;
+  const closeSongWars = React.useCallback(() => setSongWarsOpen(false), []);
 
   const run = async (key: string, fn: () => Promise<unknown>, failMessage: string) => {
     setBusyKey(key);
@@ -500,6 +504,9 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           Skips
           {skipSale && <SaleBadge sale={skipSale} onEnded={() => setSkipSale(null)} />}
         </BarButton>
+        <BarButton onClick={() => setSongWarsOpen(true)} icon={<Swords className="h-4 w-4" />} tone="violet">
+          Song Wars
+        </BarButton>
         <BarButton onClick={() => setSettingsTab("schedule")} icon={<CalendarClock className="h-4 w-4" />}>
           Schedule
         </BarButton>
@@ -570,6 +577,15 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         station={station}
         onClose={() => setSettingsTab(null)}
         onSaved={onStationChange}
+      />
+
+      <SongWarsPanel
+        open={songWarsOpen}
+        onClose={closeSongWars}
+        sessionId={sessionId}
+        revision={revision}
+        onQueueChanged={bump}
+        notify={(text, tone = "info") => setNotice({ tone, text })}
       />
 
       {priorityTarget && sessionId && (
@@ -677,7 +693,7 @@ function BarButton({
 }: {
   onClick: () => void;
   icon: React.ReactNode;
-  tone?: "default" | "emerald";
+  tone?: "default" | "emerald" | "violet";
   children: React.ReactNode;
 }) {
   return (
@@ -687,7 +703,9 @@ function BarButton({
       className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors ${
         tone === "emerald"
           ? "border-emerald-600/60 text-emerald-300 hover:bg-emerald-950/50"
-          : "border-zinc-800 text-zinc-300 hover:bg-zinc-800"
+          : tone === "violet"
+            ? "border-violet-500/60 text-violet-200 hover:bg-violet-950/50"
+            : "border-zinc-800 text-zinc-300 hover:bg-zinc-800"
       }`}
     >
       {icon}

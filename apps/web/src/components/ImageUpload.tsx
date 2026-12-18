@@ -232,7 +232,7 @@ export function ImageUpload({
 /** Helper for the shared picture endpoint (profile, artist, station). */
 export function pictureTarget(
   api: { media: { createImageUploadUrl: (d: any) => Promise<{ uploadUrl: string; objectKey: string; imageUrl: string }> } },
-  purpose: "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge" | "event-poster",
+  purpose: "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge" | "event-poster" | "song-wars",
   use: "url" | "key",
 ) {
   return async (file: File): Promise<UploadTarget> => {
