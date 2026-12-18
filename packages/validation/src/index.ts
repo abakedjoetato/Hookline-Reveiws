@@ -735,6 +735,21 @@ export type CreateHostApplicationInput = z.infer<
   typeof createHostApplicationSchema
 >;
 
+/** Applicant edits to an application that is still waiting for review. */
+export const updateHostApplicationSchema = createHostApplicationSchema.omit({
+  acceptHostTerms: true,
+  termsVersion: true,
+});
+
+export type UpdateHostApplicationInput = z.infer<
+  typeof updateHostApplicationSchema
+>;
+
+/** Admin removal of a host application, at any stage. */
+export const removeHostApplicationSchema = z
+  .object({ reason: z.string().trim().max(1000).optional() })
+  .default({});
+
 // ============================================================================
 // P. Legal Acceptance Validation
 // ============================================================================

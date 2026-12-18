@@ -28,7 +28,16 @@ import {
   RefreshCw,
   Sliders,
   ArrowLeft,
+  Trash2,
+  Pencil,
 } from "lucide-react";
+
+const PENDING_STATES: string[] = [
+  HostApplicationStatus.SUBMITTED,
+  HostApplicationStatus.UNDER_REVIEW,
+  HostApplicationStatus.MORE_INFORMATION_REQUIRED,
+  HostApplicationStatus.PAYMENT_VERIFICATION_REQUIRED,
+];
 
 export default function AdminHostsPage() {
   const router = useRouter();
@@ -46,6 +55,10 @@ export default function AdminHostsPage() {
   // Rejection modal
   const [rejectingAppId, setRejectingAppId] = React.useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = React.useState("");
+
+  // Remove modal
+  const [removingApp, setRemovingApp] = React.useState<AdminHostApplicationDetail | null>(null);
+  const [removeReason, setRemoveReason] = React.useState("");
 
   const isAdmin =
     user?.roles?.includes(Role.OWNER_ADMIN) ||
@@ -152,6 +165,30 @@ export default function AdminHostsPage() {
       await loadData(true);
     } catch (err: any) {
       setError(err?.message || "Failed to suspend host");
+    } finally {
+      setActionInProgressId(null);
+    }
+  };
+
+  const handleRemove = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!removingApp) return;
+    setActionInProgressId(removingApp.id);
+    setError(null);
+    try {
+      const res = await api.admin.removeHostApplication(removingApp.id, {
+        reason: removeReason.trim() || undefined,
+      });
+      setSuccessMessage(
+        res.hostingEnded
+          ? `Removed ${removingApp.publicHostName}'s application and turned off their hosting.`
+          : `Removed ${removingApp.publicHostName}'s application.`,
+      );
+      setRemovingApp(null);
+      setRemoveReason("");
+      await loadData(true);
+    } catch (err: any) {
+      setError(err?.message || "Failed to remove host application");
     } finally {
       setActionInProgressId(null);
     }
@@ -302,7 +339,7 @@ export default function AdminHostsPage() {
       ) : (
         <div className="space-y-4">
           {applications.map((app) => {
-            const isPending = app.status === HostApplicationStatus.SUBMITTED;
+            const isPending = PENDING_STATES.includes(app.status);
             const isApproved = app.status === HostApplicationStatus.APPROVED;
             const isRejected = app.status === HostApplicationStatus.REJECTED;
             const isSuspended = app.status === HostApplicationStatus.SUSPENDED;
@@ -349,6 +386,13 @@ export default function AdminHostsPage() {
                       </span>{" "}
                       • Submitted: {new Date(app.submittedAt).toLocaleDateString()}
                     </p>
+
+                    {app.lastEditedAt && (
+                      <p className="text-xs text-amber-300 inline-flex items-center gap-1">
+                        <Pencil className="h-3 w-3" /> Edited by applicant{" "}
+                        {new Date(app.lastEditedAt).toLocaleString()}
+                      </p>
+                    )}
 
                     {app.stationSlug && (
                       <p className="text-xs text-violet-400 font-mono">
@@ -416,7 +460,7 @@ export default function AdminHostsPage() {
                 )}
 
                 {/* Administrator Action Bar */}
-                <div className="flex items-center justify-end gap-3 pt-2 border-t border-zinc-800/80">
+                <div className="flex items-center justify-end gap-3 pt-2 border-t border-zinc-800/80 flex-wrap">
                   {isPending && (
                     <>
                       <Button
@@ -465,10 +509,90 @@ export default function AdminHostsPage() {
                       <Ban className="h-3.5 w-3.5" /> Suspend Broadcaster
                     </Button>
                   )}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={actionInProgressId === app.id}
+                    onClick={() => {
+                      setRemoveReason("");
+                      setRemovingApp(app);
+                    }}
+                    className="gap-1.5 text-red-400 hover:bg-red-950/30"
+                    data-testid="remove-host-application"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Remove
+                  </Button>
                 </div>
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {/* Remove Modal */}
+      {removingApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="qt-pop w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <h3 className="text-base font-bold text-zinc-50">Remove application</h3>
+              <button
+                type="button"
+                onClick={() => setRemovingApp(null)}
+                className="text-zinc-400 hover:text-zinc-100"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleRemove} className="space-y-4">
+              <div className="space-y-2 text-sm text-zinc-300">
+                <p>
+                  This deletes <span className="font-bold text-zinc-100">{removingApp.publicHostName}</span>
+                  {"'s "}application ({removingApp.status}). They'll see no application and can apply again.
+                </p>
+                {removingApp.status === HostApplicationStatus.APPROVED && (
+                  <p className="p-3 rounded-lg bg-red-950/40 border border-red-800/60 text-xs text-red-300">
+                    This host is approved. Removing it also turns off their hosting: their station is hidden, any
+                    live show ends, and they lose host access. Their income history and Stripe account are kept.
+                  </p>
+                )}
+                <p className="text-xs text-zinc-500">A record of the removal is kept in the admin log.</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-300">Reason (for the admin log, optional)</label>
+                <textarea
+                  rows={2}
+                  value={removeReason}
+                  onChange={(e) => setRemoveReason(e.target.value)}
+                  placeholder="e.g. Duplicate application, spam, asked to be removed..."
+                  className="w-full p-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-red-500 resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setRemovingApp(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="danger"
+                  size="sm"
+                  disabled={actionInProgressId !== null}
+                  className="gap-1.5"
+                >
+                  {actionInProgressId === removingApp.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  Remove application
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

@@ -57,6 +57,21 @@ export class AdminHostApplicationsController {
     return this.host.suspendHost(id, req.user.id, body.reason);
   }
 
+  /**
+   * Removes an application at any stage. If it was approved, hosting ends
+   * first (same as a suspension), then the application is deleted so the
+   * person can apply again from scratch.
+   */
+  @Post("host-applications/:id/remove")
+  @RequiredPermissions(AdminPermission.HOST_APPLICATION_MANAGE)
+  remove(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodBody(reasonSchema)) body: z.infer<typeof reasonSchema>,
+  ) {
+    return this.host.removeApplication(id, req.user.id, body.reason);
+  }
+
   @Get("platform-settings")
   @RequiredPermissions(AdminPermission.PLATFORM_SETTINGS_MANAGE)
   getSettings() {

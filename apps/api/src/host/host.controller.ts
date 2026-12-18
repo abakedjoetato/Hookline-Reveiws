@@ -21,6 +21,7 @@ import {
   startSkipSaleSchema,
   updateStationPriorityTierSchema,
   updateStationSchema,
+  updateHostApplicationSchema,
   CreateHostApplicationInput,
   CreateStationPriorityTierInput,
   GoLiveInput,
@@ -28,6 +29,7 @@ import {
   StartSkipSaleInput,
   UpdateStationInput,
   UpdateStationPriorityTierInput,
+  UpdateHostApplicationInput,
 } from "@platform/validation";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
@@ -66,6 +68,15 @@ export class HostController {
     @Body(new ZodBody(createHostApplicationSchema)) body: CreateHostApplicationInput,
   ) {
     return this.host.apply(req.user, body, { ipAddress: clientIp(req), userAgent: userAgent(req) });
+  }
+
+  /** Edit your application while it is still waiting for review. */
+  @Patch("application")
+  updateApplication(
+    @Req() req: RequestWithUser,
+    @Body(new ZodBody(updateHostApplicationSchema)) body: UpdateHostApplicationInput,
+  ) {
+    return this.host.updateApplication(req.user.id, body);
   }
 
   @Post("stripe/connect")

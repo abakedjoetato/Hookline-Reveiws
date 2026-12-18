@@ -678,6 +678,10 @@ export class ApiClient {
     apply: (data: import("@platform/types").CreateHostApplicationDto) =>
       this.post<import("@platform/types").HostApplicationSummary>("/host/apply", data),
 
+    /** Edit your application while it is still waiting for review. */
+    updateApplication: (data: import("@platform/types").UpdateHostApplicationDto) =>
+      this.patch<import("@platform/types").HostOnboardingStatus>("/host/application", data),
+
     createStripeConnectLink: () =>
       this.post<import("@platform/types").StripeConnectLinkResponse>("/host/stripe/connect"),
 
@@ -836,6 +840,12 @@ export class ApiClient {
     suspendHost: (id: string, data?: { reason?: string }) =>
       this.post<{ success: boolean; message: string }>(
         `/admin/host-applications/${id}/suspend`,
+        data,
+      ),
+    /** Removes an application at any stage (ends hosting if it was approved). */
+    removeHostApplication: (id: string, data?: { reason?: string }) =>
+      this.post<{ success: boolean; message: string; hostingEnded: boolean }>(
+        `/admin/host-applications/${id}/remove`,
         data,
       ),
     getPlatformSettings: () =>

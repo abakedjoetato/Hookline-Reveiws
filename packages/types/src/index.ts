@@ -1149,9 +1149,20 @@ export interface HostApplicationSummary {
   stripeDetailsSubmitted: boolean;
   isEligibleForApproval: boolean;
   stationSlug?: string | null;
+  /** When the applicant last edited the application after sending it. */
+  lastEditedAt?: Date | string | null;
 }
 
 export type AdminHostApplicationDetail = HostApplicationSummary;
+
+/** One step in an application's history, as the applicant sees it. */
+export interface HostApplicationHistoryEntry {
+  kind: "STATUS" | "EDITED";
+  status: HostApplicationStatus;
+  at: Date | string;
+  /** Only notes meant for the applicant (e.g. a rejection reason). */
+  note?: string | null;
+}
 
 export interface HostOnboardingStatus {
   hasApplication: boolean;
@@ -1166,7 +1177,15 @@ export interface HostOnboardingStatus {
   status: HostApplicationStatus | "NOT_STARTED";
   station: StationSummary | null;
   requireManualHostApproval: boolean;
+  /** Newest first. Empty when there is no application. */
+  history?: HostApplicationHistoryEntry[];
+  /** The application is still waiting for review, so the applicant can edit it. */
+  canEditApplication?: boolean;
+  /** The last application was rejected or withdrawn, so a new one can be sent. */
+  canReapply?: boolean;
 }
+
+export type UpdateHostApplicationDto = Omit<CreateHostApplicationDto, "acceptHostTerms" | "termsVersion">;
 
 export interface CreateHostApplicationDto {
   publicHostName: string;
