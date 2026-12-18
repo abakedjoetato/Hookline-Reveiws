@@ -27,6 +27,7 @@ import { PlayerDeck } from "./PlayerDeck";
 import { SidePanel } from "./SidePanel";
 import { StationSettingsDrawer, type SettingsTab, Toggle } from "./StationSettingsDrawer";
 import { useHostQueue, useNowPlaying } from "./useConsoleData";
+import { MIN_PLAYER_WIDTH, MIN_QUEUE_WIDTH, MIN_SIDE_WIDTH, useConsoleLayout } from "./useConsoleLayout";
 import { ReportDialog } from "@/components/ReportDialog";
 import { shareLink } from "@/lib/share";
 
@@ -55,6 +56,102 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const nowPlaying = useNowPlaying(sessionId, refreshKey);
 
   const { isConnected } = useLiveSocket(sessionId, { onReconcile: bump });
+
+  // The host's own card size and column widths, saved on this device
+  const layout = useConsoleLayout(station.id);
+  const columnsRef = React.useRef<HTMLDivElement>(null);
+  const queueColRef = React.useRef<HTMLDivElement>(null);
+  const sideColRef = React.useRef<HTMLDivElement>(null);
+  const widthsCustom = layout.queueWidth !== null || layout.sideWidth !== null;
+
+  /** The widths the columns have now, kept inside what fits beside the player */
+  const fitWidths = React.useCallback((queueWidth: number, sideWidth: number, moving: "queue" | "side") => {
+    const total = columnsRef.current?.getBoundingClientRect().width ?? 0;
+    const room = total - MIN_PLAYER_WIDTH;
+    if (moving === "queue") {
+      const q = Math.round(Math.max(MIN_QUEUE_WIDTH, Math.min(queueWidth, room - sideWidth)));
+      return { queueWidth: q, sideWidth: Math.round(sideWidth) };
+    }
+    const sd = Math.round(Math.max(MIN_SIDE_WIDTH, Math.min(sideWidth, room - queueWidth)));
+    return { queueWidth: Math.round(queueWidth), sideWidth: sd };
+  }, []);
+
+  const currentWidths = () => ({
+    queue: queueColRef.current?.getBoundingClientRect().width ?? MIN_QUEUE_WIDTH,
+    side: sideColRef.current?.getBoundingClientRect().width ?? MIN_SIDE_WIDTH,
+  });
+
+  /** Drag a column edge; the player in the middle takes what's left */
+  const startResize = (moving: "queue" | "side") => (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const start = currentWidths();
+    const prevCursor = document.body.style.cursor;
+    const prevSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      layout.setWidths(
+        moving === "queue"
+          ? fitWidths(start.queue + dx, start.side, "queue")
+          : fitWidths(start.queue, start.side - dx, "side"),
+      );
+    };
+    const onUp = () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevSelect;
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  };
+
+  /** Arrow keys move a column edge too */
+  const nudgeResize = (moving: "queue" | "side") => (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 64 : 16;
+    const dir = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    const now = currentWidths();
+    layout.setWidths(
+      moving === "queue"
+        ? fitWidths(now.queue + dir * step, now.side, "queue")
+        : fitWidths(now.queue, now.side - dir * step, "side"),
+    );
+  };
+
+  // If the window gets narrower, keep the saved widths inside it
+  const { queueWidth, sideWidth, setWidths } = layout;
+  React.useEffect(() => {
+    if (queueWidth === null && sideWidth === null) return;
+    const el = columnsRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      // Columns only sit side by side on wide screens; leave phone sizes alone
+      if (!window.matchMedia("(min-width: 1024px)").matches) return;
+      const total = el.getBoundingClientRect().width;
+      const q = queueWidth ?? MIN_QUEUE_WIDTH;
+      const sd = sideWidth ?? MIN_SIDE_WIDTH;
+      const over = q + sd + MIN_PLAYER_WIDTH - total;
+      if (total <= 0 || over <= 0) return;
+      const nq = Math.max(MIN_QUEUE_WIDTH, q - Math.ceil(over / 2));
+      const ns = Math.max(MIN_SIDE_WIDTH, sd - (over - (q - nq)));
+      if (nq === q && ns === sd) return;
+      setWidths({
+        ...(queueWidth !== null ? { queueWidth: nq } : {}),
+        ...(sideWidth !== null ? { sideWidth: ns } : {}),
+      });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [queueWidth, sideWidth, setWidths]);
 
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<{
@@ -302,8 +399,28 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       />
 
       {/* ── Three columns ───────────────────────────────────────────── */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_minmax(420px,1.5fr)_minmax(280px,0.95fr)]">
-        <div className="order-2 lg:order-1 min-h-[24rem] lg:min-h-0 border-t lg:border-t-0 lg:border-r border-zinc-800">
+      <div
+        ref={columnsRef}
+        style={
+          {
+            ...(layout.queueWidth !== null ? { "--qc-queue": `${layout.queueWidth}px` } : {}),
+            ...(layout.sideWidth !== null ? { "--qc-side": `${layout.sideWidth}px` } : {}),
+          } as React.CSSProperties
+        }
+        className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[var(--qc-queue,minmax(300px,1fr))_minmax(380px,1.5fr)_var(--qc-side,minmax(280px,0.95fr))]"
+      >
+        <div
+          ref={queueColRef}
+          className="relative order-2 lg:order-1 min-h-[24rem] lg:min-h-0 min-w-0 border-t lg:border-t-0 lg:border-r border-zinc-800"
+        >
+          <ColumnHandle
+            edge="right"
+            label="Resize the queue column"
+            value={layout.queueWidth}
+            onPointerDown={startResize("queue")}
+            onKeyDown={nudgeResize("queue")}
+            onReset={layout.resetWidths}
+          />
           <QueuePanel
             isLive={isLive}
             data={queue.data}
@@ -315,6 +432,9 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             freeSkipReady={Boolean(station.hostSettings?.freeSkipTierId)}
             onOpenFreeSkipSettings={() => setSettingsTab("tiers")}
             onClearHistory={clearHistory}
+            cardSize={layout.cardSize}
+            onCardSizeChange={layout.setCardSize}
+            onResetWidths={widthsCustom ? layout.resetWidths : undefined}
             onReorder={(entry, intent, target) => {
               if (!sessionId || revision === undefined) return;
               run(
@@ -325,7 +445,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             }}
           />
         </div>
-        <div className="order-1 lg:order-2 min-h-0">
+        <div className="order-1 lg:order-2 min-h-0 min-w-0">
           <PlayerDeck
             isLive={isLive}
             artistNote={queue.data?.active.find((e) => e.id === currentEntryId)?.artistNote ?? null}
@@ -346,7 +466,15 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             onGoLive={() => setShowGoLive(true)}
           />
         </div>
-        <div className="order-3 min-h-0 border-t lg:border-t-0 lg:border-l border-zinc-800">
+        <div ref={sideColRef} className="relative order-3 min-h-0 min-w-0 border-t lg:border-t-0 lg:border-l border-zinc-800">
+          <ColumnHandle
+            edge="left"
+            label="Resize the session column"
+            value={layout.sideWidth}
+            onPointerDown={startResize("side")}
+            onKeyDown={nudgeResize("side")}
+            onReset={layout.resetWidths}
+          />
           <SidePanel
             isLive={isLive}
             sessionId={sessionId}
@@ -462,6 +590,46 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           }}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * The edge between two columns. Drag it (or use the arrow keys) to make a
+ * column wider; double-click puts the widths back. Desktop only, since the
+ * columns stack on phones.
+ */
+function ColumnHandle({
+  edge,
+  label,
+  value,
+  onPointerDown,
+  onKeyDown,
+  onReset,
+}: {
+  edge: "left" | "right";
+  label: string;
+  value: number | null;
+  onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => void;
+  onReset: () => void;
+}) {
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={value ?? undefined}
+      tabIndex={0}
+      title="Drag to resize · double-click to reset"
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onDoubleClick={onReset}
+      className={`group hidden lg:block absolute inset-y-0 z-20 w-3 cursor-col-resize touch-none outline-none ${
+        edge === "right" ? "-right-1.5" : "-left-1.5"
+      }`}
+    >
+      <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-transparent transition-colors group-hover:bg-violet-500/70 group-focus-visible:bg-violet-500 group-active:bg-violet-400" />
     </div>
   );
 }
