@@ -7,6 +7,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
 import {
   HostOnboardingStatus,
+  HostApplicationSummary,
   StreamingPlatform,
   HostApplicationStatus,
   Role,
@@ -22,8 +23,84 @@ import {
   DollarSign,
   Loader2,
   Check,
+  Pencil,
+  RotateCcw,
+  History,
 } from "lucide-react";
 import { TERMS_METADATA } from "@platform/config";
+
+/** Plain-language label, explanation and colour for each application status. */
+const STATUS_INFO: Record<
+  string,
+  { label: string; detail: (manual: boolean) => string; tone: "pending" | "action" | "good" | "bad" | "neutral" }
+> = {
+  [HostApplicationStatus.SUBMITTED]: {
+    label: "Waiting for review",
+    detail: (manual) =>
+      manual
+        ? "We have your application. An admin will look at it soon. You can still edit it while you wait."
+        : "We have your application. It's approved automatically once your Stripe payouts are set up.",
+    tone: "pending",
+  },
+  [HostApplicationStatus.UNDER_REVIEW]: {
+    label: "Being reviewed",
+    detail: () => "An admin is looking at your application now. You can still edit it.",
+    tone: "pending",
+  },
+  [HostApplicationStatus.MORE_INFORMATION_REQUIRED]: {
+    label: "More information needed",
+    detail: () => "An admin asked for more details. Edit your application and save it to send it back for review.",
+    tone: "action",
+  },
+  [HostApplicationStatus.PAYMENT_VERIFICATION_REQUIRED]: {
+    label: "Payout check needed",
+    detail: () => "Finish setting up Stripe payouts below so your application can be approved.",
+    tone: "action",
+  },
+  [HostApplicationStatus.APPROVED]: {
+    label: "Approved",
+    detail: () => "You're an approved broadcaster. Change your station details in the Host Studio.",
+    tone: "good",
+  },
+  [HostApplicationStatus.REJECTED]: {
+    label: "Not approved",
+    detail: () => "This application wasn't approved. You can update your details and apply again.",
+    tone: "bad",
+  },
+  [HostApplicationStatus.SUSPENDED]: {
+    label: "Hosting suspended",
+    detail: () => "Your hosting is paused by an admin. Contact support if you think this is a mistake.",
+    tone: "bad",
+  },
+  [HostApplicationStatus.REVOKED]: {
+    label: "Hosting removed",
+    detail: () => "Your hosting access was removed by an admin. Contact support if you have questions.",
+    tone: "bad",
+  },
+  [HostApplicationStatus.WITHDRAWN]: {
+    label: "Withdrawn",
+    detail: () => "This application was withdrawn. You can apply again at any time.",
+    tone: "neutral",
+  },
+};
+
+const TONE_CLASSES = {
+  pending: { box: "border-violet-800/70 bg-violet-950/25", pill: "bg-violet-600/20 text-violet-300 border-violet-500/40", dot: "bg-violet-400" },
+  action: { box: "border-amber-800/70 bg-amber-950/25", pill: "bg-amber-600/20 text-amber-300 border-amber-500/40", dot: "bg-amber-400" },
+  good: { box: "border-emerald-800/70 bg-emerald-950/25", pill: "bg-emerald-600/20 text-emerald-300 border-emerald-500/40", dot: "bg-emerald-400" },
+  bad: { box: "border-red-800/70 bg-red-950/25", pill: "bg-red-600/20 text-red-300 border-red-500/40", dot: "bg-red-400" },
+  neutral: { box: "border-zinc-800 bg-zinc-900/40", pill: "bg-zinc-800 text-zinc-300 border-zinc-700", dot: "bg-zinc-400" },
+} as const;
+
+function statusInfo(status?: string | null) {
+  return (
+    (status && STATUS_INFO[status]) || {
+      label: "Not sent yet",
+      detail: () => "Fill in the form below to apply.",
+      tone: "neutral" as const,
+    }
+  );
+}
 
 export default function HostOnboardingPage() {
   const router = useRouter();
@@ -50,24 +127,33 @@ export default function HostOnboardingPage() {
   const [exampleLinks, setExampleLinks] = React.useState("");
   const [acceptHostTerms, setAcceptHostTerms] = React.useState(false);
 
+  // Editing a pending application, or starting a new one after a rejection.
+  const [isEditing, setIsEditing] = React.useState(false);
+  const [isReapplying, setIsReapplying] = React.useState(false);
+  const [isSavingEdit, setIsSavingEdit] = React.useState(false);
+  const formRef = React.useRef<HTMLDivElement>(null);
+
+  const fillForm = (app: HostApplicationSummary | null) => {
+    if (app) {
+      setPublicHostName(app.publicHostName || "");
+      setPrimaryPlatform(app.primaryStreamingPlatform || StreamingPlatform.TWITCH);
+      setProfileUrl(app.primaryStreamingProfileUrl || "");
+      setCountry(app.country || "United States");
+      setBiography(app.biography || "");
+      setAcceptedGenres(app.acceptedGenres || "");
+      setExampleLinks(app.exampleLivestreamLinks || "");
+    } else if (user?.displayName) {
+      setPublicHostName(user.displayName);
+    }
+  };
+
   const loadStatus = async () => {
     setIsLoading(true);
     setError(null);
     try {
       const data = await api.host.getOnboardingStatus();
       setStatusData(data);
-
-      if (data.application) {
-        setPublicHostName(data.application.publicHostName || "");
-        setPrimaryPlatform(data.application.primaryStreamingPlatform || StreamingPlatform.TWITCH);
-        setProfileUrl(data.application.primaryStreamingProfileUrl || "");
-        setCountry(data.application.country || "United States");
-        setBiography(data.application.biography || "");
-        setAcceptedGenres(data.application.acceptedGenres || "");
-        setExampleLinks(data.application.exampleLivestreamLinks || "");
-      } else if (user?.displayName) {
-        setPublicHostName(user.displayName);
-      }
+      fillForm(data.application);
     } catch (err: any) {
       setError(err?.message || "Failed to load broadcaster onboarding status");
     } finally {
@@ -130,12 +216,73 @@ export default function HostOnboardingPage() {
       });
 
       setSuccessMessage("Broadcaster application submitted successfully!");
+      setIsReapplying(false);
+      setAcceptHostTerms(false);
       await loadStatus();
       await refreshAuth();
     } catch (err: any) {
       setError(err?.message || "Failed to submit application");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const scrollToForm = () => {
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  const startEditing = () => {
+    setError(null);
+    setSuccessMessage(null);
+    setIsEditing(true);
+    scrollToForm();
+  };
+
+  const cancelEditing = () => {
+    setIsEditing(false);
+    setIsReapplying(false);
+    setError(null);
+    fillForm(statusData?.application ?? null);
+  };
+
+  const startReapplying = () => {
+    setError(null);
+    setSuccessMessage(null);
+    setAcceptHostTerms(false);
+    setIsReapplying(true);
+    scrollToForm();
+  };
+
+  const handleSaveEdit = async () => {
+    if (!publicHostName.trim()) {
+      setError("Broadcaster name is required");
+      return;
+    }
+    if (!profileUrl.trim()) {
+      setError("Channel / Profile URL is required");
+      return;
+    }
+    setIsSavingEdit(true);
+    setError(null);
+    try {
+      const data = await api.host.updateApplication({
+        publicHostName: publicHostName.trim(),
+        primaryStreamingPlatform: primaryPlatform,
+        primaryStreamingProfileUrl: profileUrl.trim(),
+        country: country.trim(),
+        biography: biography.trim() || undefined,
+        acceptedGenres: acceptedGenres.trim() || undefined,
+        exampleLivestreamLinks: exampleLinks.trim() || undefined,
+      });
+      setStatusData(data);
+      fillForm(data.application);
+      setIsEditing(false);
+      setSuccessMessage("Your application changes are saved.");
+      await refreshAuth();
+    } catch (err: any) {
+      setError(err?.message || "Couldn't save your changes");
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -185,6 +332,13 @@ export default function HostOnboardingPage() {
   const isStripeComplete = statusData?.stripeChargesEnabled && statusData?.stripePayoutsEnabled;
   const hasApp = Boolean(statusData?.hasApplication);
   const appStatus = statusData?.application?.status;
+  const canEdit = Boolean(statusData?.canEditApplication);
+  const canReapply = Boolean(statusData?.canReapply);
+  const formLocked = hasApp && !isEditing && !isReapplying;
+  const showApplyButton = !hasApp || isReapplying;
+  const info = statusInfo(appStatus);
+  const tone = TONE_CLASSES[info.tone];
+  const history = statusData?.history ?? [];
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 pb-16">
@@ -226,6 +380,85 @@ export default function HostOnboardingPage() {
             <p className="text-xs text-emerald-300 mt-0.5">{successMessage}</p>
           </div>
         </div>
+      )}
+
+      {/* Your application: status, history and edit */}
+      {hasApp && !isApproved && (
+        <Card className={`p-6 sm:p-8 space-y-5 border ${tone.box}`} data-testid="host-application-status">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div className="space-y-2">
+              <p className="text-xs font-mono font-bold text-zinc-400 uppercase tracking-wider">Your application</p>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-xl sm:text-2xl font-bold text-zinc-50">
+                  {statusData?.application?.publicHostName}
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-bold ${tone.pill}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+                  {info.label}
+                </span>
+              </div>
+              <p className="text-sm text-zinc-300 max-w-2xl">
+                {info.detail(Boolean(statusData?.requireManualHostApproval))}
+              </p>
+              {appStatus === HostApplicationStatus.REJECTED && statusData?.application?.userFacingRejectionReason && (
+                <p className="text-sm text-red-300">
+                  <span className="font-semibold text-red-200">Reason:</span>{" "}
+                  {statusData.application.userFacingRejectionReason}
+                </p>
+              )}
+              <p className="text-xs text-zinc-500">
+                Sent {new Date(statusData!.application!.submittedAt).toLocaleDateString()}
+                {statusData?.application?.lastEditedAt &&
+                  ` · Last edited ${new Date(statusData.application.lastEditedAt).toLocaleString()}`}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {canEdit && !isEditing && (
+                <Button variant="primary" size="md" onClick={startEditing} className="gap-2 min-h-[44px]">
+                  <Pencil className="h-4 w-4" /> Edit application
+                </Button>
+              )}
+              {canReapply && !isReapplying && (
+                <Button variant="primary" size="md" onClick={startReapplying} className="gap-2 min-h-[44px]">
+                  <RotateCcw className="h-4 w-4" /> Apply again
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {history.length > 0 && (
+            <div className="pt-4 border-t border-zinc-800/80 space-y-3">
+              <p className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
+                <History className="h-3.5 w-3.5" /> History
+              </p>
+              <ol className="space-y-2.5">
+                {history.map((h, i) => (
+                  <li key={`${h.at}-${i}`} className="flex items-start gap-3 text-xs">
+                    <span
+                      className={`mt-1 h-2 w-2 rounded-full shrink-0 ${
+                        i === 0 ? tone.dot : "bg-zinc-600"
+                      }`}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-zinc-200 font-medium">
+                        {h.kind === "EDITED"
+                          ? "You edited your application"
+                          : h.status === HostApplicationStatus.SUBMITTED && i === history.length - 1
+                            ? "Application sent"
+                            : statusInfo(h.status).label}
+                      </p>
+                      {h.note && <p className="text-zinc-400 mt-0.5">{h.note}</p>}
+                    </div>
+                    <span className="text-zinc-500 shrink-0">{new Date(h.at).toLocaleString()}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </Card>
       )}
 
       {/* Step Tracker Cards */}
@@ -373,7 +606,10 @@ export default function HostOnboardingPage() {
       ) : (
         <div className="space-y-6">
           {/* Section 1: Broadcaster Profile Form */}
-          <Card className="border-zinc-800 p-6 sm:p-8 space-y-6">
+          <div ref={formRef} className="scroll-mt-24">
+          <Card
+            className={`p-6 sm:p-8 space-y-6 ${isEditing || isReapplying ? "border-violet-600/70" : "border-zinc-800"}`}
+          >
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg bg-violet-600/20 border border-violet-500/30 text-violet-400 flex items-center justify-center font-bold text-sm">
                 1
@@ -383,9 +619,18 @@ export default function HostOnboardingPage() {
                   Broadcaster Application & Channel Info
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  Tell us about your streaming presence and broadcaster name.
+                  {isEditing
+                    ? "Change anything below, then save. Your place in the review list stays the same."
+                    : isReapplying
+                      ? "Update your details and send a new application."
+                      : "Tell us about your streaming presence and broadcaster name."}
                 </p>
               </div>
+              {canEdit && !isEditing && (
+                <Button variant="outline" size="sm" onClick={startEditing} className="ml-auto gap-1.5 min-h-[36px]">
+                  <Pencil className="h-3.5 w-3.5" /> Edit
+                </Button>
+              )}
             </div>
 
             <form onSubmit={handleApply} className="space-y-4">
@@ -397,7 +642,7 @@ export default function HostOnboardingPage() {
                   <input
                     type="text"
                     required
-                    disabled={hasApp}
+                    disabled={formLocked}
                     value={publicHostName}
                     onChange={(e) => setPublicHostName(e.target.value)}
                     placeholder="e.g. DJ Pulse, Beats By Nova"
@@ -412,7 +657,7 @@ export default function HostOnboardingPage() {
                   <input
                     type="text"
                     required
-                    disabled={hasApp}
+                    disabled={formLocked}
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
                     placeholder="e.g. United States, United Kingdom, Canada"
@@ -427,7 +672,7 @@ export default function HostOnboardingPage() {
                     Primary Streaming Platform <span className="text-red-400">*</span>
                   </label>
                   <select
-                    disabled={hasApp}
+                    disabled={formLocked}
                     value={primaryPlatform}
                     onChange={(e) => setPrimaryPlatform(e.target.value as StreamingPlatform)}
                     className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 focus:outline-none focus:border-violet-500 disabled:opacity-60 cursor-pointer"
@@ -446,7 +691,7 @@ export default function HostOnboardingPage() {
                   <input
                     type="url"
                     required
-                    disabled={hasApp}
+                    disabled={formLocked}
                     value={profileUrl}
                     onChange={(e) => setProfileUrl(e.target.value)}
                     placeholder="https://twitch.tv/yourchannel"
@@ -461,7 +706,7 @@ export default function HostOnboardingPage() {
                 </label>
                 <textarea
                   rows={3}
-                  disabled={hasApp}
+                  disabled={formLocked}
                   value={biography}
                   onChange={(e) => setBiography(e.target.value)}
                   placeholder="Share a short bio, your music background, and what kind of music you review..."
@@ -475,7 +720,7 @@ export default function HostOnboardingPage() {
                 </label>
                 <input
                   type="text"
-                  disabled={hasApp}
+                  disabled={formLocked}
                   value={acceptedGenres}
                   onChange={(e) => setAcceptedGenres(e.target.value)}
                   placeholder="e.g. Hip-Hop, R&B, EDM, Indie Rock"
@@ -483,7 +728,33 @@ export default function HostOnboardingPage() {
                 />
               </div>
 
-              {!hasApp && (
+              {isEditing && (
+                <div className="pt-2 flex items-center gap-3 flex-wrap">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    onClick={handleSaveEdit}
+                    disabled={isSavingEdit}
+                    className="gap-2 min-h-[44px]"
+                  >
+                    {isSavingEdit ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                    Save changes
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    onClick={cancelEditing}
+                    disabled={isSavingEdit}
+                    className="min-h-[44px]"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+
+              {showApplyButton && (
                 <div className="pt-2 space-y-4">
                   <div className="p-3 rounded-lg bg-zinc-900/80 border border-zinc-800">
                     <label
@@ -512,6 +783,7 @@ export default function HostOnboardingPage() {
                     </label>
                   </div>
 
+                  <div className="flex items-center gap-3 flex-wrap">
                   <Button
                     type="submit"
                     variant="primary"
@@ -529,10 +801,24 @@ export default function HostOnboardingPage() {
                       </>
                     )}
                   </Button>
+                  {isReapplying && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="md"
+                      onClick={cancelEditing}
+                      disabled={isSubmitting}
+                      className="min-h-[44px]"
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                  </div>
                 </div>
               )}
             </form>
           </Card>
+          </div>
 
           {/* Section 2: Stripe Connect Payout Setup */}
           <Card className="border-zinc-800 p-6 sm:p-8 space-y-6">
@@ -642,9 +928,7 @@ export default function HostOnboardingPage() {
             <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-zinc-400">Application State:</span>
-                <span className="font-bold text-violet-400">
-                  {appStatus || "NOT_SUBMITTED"}
-                </span>
+                <span className="font-bold text-violet-400">{info.label}</span>
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-zinc-400">Review Policy:</span>
@@ -666,7 +950,7 @@ export default function HostOnboardingPage() {
               )}
             </div>
 
-            {hasApp && !isApproved && (
+            {hasApp && !isApproved && canEdit && (
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <Clock className="h-4 w-4 text-amber-400" />
                 {statusData?.requireManualHostApproval

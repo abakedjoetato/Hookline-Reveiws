@@ -26,6 +26,7 @@ import type {
   StartSkipSaleInput,
   UpdateStationInput,
   UpdateStationPriorityTierInput,
+  UpdateHostApplicationInput,
 } from "@platform/validation";
 import {
   HostApplicationStatus,
@@ -36,6 +37,7 @@ import {
   StreamingPlatform,
 } from "@platform/types";
 import type {
+  HostApplicationHistoryEntry,
   HostApplicationSummary,
   HostOnboardingStatus,
   HostStationDetail,
@@ -70,6 +72,21 @@ const REVIEWABLE_STATES = [
   HostApplicationStatus.SUBMITTED,
   HostApplicationStatus.UNDER_REVIEW,
   HostApplicationStatus.PAYMENT_VERIFICATION_REQUIRED,
+  HostApplicationStatus.MORE_INFORMATION_REQUIRED,
+];
+
+/** Applications the applicant can still change themselves. */
+const EDITABLE_STATES = REVIEWABLE_STATES;
+
+/** A closed application: the person may send a new one. */
+const REAPPLY_STATES = [HostApplicationStatus.REJECTED, HostApplicationStatus.WITHDRAWN];
+
+/** History note that marks an applicant's own edit (status unchanged). */
+export const APPLICANT_EDIT_NOTE = "Edited by applicant";
+
+/** Statuses whose history note is written for the applicant to read. */
+const APPLICANT_VISIBLE_NOTE_STATES = [
+  HostApplicationStatus.REJECTED,
   HostApplicationStatus.MORE_INFORMATION_REQUIRED,
 ];
 
@@ -250,13 +267,63 @@ export class HostService {
       stripeDetailsSubmitted: s.detailsSubmitted,
       isEligibleForApproval: s.isComplete,
       stationSlug,
+      lastEditedAt:
+        (app.statusHistory ?? []).find((h: any) => h.notes === APPLICANT_EDIT_NOTE)?.timestamp?.toISOString() ??
+        null,
     };
   }
 
   private applicationInclude = {
     applicant: true,
     reviews: { orderBy: { reviewedAt: "desc" as const }, take: 1 },
+    statusHistory: { orderBy: { timestamp: "desc" as const } },
   };
+
+  /** The applicant's view of the history: no admin-only notes. */
+  private toApplicantHistory(app: any): HostApplicationHistoryEntry[] {
+    return (app.statusHistory ?? []).map((h: any) => {
+      const edited = h.notes === APPLICANT_EDIT_NOTE;
+      return {
+        kind: edited ? "EDITED" : "STATUS",
+        status: h.newStatus as HostApplicationStatus,
+        at: h.timestamp.toISOString(),
+        note:
+          !edited && APPLICANT_VISIBLE_NOTE_STATES.includes(h.newStatus as HostApplicationStatus)
+            ? h.notes ?? null
+            : null,
+      };
+    });
+  }
+
+  /**
+   * Keeps a not-yet-approved host profile in step with the application, so
+   * the station made at approval uses the name the applicant last gave.
+   */
+  private async syncUnapprovedProfile(
+    tx: Tx,
+    userId: string,
+    input: { publicHostName: string; biography?: string | null; country: string },
+  ) {
+    const profile = await tx.hostProfile.findUnique({ where: { userId } });
+    if (!profile || profile.isApproved) return;
+    const name = input.publicHostName.trim();
+    const hasStation = await tx.station.findFirst({ where: { hostId: profile.id }, select: { id: true } });
+    let slug = profile.hostSlug;
+    if (!hasStation && slugifyHostname(name).slice(0, 40) !== profile.hostSlug.replace(/-\d+$/, "")) {
+      slug = await this.uniqueSlug(name, tx);
+    }
+    await tx.hostProfile.update({
+      where: { id: profile.id },
+      data: {
+        publicHostName: name,
+        normalizedHostName: name.toLowerCase(),
+        biography: input.biography ?? null,
+        country: input.country.trim(),
+        hostSlug: slug,
+        normalizedHostSlug: slug,
+      },
+    });
+  }
 
   async loadHostContext(userId: string) {
     const hostProfile = await this.prisma.hostProfile.findUnique({
@@ -324,6 +391,9 @@ export class HostService {
       status: app ? (app.status as HostApplicationStatus) : isApproved ? HostApplicationStatus.APPROVED : "NOT_STARTED",
       station,
       requireManualHostApproval: settings.requireManualHostApproval,
+      history: app ? this.toApplicantHistory(app) : [],
+      canEditApplication: Boolean(app && EDITABLE_STATES.includes(app.status as HostApplicationStatus)),
+      canReapply: Boolean(app && !isApproved && REAPPLY_STATES.includes(app.status as HostApplicationStatus)),
     };
   }
 
@@ -374,7 +444,10 @@ export class HostService {
       // The host profile exists (unapproved) from the start so the Stripe
       // Connect account can be attached to it during onboarding.
       const hostProfile = await tx.hostProfile.findUnique({ where: { userId: user.id } });
-      if (!hostProfile) {
+      if (hostProfile) {
+        // Applying again after a rejection or removal: use the new details.
+        await this.syncUnapprovedProfile(tx, user.id, input);
+      } else {
         const slug = await this.uniqueSlug(input.publicHostName, tx);
         await tx.hostProfile.create({
           data: {
@@ -419,6 +492,126 @@ export class HostService {
 
     await this.maybeAutoApprove(user.id);
     return this.applicationById(appId);
+  }
+
+  /**
+   * Applicant edits their application while it waits for review. The status
+   * stays the same, except "more information required", which goes back to
+   * "submitted" so it returns to the review list.
+   */
+  async updateApplication(userId: string, input: UpdateHostApplicationInput): Promise<HostOnboardingStatus> {
+    const app = await this.prisma.hostApplication.findFirst({
+      where: { applicantUserId: userId },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!app) throw new NotFoundException("You don't have a host application yet");
+    if (!EDITABLE_STATES.includes(app.status as HostApplicationStatus)) {
+      throw new ConflictException({
+        message:
+          app.status === HostApplicationStatus.APPROVED
+            ? "Your application is already approved. Change your station details in the Host Studio."
+            : "This application is closed and can't be edited.",
+        code: "APPLICATION_NOT_EDITABLE",
+      });
+    }
+    const nextStatus =
+      app.status === HostApplicationStatus.MORE_INFORMATION_REQUIRED
+        ? HostApplicationStatus.SUBMITTED
+        : (app.status as HostApplicationStatus);
+    const name = input.publicHostName.trim();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.hostApplication.update({
+        where: { id: app.id },
+        data: {
+          publicHostName: name,
+          normalizedHostName: name.toLowerCase(),
+          country: input.country.trim(),
+          primaryStreamingPlatform: input.primaryStreamingPlatform,
+          primaryStreamingProfileUrl: input.primaryStreamingProfileUrl,
+          biography: input.biography ?? null,
+          acceptedGenres: input.acceptedGenres ?? null,
+          exampleLivestreamLinks: input.exampleLivestreamLinks ?? null,
+          status: nextStatus,
+          statusHistory: {
+            create: {
+              id: generateUuidV7(),
+              previousStatus: app.status,
+              newStatus: nextStatus,
+              changedByUserId: userId,
+              notes: APPLICANT_EDIT_NOTE,
+            },
+          },
+        },
+      });
+      await this.syncUnapprovedProfile(tx, userId, input);
+    });
+    await this.maybeAutoApprove(userId);
+    return this.onboardingStatus(userId);
+  }
+
+  /**
+   * Admin removes an application in any state. An approved application's
+   * hosting ends first (role, station and live session, as in a suspension).
+   * The application row is then deleted, with a snapshot in the audit log,
+   * so the person sees no application and can apply again. Their host
+   * profile and Stripe account stay, so payouts and past earnings are kept.
+   */
+  async removeApplication(applicationId: string, actorUserId: string, reason?: string) {
+    const app = await this.prisma.hostApplication.findUnique({ where: { id: applicationId } });
+    if (!app) throw new NotFoundException("Host application not found");
+    const endsHosting = app.status === HostApplicationStatus.APPROVED;
+    const ctx = endsHosting ? await this.loadHostContext(app.applicantUserId) : null;
+    await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      if (endsHosting) {
+        if (ctx?.hostProfile) {
+          await tx.hostProfile.update({
+            where: { id: ctx.hostProfile.id },
+            data: { isApproved: false, isPublicVisible: false },
+          });
+          await tx.station.updateMany({
+            where: { hostId: ctx.hostProfile.id },
+            data: { status: StationStatus.INACTIVE, statusChangedAt: now },
+          });
+          await tx.liveSession.updateMany({
+            where: { hostId: app.applicantUserId, status: { in: ACTIVE_SESSION_STATES } },
+            data: { status: LiveSessionStatus.ENDED, endedAt: now, submissionsOpen: false },
+          });
+        }
+        await tx.userRoleAssignment.deleteMany({
+          where: { userId: app.applicantUserId, role: Role.HOST },
+        });
+        await tx.user.update({ where: { id: app.applicantUserId }, data: { isHost: false } });
+      }
+      // Reviews block deletion; history and platforms are removed with the row.
+      await tx.hostApplicationReview.deleteMany({ where: { applicationId: app.id } });
+      await tx.hostApplication.delete({ where: { id: app.id } });
+      await tx.adminAuditLog.create({
+        data: {
+          id: generateUuidV7(),
+          actingAdminUserId: actorUserId,
+          actionType: "HOST_APPLICATION_REMOVED",
+          targetEntityType: "HostApplication",
+          targetEntityId: app.id,
+          beforeState: JSON.stringify({
+            applicantUserId: app.applicantUserId,
+            publicHostName: app.publicHostName,
+            status: app.status,
+            primaryStreamingPlatform: app.primaryStreamingPlatform,
+            primaryStreamingProfileUrl: app.primaryStreamingProfileUrl,
+            submittedAt: app.submittedAt,
+          }),
+          reason: reason || "Host application removed",
+        },
+      });
+    });
+    return {
+      success: true,
+      hostingEnded: endsHosting,
+      message: endsHosting
+        ? "Application removed and hosting turned off."
+        : "Application removed.",
+    };
   }
 
   private async applicationById(id: string): Promise<HostApplicationSummary> {
