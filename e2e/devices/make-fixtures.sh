@@ -19,6 +19,12 @@ ff "${tone[@]}" -c:a libopus song.webm
 ff "${tone[@]}" -c:a libopus song.opus
 cp song.mp3 SONG-WINDOWS.MP3
 
+# A song with its title, artist, album and cover saved in the file's tags
+ff -f lavfi -i "testsrc=size=300x300" -frames:v 1 cover.png
+ff "${tone[@]}" -i cover.png -map 0:a -map 1:v -c:a libmp3lame -c:v png -disposition:v attached_pic \
+  -id3v2_version 3 -metadata title="Tagged Title" -metadata artist="Neon Harbor" -metadata album="Night Drive" \
+  -metadata TBPM=128 tagged.mp3
+
 # Files the site should turn away or flag
 printf 'not a song, just text with an mp3 name\n' > fake-song.mp3
 printf 'some notes\n' > notes.txt

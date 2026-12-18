@@ -87,7 +87,7 @@ export class SubmissionsService {
         liveSession: { select: { id: true, stationId: true, station: { select: { maxTrackDurationSeconds: true, explicitContentAllowed: true } } } },
       },
     });
-    if (!sub) throw new NotFoundException("Submission not found");
+    if (!sub) throw new NotFoundException("That song request couldn't be found.");
     const owner =
       sub.artistIdentity && !sub.artistIdentity.deletedAt ? sub.artistIdentity.userId : sub.submittingUserId;
     if (owner !== userId) {
@@ -287,11 +287,11 @@ export class SubmissionsService {
           where: { id: dto.artistIdentityId },
         });
         if (!identity || identity.deletedAt) {
-          throw new NotFoundException("Artist identity not found or removed");
+          throw new NotFoundException("That artist profile was removed. Pick another artist.");
         }
         if (identity.userId !== userId) {
           throw new ForbiddenException(
-            "Forbidden: You cannot submit under an Artist Identity you do not own",
+            "You can only send songs as an artist on your own account.",
           );
         }
         chosenIdentity = { id: identity.id, artistName: identity.artistName };
@@ -531,7 +531,7 @@ export class SubmissionsService {
           !liveSession.station.host ||
           liveSession.station.host.payoutAccounts.length === 0
         ) {
-          throw new ConflictException("Host payout account not configured");
+          throw new ConflictException("This host can't take paid songs yet. Send it free, or try again later.");
         }
 
         const connectedAccountId =
@@ -714,22 +714,22 @@ export class SubmissionsService {
     });
 
     if (!track || track.deletedAt) {
-      throw new NotFoundException("Track not found or has been deleted");
+      throw new NotFoundException("That song isn't in your library anymore. Pick another one.");
     }
 
     if (track.userId !== userId) {
       throw new ForbiddenException(
-        "Forbidden: You can only submit tracks from your own library",
+        "You can only send songs from your own library.",
       );
     }
 
     if (track.processingState !== "READY") {
-      throw new BadRequestException("Track is not ready for playback");
+      throw new BadRequestException("This song is still being checked. Try again in a few seconds.");
     }
 
     const currentMedia = track.mediaVersions?.[0];
     if (currentMedia && currentMedia.storageStatus !== "AVAILABLE") {
-      throw new BadRequestException("Track media is not available");
+      throw new BadRequestException("This song's file is missing. Upload it again from your library.");
     }
 
     let artistIdentityId: string | null = null;
@@ -785,10 +785,10 @@ export class SubmissionsService {
       where: { id: submissionId },
       include: { queueEntry: true, priorityTierSnapshot: true, liveSession: true, ...OWNERSHIP_INCLUDE },
     });
-    if (!submission) throw new NotFoundException("Submission not found");
+    if (!submission) throw new NotFoundException("That song request couldn't be found.");
     // Your own song: you sent it, or it's under your track or artist
     if (mode === "own" && !ownsSong(userId, submission)) {
-      throw new ForbiddenException("Forbidden: You do not own this submission");
+      throw new ForbiddenException("Only the artist who sent this song can change it.");
     }
     // Boosting is for other people's songs; your own move up from My Submissions
     if (mode === "boost" && ownsSong(userId, submission)) {
@@ -798,7 +798,7 @@ export class SubmissionsService {
       throw new ConflictException("Only songs waiting in the queue can be moved up");
     }
     if (submission.liveSession.status !== LiveSessionStatus.LIVE) {
-      throw new ConflictException("Live session is no longer active");
+      throw new ConflictException("This host's show has ended.");
     }
 
     const current = submission.isPriority ? submission.priorityTierSnapshot : null;
@@ -905,7 +905,7 @@ export class SubmissionsService {
           },
         },
       });
-      if (!submission) throw new NotFoundException("Submission not found");
+      if (!submission) throw new NotFoundException("That song request couldn't be found.");
       const liveSessionId = submission.liveSessionId;
 
       // Verify payments are enabled
@@ -931,7 +931,7 @@ export class SubmissionsService {
         !submission.liveSession.station.host ||
         submission.liveSession.station.host.payoutAccounts.length === 0
       ) {
-        throw new ConflictException("Host payout account not configured");
+        throw new ConflictException("This host can't take paid songs yet. Send it free, or try again later.");
       }
 
       const connectedAccountId =

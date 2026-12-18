@@ -3,17 +3,30 @@
 import { AUDIO_ACCEPT, audioMimeFor, isAudioFile } from "@/lib/audio-types";
 import { IMAGE_SIZE_HINT } from "@/lib/image-limits";
 import { prepareImage, progressLabel, putFile } from "@/lib/upload";
+import { readSongTags } from "@/lib/song-tags";
 import { InAppBrowserNotice } from "./InAppBrowserNotice";
 import * as React from "react";
 import { Button, Input, Checkbox } from "@platform/ui";
-import { UploadCloud, Music, CheckCircle2, AlertCircle, Loader2, X, Sparkles, Link2, FileAudio } from "lucide-react";
+import { UploadCloud, Music, CheckCircle2, AlertCircle, Loader2, X, Sparkles, Link2, FileAudio, ClipboardPaste, Tags } from "lucide-react";
 import { detectTrackLink, SUPPORTED_TRACK_LINK_LABELS } from "@platform/validation";
 import { PlatformIcon } from "./MusicLink";
 import { api } from "../lib/api";
 import { ArtistIdentitySummary } from "@platform/types";
 
+/** The artist name typed last time, for people without a saved artist profile */
+const LAST_ARTIST_KEY = "tq:last-artist-name";
+
+function rememberedArtist(): string {
+  try {
+    return localStorage.getItem(LAST_ARTIST_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
 interface TrackUploaderProps {
-  onSuccess: () => void;
+  /** Called with the new track's id once it's saved */
+  onSuccess: (trackId?: string) => void;
   onCancel?: () => void;
 }
 
@@ -72,6 +85,17 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
   const [error, setError] = React.useState<string | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [tagNote, setTagNote] = React.useState<string | null>(null);
+  const [tagArtist, setTagArtist] = React.useState<string | null>(null);
+  const [canPaste, setCanPaste] = React.useState(false);
+  const [pasteHint, setPasteHint] = React.useState<string | null>(null);
+  // The form's values right now, for the tag reader that finishes a moment later
+  const latest = React.useRef({ songName, artistName, albumName, bpm, musicalKey, artworkFile, artistIdentities, selectedIdentityId, file });
+  latest.current = { songName, artistName, albumName, bpm, musicalKey, artworkFile, artistIdentities, selectedIdentityId, file };
+  const autoTitle = React.useRef("");
+  React.useEffect(() => {
+    setCanPaste(typeof navigator !== "undefined" && !!navigator.clipboard?.readText);
+  }, []);
   // On a phone the message sits below the fold, under the file picker: bring it into view
   const errorRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -91,8 +115,11 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         const def = list.find((i) => i.isDefault) || list[0];
         setSelectedIdentityId(def.id);
         setArtistName(def.artistName);
+      } else {
+        // No artist profile yet: start with the name used last time
+        setArtistName((cur) => cur || rememberedArtist());
       }
-    }).catch(() => {});
+    }).catch(() => setArtistName((cur) => cur || rememberedArtist()));
   }, []);
 
   const handleIdentityChange = (id: string) => {
@@ -122,10 +149,102 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
     setError(null);
     setFile(selectedFile);
 
+    setTagNote(null);
+    setTagArtist(null);
+
     // Auto-fill song title from filename if empty
-    if (!songName) {
+    if (!songName || songName === autoTitle.current) {
       const cleanName = selectedFile.name.replace(/\.[^/.]+$/, "").replace(/_/g, " ");
+      autoTitle.current = cleanName;
       setSongName(cleanName);
+    }
+    void fillFromTags(selectedFile);
+  };
+
+  /** Fills empty fields from the tags saved inside the song file */
+  const fillFromTags = async (picked: File) => {
+    const tags = await readSongTags(picked);
+    const now = latest.current;
+    if (now.file && now.file !== picked) return; // another song was picked meanwhile
+    const filled: string[] = [];
+
+    if (tags.title && (!now.songName.trim() || now.songName === autoTitle.current)) {
+      autoTitle.current = tags.title;
+      setSongName(tags.title);
+      filled.push("title");
+    }
+    if (tags.artist) {
+      const match = now.artistIdentities.find((i) => i.artistName.trim().toLowerCase() === tags.artist!.toLowerCase());
+      if (match) {
+        if (match.id !== now.selectedIdentityId) filled.push("artist");
+        setSelectedIdentityId(match.id);
+        setArtistName(match.artistName);
+      } else if (
+        !now.artistName.trim() ||
+        (now.artistIdentities.length === 0 && now.artistName === rememberedArtist())
+      ) {
+        setArtistName(tags.artist);
+        if (now.artistIdentities.length > 0) setSelectedIdentityId("custom");
+        filled.push("artist");
+      } else if (now.artistName.trim().toLowerCase() !== tags.artist.toLowerCase()) {
+        // Keep their artist profile, but offer the name saved in the file
+        setTagArtist(tags.artist);
+      }
+    }
+    if (tags.album && !now.albumName.trim()) {
+      setAlbumName(tags.album);
+      filled.push("album");
+    }
+    if (tags.bpm && !now.bpm) {
+      setBpm(String(tags.bpm));
+      filled.push("BPM");
+    }
+    if (tags.key && !now.musicalKey.trim()) {
+      setMusicalKey(tags.key.slice(0, 20));
+      filled.push("key");
+    }
+    if (tags.picture && !now.artworkFile) {
+      try {
+        const art = await prepareImage(tags.picture);
+        if (!latest.current.artworkFile) {
+          setArtworkFile(art);
+          setArtworkPreview(URL.createObjectURL(art));
+          filled.push("artwork");
+        }
+      } catch {
+        /* the cover inside the file couldn't be used; they can pick one */
+      }
+    }
+    if (filled.length > 0) {
+      const list = filled.length > 1 ? `${filled.slice(0, -1).join(", ")} and ${filled[filled.length - 1]}` : filled[0];
+      setTagNote(`Filled in the ${list} from the song file. Change anything that's wrong.`);
+    }
+  };
+
+  /** Saves the typed artist name for next time when there's no artist profile */
+  const rememberArtist = () => {
+    if (latest.current.artistIdentities.length > 0 && latest.current.selectedIdentityId !== "custom") return;
+    try {
+      localStorage.setItem(LAST_ARTIST_KEY, artistName.trim());
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  const pasteLink = async () => {
+    setPasteHint(null);
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        setPasteHint("Nothing to paste. Copy your song's link first.");
+        return;
+      }
+      setLinkUrl(text);
+      setError(null);
+    } catch {
+      // The phone said no, or there was nothing to read
+      setPasteHint("Couldn't paste. Press and hold the box, then tap Paste.");
+      document.getElementById("track-link")?.focus();
     }
   };
 
@@ -172,8 +291,9 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         durationSeconds: seconds,
       });
       await uploadArtwork(created.id);
+      rememberArtist();
       setUploadProgress("Track added!");
-      onSuccess();
+      onSuccess(created.id);
     } catch (err: any) {
       setError(err?.message || "Couldn't add that link. Please try again.");
       setUploadProgress(null);
@@ -239,8 +359,9 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
       createdTrackId = null; // the track is saved now
       await uploadArtwork(uploadIntent.trackId);
 
+      rememberArtist();
       setUploadProgress("Upload complete!");
-      onSuccess();
+      onSuccess(uploadIntent.trackId);
     } catch (err: any) {
       // Don't leave a half-made track stuck in the library; trying again makes a new one
       if (createdTrackId) api.tracks.delete(createdTrackId).catch(() => {});
@@ -298,14 +419,28 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
             <Input
               id="track-link"
               value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
+              onChange={(e) => {
+                setLinkUrl(e.target.value);
+                setPasteHint(null);
+              }}
               placeholder="https://suno.com/song/… or a YouTube, Spotify, Apple Music link"
-              className="pl-9"
+              className={canPaste ? "pl-9 pr-20" : "pl-9"}
               inputMode="url"
               autoComplete="off"
               disabled={isSubmitting}
             />
+            {canPaste && (
+              <button
+                type="button"
+                onClick={() => void pasteLink()}
+                disabled={isSubmitting}
+                className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 h-8 px-2.5 rounded-md bg-zinc-800 text-xs font-semibold text-zinc-200 hover:bg-zinc-700"
+              >
+                <ClipboardPaste className="h-3.5 w-3.5" /> Paste
+              </button>
+            )}
           </div>
+          {pasteHint && <p className="text-xs text-amber-400">{pasteHint}</p>}
           {linkUrl.trim() ? (
             linkInfo ? (
               <p className="text-xs text-emerald-400 flex items-center gap-1.5">
@@ -384,13 +519,25 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
           {!isSubmitting && (
             <button
               type="button"
-              onClick={() => setFile(null)}
-              className="p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+              onClick={() => {
+                setFile(null);
+                setTagNote(null);
+                setTagArtist(null);
+              }}
+              aria-label="Remove this song"
+              className="p-2 -m-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
+      )}
+
+      {mode === "file" && tagNote && (
+        <p className="flex items-start gap-1.5 text-xs text-emerald-400">
+          <Tags className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+          <span>{tagNote}</span>
+        </p>
       )}
 
       {/* Metadata Fields */}
@@ -438,6 +585,19 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
             required
             disabled={isSubmitting}
           />
+          {mode === "file" && tagArtist && tagArtist !== artistName && (
+            <button
+              type="button"
+              onClick={() => {
+                setArtistName(tagArtist);
+                setSelectedIdentityId("custom");
+                setTagArtist(null);
+              }}
+              className="mt-1.5 py-1 text-xs text-violet-300 hover:text-violet-200 text-left"
+            >
+              The file says &ldquo;{tagArtist}&rdquo;. Use that instead
+            </button>
+          )}
         </div>
 
         <div>

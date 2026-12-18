@@ -157,6 +157,29 @@ test.describe("song uploads", () => {
   }
 });
 
+test.describe("song tags", () => {
+  test("song tags fill the form", async ({ page }, info) => {
+    test.skip(!existsSync(fixture("tagged.mp3")), "tagged.mp3 wasn't made");
+    const dialog = await openUploader(page);
+    await dialog.locator('input[type="file"][aria-label="Choose an audio file"]').setInputFiles(fixture("tagged.mp3"));
+    const note = dialog.getByText(/from the song file/i);
+    const shown = await note.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false);
+    const title = await dialog.getByPlaceholder("e.g. Midnight Horizon").inputValue();
+    const artist = await dialog.getByPlaceholder("e.g. Solar Echo").inputValue().catch(() => "");
+    const offered = await dialog.getByRole("button", { name: /Neon Harbor/ }).isVisible().catch(() => false);
+    const cover = await dialog.locator("img").filter({ visible: true }).count();
+    await shoot(page, info, "upload-song-tags", false);
+    const got = [
+      title === "Tagged Title" ? "title" : `title=${title}`,
+      artist === "Neon Harbor" ? "artist" : offered ? "artist offered" : `artist=${artist}`,
+      cover > 0 ? "cover" : "no cover",
+      shown ? "note" : "no note",
+    ].join(", ");
+    const ok = title === "Tagged Title" && (artist === "Neon Harbor" || offered) && cover > 0 && shown;
+    report(info, "song tags tagged.mp3", ok ? "filled" : "not-filled", "filled", got);
+  });
+});
+
 // ---------------------------------------------------------------- pictures
 
 interface PictureCase {
