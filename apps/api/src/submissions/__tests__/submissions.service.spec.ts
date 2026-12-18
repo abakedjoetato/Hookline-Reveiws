@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { SubmissionsService } from "../submissions.service";
 import { SubmissionEligibilityService } from "../submission-eligibility.service";
@@ -509,6 +509,126 @@ describe("SubmissionsService", () => {
         "idem_paid_skips",
       );
       expect(mockPrisma.submission.create).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("a song that's already waiting in the queue", () => {
+    const waitingCopy = (overrides: any = {}) => ({
+      id: "qe_old",
+      status: "QUEUED",
+      priorityRank: 0,
+      submissionId: "sub_old",
+      submission: { sourceTrackId: "track_a", trackSnapshot: { songName: "Old Song" } },
+      ...overrides,
+    });
+    const tiers = {
+      free: { available: false, reason: "ACTIVE_FREE_LIMIT_REACHED", trackCount: 1 },
+      priorityTiers: [
+        { tierSnapshotId: "ts_skip", name: "Skip", priceCents: 1000, priorityRank: 1, available: true, reason: "AVAILABLE", trackCount: 1 },
+        { tierSnapshotId: "ts_two", name: "2 for $15", priceCents: 1500, priorityRank: 1, available: true, reason: "AVAILABLE", trackCount: 2 },
+      ],
+      artistLimits: { maxActive: null, maxTotal: null, activeCount: 0, totalCount: 0, remaining: null, appliesToPaid: false },
+    };
+    const tierRows: Record<string, any> = {
+      ts_skip: { id: "ts_skip", name: "Skip", priorityRank: 1, trackCount: 1, priorityTierId: "pt_skip" },
+      ts_two: { id: "ts_two", name: "2 for $15", priorityRank: 1, trackCount: 2, priorityTierId: "pt_two" },
+    };
+
+    beforeEach(() => {
+      mockPrisma.track.findUnique.mockImplementation(async ({ where }: any) => ({
+        id: where.id,
+        userId: "user_1",
+        songName: `Song ${where.id}`,
+        albumName: null,
+        explicitContent: false,
+        releaseDate: null,
+        sourceType: "DIRECT_UPLOAD",
+        playbackCapability: "NATIVE_AUDIO",
+        durationSeconds: 180,
+        processingState: "READY",
+        deletedAt: null,
+      }));
+      mockPrisma.livePriorityTierSnapshot.findUnique = vi.fn(async ({ where }: any) => tierRows[where.id] ?? null);
+      mockEligibilityService.getEligibility.mockResolvedValue(tiers);
+      (mockPrisma as any).priorityBoost = { createMany: vi.fn() };
+      mockPrisma.priorityTierReservation.create = vi.fn();
+    });
+
+    afterEach(() => {
+      mockPrisma.queueEntry.findMany = vi.fn().mockResolvedValue([]);
+    });
+
+    it("won't add it to the free line a second time", async () => {
+      mockPrisma.queueEntry.findMany = vi.fn().mockResolvedValue([waitingCopy()]);
+      await expect(
+        service.createSubmission("user_1", "ls_1", { sourceTrackId: "track_a" }, "idem_dup_free"),
+      ).rejects.toThrow("already waiting");
+      expect(mockPrisma.submission.create).not.toHaveBeenCalled();
+    });
+
+    it("moves the free-line copy up when they pay for a skip, instead of adding a paid copy", async () => {
+      mockPrisma.queueEntry.findMany = vi.fn().mockResolvedValue([waitingCopy()]);
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue({
+        id: "sub_old",
+        submittingUserId: "user_1",
+        liveSessionId: "ls_1",
+        sourceTrackId: "track_a",
+        isPriority: false,
+        priorityTierSnapshot: null,
+        queueEntry: { id: "qe_old", status: "QUEUED" },
+        liveSession: {
+          status: "LIVE",
+          stationId: "st_1",
+          hostId: "host_1",
+          station: { stationName: "Emerald", host: { payoutAccounts: [{ providerAccountId: "acct_1" }] } },
+        },
+      });
+
+      const res = await service.createSubmission(
+        "user_1",
+        "ls_1",
+        { sourceTrackId: "track_a", tierSnapshotId: "ts_skip" },
+        "idem_dup_paid",
+      );
+
+      expect(mockPrisma.submission.create).not.toHaveBeenCalled();
+      expect(mockPrisma.queueEntry.create).not.toHaveBeenCalled();
+      const checkout = mockStripeService.createCheckoutSession.mock.calls[0][0];
+      expect(checkout.amountCents).toBe(1000);
+      expect(checkout.metadata.upgradeSubmissionId).toBe("sub_old");
+      expect(mockPrisma.payment.create.mock.calls[0][0].data.submissionId).toBe("sub_old");
+      expect(res.movedQueueEntryId).toBe("qe_old");
+      expect(res.checkoutUrl).toBe("https://checkout.stripe.com/c/pay/cs_123");
+    });
+
+    it("refuses a tier the song is already in", async () => {
+      mockPrisma.queueEntry.findMany = vi.fn().mockResolvedValue([waitingCopy({ priorityRank: 1 })]);
+      await expect(
+        service.createSubmission("user_1", "ls_1", { sourceTrackId: "track_a", tierSnapshotId: "ts_skip" }, "idem_dup_same"),
+      ).rejects.toThrow("already waiting in Skip");
+      expect(mockStripeService.createCheckoutSession).not.toHaveBeenCalled();
+    });
+
+    it("refuses a song that's playing now", async () => {
+      mockPrisma.queueEntry.findMany = vi.fn().mockResolvedValue([waitingCopy({ status: "PLAYING" })]);
+      await expect(
+        service.createSubmission("user_1", "ls_1", { sourceTrackId: "track_a", tierSnapshotId: "ts_skip" }, "idem_dup_playing"),
+      ).rejects.toThrow("in the host's player");
+    });
+
+    it("in a multi-song purchase, moves the waiting song as a slot and adds only the new one", async () => {
+      mockPrisma.queueEntry.findMany = vi.fn().mockResolvedValue([waitingCopy()]);
+      await service.createSubmission(
+        "user_1",
+        "ls_1",
+        { sourceTrackId: "track_a", additionalTrackIds: ["track_b"], tierSnapshotId: "ts_two" },
+        "idem_dup_bundle",
+      );
+      expect(mockPrisma.submission.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.submission.create.mock.calls[0][0].data.sourceTrackId).toBe("track_b");
+      const boosts = (mockPrisma as any).priorityBoost.createMany.mock.calls[0][0].data;
+      expect(boosts).toHaveLength(1);
+      expect(boosts[0]).toMatchObject({ kind: "QUEUE_PICK", targetQueueEntryId: "qe_old" });
     });
   });
 

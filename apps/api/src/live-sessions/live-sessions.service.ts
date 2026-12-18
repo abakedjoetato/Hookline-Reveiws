@@ -1,13 +1,14 @@
 import { queuePositions } from "./queue-position";
 import { ownedSongsWhere, ownsSong } from "../submissions/song-ownership";
 
-/** Storage key of a song's artwork: what was sent with it, else the track's latest */
+import { ARTWORK_FILES_SELECT, pickArtworkKey, type ArtworkFiles } from "../common/artwork-key";
+
+/** Storage key of a song's artwork: what was sent with it (its web copy once made), else the track's latest */
 function artworkKeyOf(sub: {
   trackSnapshot?: { artworkS3Key?: string | null } | null;
-  sourceTrack?: { artworks?: { masterObjectKey?: string | null; originalObjectKey?: string | null }[] } | null;
+  sourceTrack?: { artworks?: ArtworkFiles[] } | null;
 }): string | null {
-  const latest = sub.sourceTrack?.artworks?.[0];
-  return sub.trackSnapshot?.artworkS3Key || latest?.masterObjectKey || latest?.originalObjectKey || null;
+  return pickArtworkKey(sub.trackSnapshot?.artworkS3Key, sub.sourceTrack?.artworks ?? []);
 }
 import { randomInt } from "node:crypto";
 import { QueueOrderingService } from "./queue-ordering/queue-ordering.service";
@@ -492,8 +493,8 @@ export class LiveSessionsService {
           sourceTrack: {
             include: {
               artistIdentity: true,
-              // Latest artwork, for songs sent without any
-              artworks: { orderBy: { createdAt: "desc" as const }, take: 1, select: { masterObjectKey: true, originalObjectKey: true } },
+              // The track's artworks (newest first): the web copy of the one sent, or the latest
+              artworks: { orderBy: { createdAt: "desc" as const }, take: 5, select: ARTWORK_FILES_SELECT },
             },
           },
           trackSnapshot: true,
@@ -762,16 +763,14 @@ export class LiveSessionsService {
       ? await this.prisma.trackMediaVersion.findUnique({ where: { id: snap.mediaVersionId } })
       : await this.prisma.trackMediaVersion.findFirst({ where: { trackId: sourceTrackId, isCurrent: true } });
     const audioKey = media?.processedObjectKey || media?.originalObjectKey;
-    // The artwork sent with the song, else the song's latest artwork
-    let artworkKey = snap?.artworkS3Key ?? null;
-    if (!artworkKey) {
-      const latest = await this.prisma.trackArtwork.findFirst({
-        where: { trackId: sourceTrackId },
-        orderBy: { createdAt: "desc" },
-        select: { masterObjectKey: true, originalObjectKey: true },
-      });
-      artworkKey = latest?.masterObjectKey || latest?.originalObjectKey || null;
-    }
+    // The artwork sent with the song (its web copy once made), else the song's latest artwork
+    const artworks = await this.prisma.trackArtwork.findMany({
+      where: { trackId: sourceTrackId },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: ARTWORK_FILES_SELECT,
+    });
+    const artworkKey = pickArtworkKey(snap?.artworkS3Key, artworks);
     return {
       audioUrl: audioKey ? await this.storage!.createPresignedDownload(audioKey, 2 * 60 * 60) : undefined,
       artworkUrl: artworkKey ? await this.storage!.createPresignedDownload(artworkKey, 2 * 60 * 60) : null,
@@ -839,7 +838,16 @@ export class LiveSessionsService {
       select: {
         id: true,
         submissionId: true,
-        submission: { select: { trackSnapshot: { select: { songName: true } }, sourceTrack: { select: { songName: true } } } },
+        priorityRank: true,
+        submission: {
+          select: {
+            sourceTrackId: true,
+            isPriority: true,
+            priorityTierSnapshot: { select: { name: true } },
+            trackSnapshot: { select: { songName: true } },
+            sourceTrack: { select: { songName: true } },
+          },
+        },
       },
     });
     if (mine.length === 0) return [];
@@ -849,6 +857,9 @@ export class LiveSessionsService {
         submissionId: e.submissionId,
         queueEntryId: e.id,
         songName: e.submission.trackSnapshot?.songName || e.submission.sourceTrack?.songName || "Your song",
+        sourceTrackId: e.submission.sourceTrackId ?? null,
+        priorityRank: e.priorityRank ?? 0,
+        tierName: e.submission.isPriority ? e.submission.priorityTierSnapshot?.name ?? "Priority" : null,
         ...(positions.get(e.id) ?? { position: 0, songsAhead: 0, etaSeconds: 0 }),
       }))
       .sort((a, b) => a.position - b.position);

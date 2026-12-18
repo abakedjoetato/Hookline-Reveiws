@@ -230,7 +230,7 @@ export class FollowsService {
       })),
     });
     if (email && this.mail) {
-      for (const f of followers.filter((x) => x.emailAlerts && x.user.emailVerified)) {
+      for (const f of followers.filter((x) => x.emailAlerts && x.user.email)) {
         await this.mail
           .sendNotice(f.user.email, email.subject, email.message, url, "Open the station")
           .catch((e) => this.logger.warn(`Alert email to a follower failed: ${e}`));

@@ -9,6 +9,8 @@ import {
   TierEligibilityInfo,
   TrackSummary,
   ArtistIdentitySummary,
+  MyQueuePosition,
+  UpgradeOptions,
 } from "@platform/types";
 import Link from "next/link";
 import {
@@ -107,6 +109,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   // A song just uploaded here that the server is still checking
   const [checkingSong, setCheckingSong] = React.useState(false);
   const checkRun = React.useRef(0);
+  // Your songs already waiting in this live, so a song in line isn't sent twice
+  const [myWaiting, setMyWaiting] = React.useState<MyQueuePosition[]>([]);
+  const [moveUpQuote, setMoveUpQuote] = React.useState<UpgradeOptions | null>(null);
 
   // Fetch eligibility, tracks, and user artist identities on open
   React.useEffect(() => {
@@ -132,11 +137,13 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setIsLoading(true);
       setError(null);
       try {
-        const [eligibilityData, trackList, artistList] = await Promise.all([
+        const [eligibilityData, trackList, artistList, waiting] = await Promise.all([
           api.liveSessions.getSubmissionEligibility(sessionId),
           api.tracks.list(),
           api.artists.list().catch(() => [] as ArtistIdentitySummary[]),
+          api.liveSessions.getMyPositions(sessionId).catch(() => [] as MyQueuePosition[]),
         ]);
+        setMyWaiting(waiting || []);
         setEligibility(eligibilityData);
         setTracks(trackList.filter((t) => t.processingState === "READY"));
         setIdentities(artistList || []);
@@ -384,6 +391,61 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   };
 
   const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+  // The picked song is already waiting in this live: it can't join the free
+  // line again, and paying moves that same entry up instead of adding a copy.
+  const waitingCopy = selectedTrack ? myWaiting.find((p) => p.sourceTrackId === selectedTrack.id) ?? null : null;
+  const waitingRank = waitingCopy?.priorityRank ?? 0;
+  React.useEffect(() => {
+    setMoveUpQuote(null);
+    if (!isOpen || !waitingCopy || waitingCopy.position === 0) return;
+    let alive = true;
+    api.submissions
+      .getUpgradeOptions(waitingCopy.submissionId)
+      .then((q) => {
+        if (alive) setMoveUpQuote(q);
+      })
+      .catch(() => {
+        /* show the tier's own price; the server works out the real amount */
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, waitingCopy?.submissionId, waitingCopy?.position]);
+  /** For a one-song tier, what moving the waiting copy there costs */
+  const moveUpOption = (tier: TierEligibilityInfo) =>
+    waitingCopy && (tier.trackCount ?? 1) === 1
+      ? moveUpQuote?.options.find((o) => o.tierSnapshotId === tier.tierSnapshotId) ?? null
+      : null;
+  const freeOpen = Boolean(eligibility?.free?.available) && !waitingCopy;
+  const tierBlock = (tier: TierEligibilityInfo): string | null => {
+    if (!waitingCopy) return null;
+    if (waitingCopy.position === 0) return "This song is in the host's player right now";
+    if ((tier.priorityRank ?? 0) <= waitingRank) {
+      return `Your song is already waiting in ${waitingCopy.tierName ?? "this line"} or higher`;
+    }
+    const opt = moveUpOption(tier);
+    if (opt && !opt.available && opt.reason === "DIFFERENCE_TOO_SMALL") {
+      return "The difference is under $0.50, too small to charge. Ask the host to move you instead.";
+    }
+    return null;
+  };
+  const tierOpen = (tier: TierEligibilityInfo) => tier.available && !tierBlock(tier);
+  const tierPrice = (tier: TierEligibilityInfo) => moveUpOption(tier)?.costCents ?? tier.priceCents;
+  const selectionOpen = selectedTier ? (isFreeSubmission ? freeOpen : tierOpen(selectedTier)) : false;
+
+  // Steer the choice off lines this song can't use
+  React.useEffect(() => {
+    if (step !== "SELECT_TIER" || !waitingCopy || !eligibility) return;
+    if (selectedTier && selectionOpen) return;
+    const firstOpen = eligibility.priorityTiers?.find((t) => tierOpen(t)) ?? null;
+    if (firstOpen) {
+      setIsFreeSubmission(false);
+      setSelectedTier(firstOpen);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, waitingCopy?.queueEntryId, eligibility, moveUpQuote, selectedTier?.tierSnapshotId, isFreeSubmission]);
 
   // How many songs this purchase can hold: the tier's count, capped by the
   // host's per-person limit (paid songs skip it unless the host counts them)
@@ -675,11 +737,28 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 Select Queue Placement Tier
               </label>
 
+              {waitingCopy && (
+                <div className="flex gap-2 rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-xs text-violet-100">
+                  <Info className="h-4 w-4 shrink-0 text-violet-300" />
+                  <span>
+                    {waitingCopy.position === 0 ? (
+                      <>&ldquo;{waitingCopy.songName}&rdquo; is in the host&apos;s player right now.</>
+                    ) : (
+                      <>
+                        &ldquo;{waitingCopy.songName}&rdquo; is already waiting
+                        {waitingCopy.tierName ? ` in ${waitingCopy.tierName}` : " in the free line"} (#{waitingCopy.position}).
+                        Picking a paid line moves it up. It won&apos;t be added twice.
+                      </>
+                    )}
+                  </span>
+                </div>
+              )}
+
               {/* Free Line Option */}
               {eligibility?.free && (
                 <div
                   onClick={() => {
-                    if (eligibility.free.available) {
+                    if (freeOpen) {
                       setIsFreeSubmission(true);
                       setSelectedTier(eligibility.free);
                     }
@@ -689,7 +768,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                       ? "border-violet-500 bg-violet-950/20"
                       : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
                   } ${
-                    eligibility.free.available
+                    freeOpen
                       ? "cursor-pointer"
                       : "opacity-50 cursor-not-allowed"
                   }`}
@@ -700,7 +779,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                         type="radio"
                         name="tierSelection"
                         checked={isFreeSubmission}
-                        disabled={!eligibility.free.available}
+                        disabled={!freeOpen}
                         onChange={() => {
                           setIsFreeSubmission(true);
                           setSelectedTier(eligibility.free);
@@ -723,10 +802,10 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                       $0.00
                     </span>
                   </div>
-                  {!eligibility.free.available && (
+                  {!freeOpen && (
                     <div className="mt-2 pt-2 border-t border-zinc-800/80 text-xs text-amber-400 flex items-center gap-1.5">
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{reasonText(eligibility.free.reason)}</span>
+                      <span>{waitingCopy ? "This song is already in this host's queue" : reasonText(eligibility.free.reason)}</span>
                     </div>
                   )}
                 </div>
@@ -742,7 +821,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                     <div
                       key={tier.tierSnapshotId || tier.name}
                       onClick={() => {
-                        if (tier.available) {
+                        if (tierOpen(tier)) {
                           setIsFreeSubmission(false);
                           setSelectedTier(tier);
                         }
@@ -752,7 +831,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                           ? "border-violet-500 bg-violet-950/20 shadow-md shadow-violet-900/10"
                           : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
                       } ${
-                        tier.available
+                        tierOpen(tier)
                           ? "cursor-pointer"
                           : "opacity-50 cursor-not-allowed"
                       }`}
@@ -763,7 +842,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                             type="radio"
                             name="tierSelection"
                             checked={isSelected}
-                            disabled={!tier.available}
+                            disabled={!tierOpen(tier)}
                             onChange={() => {
                               setIsFreeSubmission(false);
                               setSelectedTier(tier);
@@ -789,19 +868,24 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                         </div>
                         <span className="text-right">
                           <span className="block text-base font-extrabold text-violet-400">
-                            {formatCents(tier.priceCents)}
+                            {formatCents(tierPrice(tier))}
                           </span>
                           {(tier.trackCount ?? 1) > 1 && (
                             <span className="block text-[11px] font-semibold text-zinc-400">
                               for {tier.trackCount} songs
                             </span>
                           )}
+                          {moveUpOption(tier) && tierPrice(tier) !== tier.priceCents && (
+                            <span className="block text-[11px] font-semibold text-zinc-400">
+                              the difference to move up
+                            </span>
+                          )}
                         </span>
                       </div>
-                      {!tier.available && (
+                      {!tierOpen(tier) && (
                         <div className="mt-2 pt-2 border-t border-zinc-800/80 text-xs text-amber-400 flex items-center gap-1.5">
                           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                          <span>{reasonText(tier.reason)}</span>
+                          <span>{tierBlock(tier) ?? reasonText(tier.reason)}</span>
                         </div>
                       )}
                     </div>
@@ -873,7 +957,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 type="button"
                 variant="primary"
                 isLoading={isSubmitting}
-                disabled={!selectedTier || !selectedTier.available || isSubmitting || (!isFreeSubmission && tierSongs > 1 && !slotPick.confirmedEmpty)}
+                disabled={!selectedTier || !selectionOpen || isSubmitting || (!isFreeSubmission && tierSongs > 1 && !slotPick.confirmedEmpty)}
                 onClick={handleConfirmSubmission}
                 className="gap-2"
               >
@@ -884,7 +968,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                     <CreditCard className="h-4 w-4" />
                     {tierSongs > 1
                       ? `Pay ${formatCents(selectedTier?.priceCents || 0)} for ${slotsUsed} song${slotsUsed === 1 ? "" : "s"}`
-                      : `Proceed to Payment (${formatCents(selectedTier?.priceCents || 0)})`}
+                      : waitingCopy && selectedTier
+                        ? `Pay ${formatCents(tierPrice(selectedTier))} to move it up`
+                        : `Proceed to Payment (${formatCents(selectedTier?.priceCents || 0)})`}
                   </>
                 )}
               </Button>

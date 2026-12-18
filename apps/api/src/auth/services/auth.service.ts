@@ -78,17 +78,8 @@ export class AuthService {
         passwordHash,
       });
 
-      const rawVerificationToken = generateSecureToken();
-      const tokenHash = hashToken(rawVerificationToken);
-      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-      await this.tokenRepository.createEmailVerificationToken(
-        tx,
-        user.email,
-        tokenHash,
-        expiresAt,
-      );
-
+      // Email verification isn't required, so no verification email is sent.
+      // (Old verification links still work; see verifyEmail.)
       await this.securityEventRepository.logEvent(tx, {
         userId: user.id,
         eventType: "USER_REGISTERED",
@@ -106,10 +97,6 @@ export class AuthService {
         );
       }
 
-      // Fire and forget email delivery
-      this.mailService
-        .sendEmailVerification(user.email, rawVerificationToken)
-        .catch(() => {});
       return user.id as string;
     });
 
@@ -174,14 +161,6 @@ export class AuthService {
         `Login failed: Account ${user.accountStatus}`,
       );
       throw new UnauthorizedException(`Account is ${user.accountStatus}`);
-    }
-
-    if (
-      user.accountStatus === AccountStatus.PENDING_EMAIL_VERIFICATION &&
-      !user.emailVerified
-    ) {
-      // Enforce verified email restriction if policy demands it.
-      // For now, we allow login but UI restricts features based on accountStatus.
     }
 
     await this.prisma.$transaction(async (tx: any) => {

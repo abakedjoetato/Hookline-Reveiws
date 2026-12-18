@@ -24,6 +24,7 @@ import { splitPayment } from "@platform/config";
 import { ApiIdempotencyStatus, PaymentStatus } from "@platform/database";
 import * as crypto from "crypto";
 import { CHECKOUT_HOLD_MS } from "./artist-limits";
+import { ARTWORK_FILES_SELECT, pickArtworkKey } from "../common/artwork-key";
 
 /** Stripe won't charge less than this. */
 const MIN_CHARGE_CENTS = 50;
@@ -300,12 +301,64 @@ export class SubmissionsService {
       }
 
       // 2. Validate every song: ownership, readiness and storage (Requirement 2)
-      const songs: PreparedSong[] = [];
+      let songs: PreparedSong[] = [];
       const note = cleanHostNote(dto.noteToHost);
       for (const trackId of trackIds) {
         const song = await this.prepareSong(userId, trackId, chosenIdentity, true);
         song.snapshot.userProvidedHostNote = note;
         songs.push(song);
+      }
+
+      // 2b. A song that's already waiting in this live is moved up, never
+      // added a second time (paying for a skip used to leave the free-line
+      // copy in place and add a paid copy).
+      const copies = await this.waitingCopies(liveSessionId, trackIds);
+      const playingCopy = copies.find((c) => c.status === QueueStatus.PLAYING);
+      if (playingCopy) {
+        throw new ConflictException(`"${playingCopy.songName}" is in the host's player right now.`);
+      }
+      // Your waiting songs that ride in this purchase as moved slots
+      let ownMoveIds: string[] = [];
+      if (copies.length) {
+        if (!dto.tierSnapshotId) {
+          throw new ConflictException(
+            `"${copies[0].songName}" is already waiting in this host's queue. To move it up, pick a paid option.`,
+          );
+        }
+        const pickedTier = await this.prisma.livePriorityTierSnapshot.findUnique({
+          where: { id: dto.tierSnapshotId },
+          select: { name: true, priorityRank: true, trackCount: true },
+        });
+        if (pickedTier) {
+          const already = copies.find((c) => c.priorityRank >= pickedTier.priorityRank);
+          if (already) {
+            throw new ConflictException(`"${already.songName}" is already waiting in ${pickedTier.name} or higher.`);
+          }
+        }
+        const onlyThisSong =
+          trackIds.length === 1 && !(dto.boostQueueEntryIds?.length) && !(dto.randomFreeLineCount && dto.randomFreeLineCount > 0);
+        if (onlyThisSong && (pickedTier?.trackCount ?? 1) === 1) {
+          // One song, one-song tier: the same as "Move up" in My Submissions.
+          // From the free line it costs the tier's price; from a cheaper tier, the difference.
+          const moved = await this.upgradeSubmission(
+            userId,
+            copies[0].submissionId,
+            { tierSnapshotId: dto.tierSnapshotId },
+            `${idempotencyKey}:move-up`,
+            "own",
+          );
+          const responseData = { ...moved, movedQueueEntryId: copies[0].queueEntryId };
+          await this.idempotencyService.releaseLock(lock.record!.id, ApiIdempotencyStatus.COMPLETED, responseData);
+          return responseData;
+        }
+        // A multi-song purchase: the waiting songs move into the tier as slots
+        ownMoveIds = copies.map((c) => c.queueEntryId);
+        songs = songs.filter((s) => !copies.some((c) => c.trackId === s.trackId));
+        if (!songs.length) {
+          throw new ConflictException(
+            "All the songs you picked are already waiting in this host's queue. Move each one up from My Submissions, or add a new song too.",
+          );
+        }
       }
 
       const eligibility = await this.eligibilityService.getEligibility(
@@ -463,7 +516,7 @@ export class SubmissionsService {
         // Other slots can lift a song already in the queue, or a random free-line song
         const boostIds = [...new Set(dto.boostQueueEntryIds ?? [])];
         const randomCount = Math.max(0, Math.floor(dto.randomFreeLineCount ?? 0));
-        if (songs.length + boostIds.length + randomCount > tierTrackCount) {
+        if (songs.length + ownMoveIds.length + boostIds.length + randomCount > tierTrackCount) {
           throw new BadRequestException(
             `${tier.name} includes ${tierTrackCount} song${tierTrackCount === 1 ? "" : "s"}`,
           );
@@ -560,6 +613,7 @@ export class SubmissionsService {
           productName: `${tier.name} · ${liveSession.station.stationName}`,
           description: [
             ...songs.map((s) => `"${s.snapshot.songName}" by ${s.snapshot.artistName}`),
+            ...copies.map((c) => `"${c.songName}" (already waiting, moves up)`),
             ...boostTargets.map(
               (b) => `"${b.submission.trackSnapshot?.songName ?? "A queued song"}" by ${b.submission.trackSnapshot?.artistName ?? "another artist"} (from the queue)`,
             ),
@@ -577,7 +631,9 @@ export class SubmissionsService {
             idempotencyKey,
             tierPriceCents: String(tier.priceCents),
             trackCount: String(songs.length),
-            ...(boostIds.length || randomCount ? { boosts: String(boostIds.length + randomCount) } : {}),
+            ...(boostIds.length || randomCount || ownMoveIds.length
+              ? { boosts: String(boostIds.length + ownMoveIds.length + randomCount) }
+              : {}),
             ...(bundleId ? { bundleId } : {}),
           },
         });
@@ -651,7 +707,8 @@ export class SubmissionsService {
 
           // Applied when the payment completes (see priority-boosts.ts)
           const boostRows = [
-            ...boostIds.map((targetQueueEntryId) => ({ kind: "QUEUE_PICK" as const, targetQueueEntryId })),
+            // Your own waiting songs first, then songs picked from the queue
+            ...[...ownMoveIds, ...boostIds].map((targetQueueEntryId) => ({ kind: "QUEUE_PICK" as const, targetQueueEntryId })),
             ...Array.from({ length: randomCount }, () => ({ kind: "RANDOM_FREE_LINE" as const, targetQueueEntryId: null })),
           ];
           if (boostRows.length) {
@@ -690,6 +747,32 @@ export class SubmissionsService {
       );
       throw error;
     }
+  }
+
+  /** Copies of these songs already waiting (or playing) in this live */
+  private async waitingCopies(liveSessionId: string, trackIds: string[]) {
+    const rows = await this.prisma.queueEntry.findMany({
+      where: {
+        liveSessionId,
+        status: { in: [QueueStatus.QUEUED, QueueStatus.NEXT, QueueStatus.PLAYING] },
+        submission: { sourceTrackId: { in: trackIds } },
+      },
+      select: {
+        id: true,
+        status: true,
+        priorityRank: true,
+        submissionId: true,
+        submission: { select: { sourceTrackId: true, trackSnapshot: { select: { songName: true } } } },
+      },
+    });
+    return (rows ?? []).map((r: any) => ({
+      queueEntryId: r.id as string,
+      status: r.status as string,
+      priorityRank: r.priorityRank as number,
+      submissionId: r.submissionId as string,
+      trackId: r.submission?.sourceTrackId as string,
+      songName: (r.submission?.trackSnapshot?.songName as string | undefined) || "That song",
+    }));
   }
 
   /**
@@ -1115,10 +1198,19 @@ export class SubmissionsService {
     // Artwork links for songs still waiting (the ones an artist can change)
     const artworkUrls = new Map<string, string>();
     if (this.storage) {
-      for (const sub of submissions) {
-        const key = sub.trackSnapshot?.artworkS3Key;
-        const waiting = sub.queueEntry && ["QUEUED", "NEXT"].includes(sub.queueEntry.status);
-        if (key && waiting) {
+      const waitingSubs = submissions.filter((sub) => sub.queueEntry && ["QUEUED", "NEXT"].includes(sub.queueEntry.status));
+      const trackArt = waitingSubs.length
+        ? await this.prisma.trackArtwork.findMany({
+            where: { trackId: { in: [...new Set(waitingSubs.map((sub) => sub.sourceTrackId))] } },
+            orderBy: { createdAt: "desc" },
+            select: { trackId: true, ...ARTWORK_FILES_SELECT },
+          })
+        : [];
+      for (const sub of waitingSubs) {
+        const snapKey = sub.trackSnapshot?.artworkS3Key;
+        // Only songs sent with artwork; the web copy once the worker has made it
+        const key = snapKey ? pickArtworkKey(snapKey, trackArt.filter((a) => a.trackId === sub.sourceTrackId)) : null;
+        if (key) {
           const url = await this.storage.createPresignedDownload(key, 60 * 60).catch(() => null);
           if (url) artworkUrls.set(sub.id, url);
         }

@@ -218,9 +218,11 @@ export function Navbar() {
                           Admin
                         </span>
                       )}
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-400">
-                        {user.accountStatus}
-                      </span>
+                      {!["ACTIVE", "PENDING_EMAIL_VERIFICATION"].includes(String(user.accountStatus)) && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-400">
+                          {String(user.accountStatus).replace(/_/g, " ").toLowerCase()}
+                        </span>
+                      )}
                     </div>
                   </div>
 

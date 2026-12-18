@@ -1,3 +1,4 @@
+import { ARTWORK_FILES_SELECT, pickArtworkKey } from "../common/artwork-key";
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
 import { PrismaClient } from "@platform/database";
@@ -337,8 +338,8 @@ export class PublicService {
               select: {
                 artworks: {
                   orderBy: { createdAt: "desc" },
-                  take: 1,
-                  select: { masterObjectKey: true, originalObjectKey: true },
+                  take: 5,
+                  select: ARTWORK_FILES_SELECT,
                 },
               },
             },
@@ -346,8 +347,8 @@ export class PublicService {
         },
       },
     });
-    const art = entry?.submission?.sourceTrack?.artworks?.[0];
-    return entry?.submission?.trackSnapshot?.artworkS3Key || art?.masterObjectKey || art?.originalObjectKey || null;
+    // The web copy of the artwork sent with the song once it's made, else the track's latest
+    return pickArtworkKey(entry?.submission?.trackSnapshot?.artworkS3Key, entry?.submission?.sourceTrack?.artworks ?? []);
   }
 
   /**

@@ -76,6 +76,12 @@ describe("Authentication & Authorization Abstraction", () => {
       expect(isUserActive(activeUser)).toBe(true);
       expect(isUserActive(suspendedUser)).toBe(false);
     });
+
+    it("treats accounts still marked as waiting for email verification as active", () => {
+      const unverifiedHost = { ...activeHost, accountStatus: AccountStatus.PENDING_EMAIL_VERIFICATION, emailVerified: false };
+      expect(isUserActive(unverifiedHost)).toBe(true);
+      expect(isUserHost(unverifiedHost)).toBe(true);
+    });
   });
 
   describe("Permission Resolver", () => {

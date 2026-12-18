@@ -146,7 +146,7 @@ describe("TheQueue Auth API Integration Flows", () => {
     mailService.clear();
   });
 
-  it("should complete full register -> verify -> login -> protected route flow", async () => {
+  it("should complete full register -> login -> protected route flow (no email check)", async () => {
     if (!isDbAvailable) return;
     // 1. Register
     const registerPayload = {
@@ -163,17 +163,10 @@ describe("TheQueue Auth API Integration Flows", () => {
       .send(registerPayload)
       .expect(201);
 
-    // Verify email was sent and capture token
-    expect(mailService.sentEmails.length).toBe(1);
-    const verificationToken = mailService.sentEmails[0].token;
+    // No verification email: the account works straight away
+    expect(mailService.sentEmails.length).toBe(0);
 
-    // 2. Verify Email
-    await request(app.getHttpServer())
-      .post("/api/v1/auth/email-verification/confirm")
-      .send({ token: verificationToken })
-      .expect(201);
-
-    // 3. Login
+    // 2. Login
     const loginRes = await request(app.getHttpServer())
       .post("/api/v1/auth/login")
       .send({
@@ -187,7 +180,7 @@ describe("TheQueue Auth API Integration Flows", () => {
     expect(cookie).toContain("queue_sid=");
     expect(cookie).toContain("HttpOnly");
 
-    // 4. Authenticated Request (/api/v1/auth/me)
+    // 3. Authenticated Request (/api/v1/auth/me)
     const meRes = await request(app.getHttpServer())
       .get("/api/v1/auth/me")
       .set("Cookie", cookie)
@@ -195,10 +188,10 @@ describe("TheQueue Auth API Integration Flows", () => {
 
     expect(meRes.body.user).toHaveProperty("email", "test@example.com");
     expect(meRes.body.user).toHaveProperty("accountStatus", "ACTIVE");
-    expect(meRes.body.user).toHaveProperty("emailVerified", true);
+    expect(meRes.body.user).toHaveProperty("emailVerified", false);
     expect(meRes.body.user.roles).toContain("USER");
 
-    // 5. Logout
+    // 4. Logout
     const logoutRes = await request(app.getHttpServer())
       .post("/api/v1/auth/logout")
       .set("Cookie", cookie)
@@ -207,7 +200,7 @@ describe("TheQueue Auth API Integration Flows", () => {
     const logoutCookie = logoutRes.headers["set-cookie"][0];
     expect(logoutCookie).toContain("Max-Age=0");
 
-    // 6. Rejected after logout
+    // 5. Rejected after logout
     await request(app.getHttpServer())
       .get("/api/v1/auth/me")
       .set("Cookie", cookie) // Send the old cookie
@@ -228,13 +221,6 @@ describe("TheQueue Auth API Integration Flows", () => {
         acceptTerms: true,
       })
       .expect(201);
-
-    const vToken = mailService.sentEmails.find((e) =>
-      e.subject.includes("Verify"),
-    )?.token;
-    await request(app.getHttpServer())
-      .post("/api/v1/auth/email-verification/confirm")
-      .send({ token: vToken });
 
     // 2. Login
     const loginRes = await request(app.getHttpServer())
@@ -275,7 +261,7 @@ describe("TheQueue Auth API Integration Flows", () => {
 
   it("should prevent login for banned accounts", async () => {
     if (!isDbAvailable) return;
-    // Setup and verify
+    // Setup
     await request(app.getHttpServer()).post("/api/v1/auth/register").send({
       email: "banned@example.com",
       username: "banneduser",
@@ -284,11 +270,6 @@ describe("TheQueue Auth API Integration Flows", () => {
       passwordConfirmation: "StrongPassword!123",
       acceptTerms: true,
     });
-
-    const vToken = mailService.sentEmails[0].token;
-    await request(app.getHttpServer())
-      .post("/api/v1/auth/email-verification/confirm")
-      .send({ token: vToken });
 
     // Manually ban them
     const user = await prisma.user.findUnique({

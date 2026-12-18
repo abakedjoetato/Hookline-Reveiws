@@ -93,19 +93,23 @@ export function isUserAdmin(user: AuthenticatedUser): boolean {
   return (
     (user.roles.includes(Role.OWNER_ADMIN) ||
       user.roles.includes(Role.MODERATOR)) &&
-    user.accountStatus === AccountStatus.ACTIVE
+    isUserActive(user)
   );
 }
 
 export function isUserHost(user: AuthenticatedUser): boolean {
-  return (
-    user.roles.includes(Role.HOST) &&
-    user.accountStatus === AccountStatus.ACTIVE
-  );
+  return user.roles.includes(Role.HOST) && isUserActive(user);
 }
 
+/**
+ * Email verification isn't required, so accounts made before that change
+ * (still marked as waiting for verification) count as active too.
+ */
 export function isUserActive(user: AuthenticatedUser): boolean {
-  return user.accountStatus === AccountStatus.ACTIVE;
+  return (
+    user.accountStatus === AccountStatus.ACTIVE ||
+    user.accountStatus === AccountStatus.PENDING_EMAIL_VERIFICATION
+  );
 }
 
 export function hasPermission(

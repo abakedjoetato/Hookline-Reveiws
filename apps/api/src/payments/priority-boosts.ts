@@ -38,7 +38,10 @@ export async function applyPriorityBoosts(
 
     let entry: any;
     if (boost.kind === "QUEUE_PICK") {
-      entry = await tx.queueEntry.findUnique({ where: { id: boost.targetQueueEntryId }, include: { submission: true } });
+      entry = await tx.queueEntry.findUnique({
+        where: { id: boost.targetQueueEntryId },
+        include: { submission: { include: OWNERSHIP_INCLUDE } },
+      });
       if (!entry || entry.liveSessionId !== boost.liveSessionId || !WAITING.includes(entry.status)) {
         await skip("The song had already played or left the queue");
         continue;
@@ -97,7 +100,12 @@ export async function applyPriorityBoosts(
       actingUserId: boost.buyerUserId,
       eventType: "TIER_UPGRADE",
       newState: entry.status,
-      reason: boost.kind === "QUEUE_PICK" ? "Boosted by another person's priority purchase" : "Picked at random from the free line by a priority purchase",
+      reason:
+        boost.kind !== "QUEUE_PICK"
+          ? "Picked at random from the free line by a priority purchase"
+          : entry.submission && ownsSong(boost.buyerUserId, entry.submission)
+            ? "Moved up by the artist's own priority purchase"
+            : "Boosted by another person's priority purchase",
     });
     moved += 1;
   }
