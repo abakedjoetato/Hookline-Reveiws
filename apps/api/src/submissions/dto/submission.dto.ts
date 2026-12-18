@@ -32,6 +32,9 @@ export interface TierEligibilityInfo {
   colorSlot?: string;
   /** Songs included for one payment (1 for the free line). */
   trackCount: number;
+  /** The normal price while a skip sale is on (priceCents is the sale price) */
+  regularPriceCents?: number;
+  saleEndsAt?: string;
 }
 
 export interface SubmissionEligibilityResponse {

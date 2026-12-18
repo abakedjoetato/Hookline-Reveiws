@@ -67,7 +67,8 @@ describe("SubmissionsService", () => {
       create: vi.fn().mockResolvedValue({ id: "qe_1" }),
       findMany: vi.fn().mockResolvedValue([]),
     },
-    payment: { create: vi.fn() },
+    payment: { create: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), findUnique: vi.fn().mockResolvedValue(null) },
+    submissionUpgrade: { findFirst: vi.fn().mockResolvedValue(null) },
     stationBlockedUser: { findUnique: vi.fn().mockResolvedValue(null) },
     liveSession: {
       findUnique: vi.fn().mockResolvedValue({
@@ -320,6 +321,48 @@ describe("SubmissionsService", () => {
       ],
       artistLimits: { maxActive: null, maxTotal: null, activeCount: 0, totalCount: 0, remaining: null, appliesToPaid: false },
     };
+
+    beforeEach(() => {
+      (mockPrisma as any).priorityBoost = { createMany: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) };
+      (mockPrisma as any).submissionUpgrade = { findFirst: vi.fn().mockResolvedValue(null) };
+      (mockPrisma as any).payment.findFirst = vi.fn().mockResolvedValue(null);
+    });
+
+    it("prices a move up to a tier on sale from its sale price", async () => {
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(
+        queuedSong({ isPriority: false, priorityTierSnapshot: null }),
+      );
+      mockEligibilityService.getEligibility.mockResolvedValue({
+        ...tiers,
+        priorityTiers: tiers.priorityTiers.map((t) =>
+          t.tierSnapshotId === "ts_15" ? { ...t, priceCents: 750, regularPriceCents: 1500, saleEndsAt: "2026-12-18T13:00:00.000Z" } : t,
+        ),
+      });
+      const res = await service.getUpgradeOptions("user_1", "sub_1");
+      const option = res.options.find((o) => o.tierSnapshotId === "ts_15")!;
+      expect(option.costCents).toBe(750);
+      expect(option.regularPriceCents).toBe(1500);
+    });
+
+    it("counts a song bought in a skip sale at what was paid, not the full tier price", async () => {
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(queuedSong({ bundleId: null, queueEntry: { id: "qe_1", status: "QUEUED" } }));
+      (mockPrisma as any).payment.findFirst = vi.fn().mockResolvedValue({
+        grossAmountCents: 500,
+        submission: { priorityTierSnapshot: { trackCount: 1 } },
+      });
+      mockEligibilityService.getEligibility.mockResolvedValue(tiers);
+      const res = await service.getUpgradeOptions("user_1", "sub_1");
+      expect(res.currentTier?.valueCents).toBe(500);
+      expect(res.options.find((o) => o.tierSnapshotId === "ts_15")?.costCents).toBe(1000);
+    });
+
+    it("counts a moved-up song at its running total", async () => {
+      mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(queuedSong({ queueEntry: { id: "qe_1", status: "QUEUED" } }));
+      (mockPrisma as any).submissionUpgrade.findFirst = vi.fn().mockResolvedValue({ newTotalPaidCents: 600 });
+      mockEligibilityService.getEligibility.mockResolvedValue(tiers);
+      const res = await service.getUpgradeOptions("user_1", "sub_1");
+      expect(res.currentTier?.valueCents).toBe(600);
+    });
 
     it("offers only one-song tiers worth more, priced as the difference", async () => {
       mockPrisma.submission.findUnique = vi.fn().mockResolvedValue(queuedSong());

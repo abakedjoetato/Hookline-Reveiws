@@ -577,6 +577,10 @@ export class ApiClient {
     removeRating: (hostname: string) =>
       this.delete<import("@platform/types").MyHostRating>(`/stations/${hostname}/rating`),
 
+    /** A skip sale the host is running right now (null when there isn't one) */
+    getSkipSale: (hostname: string) =>
+      this.get<import("@platform/types").PublicSkipSale | null>(`/stations/${hostname}/skip-sale`),
+
     /** Names only; enabled=false when the host hid the list */
     getTopSupporters: (hostname: string) =>
       this.get<import("@platform/types").TopSupportersResponse>(`/stations/${hostname}/top-supporters`),
@@ -715,6 +719,15 @@ export class ApiClient {
 
     getPriorityTiers: () =>
       this.get<import("@platform/types").StationPriorityTier[]>("/host/station/tiers"),
+
+    /** The running skip sale (if any) and each tier's sale price */
+    getSkipSale: () => this.get<import("@platform/types").HostSkipSaleStatus>("/host/station/skip-sale"),
+
+    /** Start a skip sale now (replaces a running one). amount: percent off, or cents off */
+    startSkipSale: (data: { kind: "PERCENT" | "AMOUNT"; amount: number; durationMinutes: number; tierIds: string[] }) =>
+      this.put<import("@platform/types").HostSkipSaleStatus>("/host/station/skip-sale", data),
+
+    endSkipSale: () => this.delete<import("@platform/types").HostSkipSaleStatus>("/host/station/skip-sale"),
 
     createPriorityTier: (data: import("@platform/types").CreateStationPriorityTierDto) =>
       this.post<import("@platform/types").StationPriorityTier>("/host/station/tiers", data),

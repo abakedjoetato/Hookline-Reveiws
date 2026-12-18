@@ -29,6 +29,7 @@ import { TrackUploader } from "./TrackUploader";
 import { NO_SLOTS, PrioritySlotsPicker, type SlotPick } from "./PrioritySlotsPicker";
 import { detectArtistLinkPlatform } from "@platform/validation";
 import { goToCheckout } from "@/lib/checkout";
+import { SaleTag } from "@/components/SkipSale";
 
 
 /** Plain-language reason a line can't be used right now. */
@@ -858,6 +859,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                                 <Sparkles className="h-3 w-3" /> Priority Rank{" "}
                                 {tier.priorityRank}
                               </Badge>
+                              {tier.regularPriceCents && <SaleTag endsAt={tier.saleEndsAt} />}
                             </div>
                             <p className="text-xs text-zinc-400 mt-0.5">
                               {(tier.trackCount ?? 1) > 1
@@ -867,6 +869,11 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                           </div>
                         </div>
                         <span className="text-right">
+                          {tier.regularPriceCents && !moveUpOption(tier) && (
+                            <s className="block text-[11px] font-semibold text-zinc-500">
+                              {formatCents(tier.regularPriceCents)}
+                            </s>
+                          )}
                           <span className="block text-base font-extrabold text-violet-400">
                             {formatCents(tierPrice(tier))}
                           </span>

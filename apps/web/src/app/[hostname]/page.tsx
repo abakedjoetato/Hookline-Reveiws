@@ -33,6 +33,7 @@ import { SubmissionModal } from "@/components/SubmissionModal";
 import { QueuePositionPill } from "@/components/QueuePositionPill";
 import { useAuth } from "@/providers/AuthProvider";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
+import { SkipSaleBanner } from "@/components/SkipSale";
 import { RateHostCard } from "@/components/RateHostCard";
 import { FollowButton } from "@/components/follows/FollowButton";
 import { ScheduleCard } from "@/components/follows/ScheduleCard";
@@ -382,6 +383,13 @@ export default function StationVanityPage() {
               {boostNotice}
             </p>
           )}
+
+          {/* A skip sale the host is running: sale prices and time left */}
+          <SkipSaleBanner
+            hostname={station.slug}
+            initial={station.skipSale}
+            onSubmit={isLive && liveSession?.submissionsOpen ? () => setIsSubmissionModalOpen(true) : undefined}
+          />
 
           {/* Your own songs in this live: place in line and rough wait */}
           {isLive && myPositions.length > 0 && (
