@@ -32,11 +32,13 @@ import {
   Repeat,
   MessageSquareQuote,
   Flag,
+  RotateCcw,
 } from "lucide-react";
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
 import { SongArt } from "@/components/SongArt";
 import { useTheme } from "@/providers/ThemeProvider";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
+import { CARD_SIZES, type CardSize } from "./useConsoleLayout";
 
 export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority" | "requeue" | "report";
 
@@ -55,6 +57,11 @@ interface QueuePanelProps {
   onClearHistory?: () => void;
   /** Move a waiting song within its tier (drag and drop, or the menu) */
   onReorder?: (entry: HostQueueEntry, intent: ReorderIntent, target?: HostQueueEntry) => void;
+  /** How much each card shows; the host picks it */
+  cardSize?: CardSize;
+  onCardSizeChange?: (size: CardSize) => void;
+  /** Shown when the host has dragged the column widths */
+  onResetWidths?: () => void;
 }
 
 export type ReorderIntent = "BEFORE" | "AFTER" | "TOP" | "BOTTOM";
@@ -79,6 +86,9 @@ export function QueuePanel({
   onOpenFreeSkipSettings,
   onClearHistory,
   onReorder,
+  cardSize = "small",
+  onCardSizeChange,
+  onResetWidths,
 }: QueuePanelProps) {
   // Drag and drop: songs move within their own tier only
   const [dragId, setDragId] = React.useState<string | null>(null);
@@ -117,6 +127,19 @@ export function QueuePanel({
         <TabButton active={tab === "history"} onClick={() => setTab("history")}>
           <History className="h-3.5 w-3.5" /> History
         </TabButton>
+        <div className="ml-auto flex items-center gap-1 pb-1.5">
+          {onResetWidths && (
+            <button
+              type="button"
+              onClick={onResetWidths}
+              title="Put the column widths back to normal"
+              className="hidden lg:inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-semibold text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+            >
+              <RotateCcw className="h-3 w-3" /> Widths
+            </button>
+          )}
+          {onCardSizeChange && <CardSizePicker value={cardSize} onChange={onCardSizeChange} />}
+        </div>
       </div>
 
       {/* Tab actions */}
@@ -176,7 +199,7 @@ export function QueuePanel({
       </div>
 
       {/* List */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-1.5">
+      <div className={`flex-1 min-h-0 overflow-y-auto px-3 pb-3 ${cardSize === "small" ? "space-y-1" : "space-y-1.5"}`}>
         {!isLive ? (
           <EmptyState
             icon={<Radio className="h-6 w-6" />}
@@ -203,13 +226,14 @@ export function QueuePanel({
           />
         ) : (
           <>
-          {tab === "queue" && playing && !q && <NowPlayingRow entry={playing} />}
+          {tab === "queue" && playing && !q && <NowPlayingRow entry={playing} size={cardSize} />}
           {rows.map((entry, index) =>
             tab === "queue" ? (
               <QueueRow
                 key={entry.id}
                 entry={entry}
                 position={index + 1}
+                size={cardSize}
                 busyKey={busyKey}
                 onAction={onAction}
                 tierSiblings={rows.filter((e) => e.priorityRank === entry.priorityRank)}
@@ -251,7 +275,7 @@ export function QueuePanel({
                 }
               />
             ) : (
-              <HistoryRow key={entry.id} entry={entry} isLive={isLive} busyKey={busyKey} onAction={onAction} />
+              <HistoryRow key={entry.id} entry={entry} size={cardSize} isLive={isLive} busyKey={busyKey} onAction={onAction} />
             ),
           )}
           </>
@@ -286,6 +310,30 @@ function TabButton({
   );
 }
 
+/** Small, Medium or Large song cards */
+function CardSizePicker({ value, onChange }: { value: CardSize; onChange: (size: CardSize) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Card size" className="inline-flex items-center rounded-md border border-zinc-800 bg-zinc-900 p-0.5">
+      {CARD_SIZES.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          role="radio"
+          aria-checked={value === s.id}
+          aria-label={`${s.label} cards`}
+          title={`${s.label} cards: ${s.hint}`}
+          onClick={() => onChange(s.id)}
+          className={`h-7 min-w-7 px-1.5 rounded text-[11px] font-bold transition-colors ${
+            value === s.id ? "bg-violet-600 text-white" : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+          }`}
+        >
+          {s.label.slice(0, 1)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function EmptyState({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
     <div className="flex flex-col items-center text-center gap-2 py-14 px-4 text-zinc-500">
@@ -316,9 +364,11 @@ function QueueRow({
   tierSiblings,
   onReorder,
   drag,
+  size,
 }: {
   entry: HostQueueEntry;
   position: number;
+  size: CardSize;
   busyKey: string | null;
   onAction: (action: QueueAction, entry: HostQueueEntry) => void;
   tierSiblings: HostQueueEntry[];
@@ -347,6 +397,29 @@ function QueueRow({
           { divider: true } as MenuItem,
         ]
       : [];
+
+  const menuItems: MenuItem[] = [
+    { label: "Play now", hint: "Load into the player", icon: <Play className="h-3.5 w-3.5" />, onSelect: () => onAction("load", entry) },
+    ...(!isNext
+      ? [{ label: "Make next up", hint: "Play after the current song", icon: <ArrowUpToLine className="h-3.5 w-3.5" />, onSelect: () => onAction("next", entry) }]
+      : []),
+    ...moveItems,
+    { label: "Change priority", hint: "Move to another tier", icon: <ArrowUpDown className="h-3.5 w-3.5" />, onSelect: () => onAction("priority", entry) },
+    { label: "Mark played", hint: "Send to history as played", icon: <CheckCircle2 className="h-3.5 w-3.5" />, onSelect: () => onAction("complete", entry) },
+    { label: "Skip", hint: "Send to history as skipped", icon: <SkipForward className="h-3.5 w-3.5" />, onSelect: () => onAction("skip", entry) },
+    { divider: true },
+    { label: "Remove from queue", icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("remove", entry) },
+    { label: `Block ${entry.submitterName}`, hint: "Stop them submitting to you", icon: <Ban className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("block", entry) },
+    { label: "Report song", hint: "Flag it for TheQueue's team", icon: <Flag className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("report", entry) },
+  ];
+  const menu = (compact: boolean) => (
+    <RowMenu
+      busy={Boolean(busyKey?.endsWith(`:${entry.id}`))}
+      compact={compact}
+      label={`Actions for ${entry.songName}`}
+      items={menuItems}
+    />
+  );
 
   const tint = entry.isPriority ? tierHex(entry.colorSlot) : null;
   return (
@@ -380,8 +453,8 @@ function QueueRow({
         window.getSelection()?.removeAllRanges();
         onAction("load", entry);
       }}
-      title="Double-click to play now"
-      className={`group relative rounded-lg border p-2.5 transition-[colors,opacity] cursor-pointer select-none ${
+      title={size === "small" ? smallTitle(entry) : "Double-click to play now"}
+      className={`group relative rounded-lg border ${CARD_PAD[size]} transition-[colors,opacity] cursor-pointer select-none ${
         drag?.dragging ? "opacity-40" : drag?.blocked ? "opacity-50" : ""
       } ${
         drag?.dropPos === "before"
@@ -407,121 +480,214 @@ function QueueRow({
           : undefined
       }
     >
-      <div className="flex items-start gap-2.5">
-        <span
-          className={`mt-0.5 h-7 w-7 shrink-0 rounded-md flex items-center justify-center text-[11px] font-mono font-bold ${
-            isNext ? "bg-violet-600 text-white" : "bg-zinc-800 text-zinc-400"
-          }`}
-        >
-          {position}
-        </span>
-        {drag && (
-          <GripVertical
-            className="hidden lg:block mt-1.5 -ml-1.5 h-4 w-4 shrink-0 text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing"
-            aria-hidden
-          />
-        )}
-        <QueueThumb entry={entry} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
-            {entry.explicitContent && (
-              <span className="text-[9px] font-bold px-1 rounded bg-zinc-700 text-zinc-200" title="Explicit">
-                E
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-zinc-400 truncate">
-            {entry.artistName}
-            <span className="text-zinc-600"> · from {entry.submitterName}</span>
-          </p>
-          {entry.artistNote && (
-            <p className="mt-1 flex items-start gap-1 text-[11px] text-zinc-400 italic" title={entry.artistNote}>
-              <MessageSquareQuote className="h-3 w-3 mt-px shrink-0 not-italic text-violet-300" />
-              <span className="line-clamp-1 break-all">{entry.artistNote}</span>
-            </p>
+      {size === "small" ? (
+        // Small: one line of text per song so about 10 fit on screen
+        <div className="flex items-center gap-2">
+          <PositionBadge position={position} isNext={isNext} small />
+          {drag && (
+            <GripVertical
+              className="hidden lg:block -ml-1 h-3.5 w-3.5 shrink-0 text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing"
+              aria-hidden
+            />
           )}
-          <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-            {isNext && (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">
-                NEXT UP
-              </span>
-            )}
-            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
-              {entry.tierName || (entry.isPriority ? "Priority" : "Free Line")}
-            </span>
-            {entry.songChangedAt && (
-              <span
-                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
-                title={`The artist changed the song or artwork ${new Date(entry.songChangedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
-              >
-                <Repeat className="h-3 w-3 shrink-0" /> Changed by artist
-              </span>
-            )}
-            {entry.boostedBy && (
-              <span
-                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-200 max-w-[14rem]"
-                title={
-                  entry.boostedBy.random
-                    ? `${entry.boostedBy.byName} paid for a priority slot that picked this song at random from the free line`
-                    : `${entry.boostedBy.byName} paid to move this song up (it isn't their song)`
-                }
-              >
-                {entry.boostedBy.random ? <Dices className="h-3 w-3 shrink-0" /> : <Rocket className="h-3 w-3 shrink-0" />}
-                <span className="truncate">
-                  {entry.boostedBy.random ? "Boosted at random by " : "Boosted by "}
-                  {entry.boostedBy.byName}
-                </span>
-              </span>
-            )}
-            {entry.freeSkip && (
-              <span
-                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
-                title="Moved up for free with Free skip"
-              >
-                <Gift className="h-3 w-3 shrink-0" /> Free skip
-              </span>
-            )}
-            {entry.hostGrant && (
-              <span
-                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-emerald-600/40 bg-emerald-500/10 text-emerald-300 max-w-[12rem]"
-                title={entry.hostGrant.note ? `Paid outside TheQueue: ${entry.hostGrant.note}` : "Paid outside TheQueue"}
-              >
-                <HandCoins className="h-3 w-3 shrink-0" />
-                <span className="truncate">{entry.hostGrant.note || "Paid outside"}</span>
-              </span>
-            )}
-            <TrackLinkChip url={entry.externalUrl} size="xs" />
-            <ArtistLinkChip url={entry.spotifyUrl} artistName={entry.artistName} size="xs" />
+          <QueueThumb entry={entry} size="h-8 w-8" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1 min-w-0">
+              <p className="text-[13px] font-semibold leading-tight text-zinc-100 truncate">{entry.songName}</p>
+              {entry.explicitContent && <ExplicitMark />}
+              <BadgeIcons entry={entry} />
+            </div>
+            <p className="text-[11px] leading-tight text-zinc-400 truncate">
+              {entry.artistName}
+              <span className="text-zinc-600"> · from {entry.submitterName}</span>
+            </p>
           </div>
+          <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0">
+            {formatDuration(entry.durationSeconds)}
+          </span>
+          {menu(true)}
         </div>
-        <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0 mt-0.5">
-          {formatDuration(entry.durationSeconds)}
-        </span>
-      </div>
+      ) : (
+        <>
+          <div className="flex items-start gap-2.5">
+            <PositionBadge position={position} isNext={isNext} />
+            {drag && (
+              <GripVertical
+                className="hidden lg:block mt-1.5 -ml-1.5 h-4 w-4 shrink-0 text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing"
+                aria-hidden
+              />
+            )}
+            <QueueThumb entry={entry} size={size === "large" ? "h-12 w-12" : "h-10 w-10"} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
+                {entry.explicitContent && <ExplicitMark />}
+              </div>
+              <p className="text-xs text-zinc-400 truncate">
+                {entry.artistName}
+                <span className="text-zinc-600"> · from {entry.submitterName}</span>
+              </p>
+              {entry.artistNote && (
+                <p className="mt-1 flex items-start gap-1 text-[11px] text-zinc-400 italic" title={entry.artistNote}>
+                  <MessageSquareQuote className="h-3 w-3 mt-px shrink-0 not-italic text-violet-300" />
+                  <span className={`${size === "large" ? "line-clamp-2" : "line-clamp-1"} break-all`}>{entry.artistNote}</span>
+                </p>
+              )}
+              <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                {isNext && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">
+                    NEXT UP
+                  </span>
+                )}
+                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
+                  {entry.tierName || (entry.isPriority ? "Priority" : "Free Line")}
+                </span>
+                {entry.songChangedAt && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
+                    title={changedTitle(entry.songChangedAt)}
+                  >
+                    <Repeat className="h-3 w-3 shrink-0" /> Changed by artist
+                  </span>
+                )}
+                {entry.boostedBy && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-200 max-w-[14rem]"
+                    title={boostTitle(entry.boostedBy)}
+                  >
+                    {entry.boostedBy.random ? <Dices className="h-3 w-3 shrink-0" /> : <Rocket className="h-3 w-3 shrink-0" />}
+                    <span className="truncate">
+                      {entry.boostedBy.random ? "Boosted at random by " : "Boosted by "}
+                      {entry.boostedBy.byName}
+                    </span>
+                  </span>
+                )}
+                {entry.freeSkip && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
+                    title="Moved up for free with Free skip"
+                  >
+                    <Gift className="h-3 w-3 shrink-0" /> Free skip
+                  </span>
+                )}
+                {entry.hostGrant && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-emerald-600/40 bg-emerald-500/10 text-emerald-300 max-w-[12rem]"
+                    title={grantTitle(entry.hostGrant.note)}
+                  >
+                    <HandCoins className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{entry.hostGrant.note || "Paid outside"}</span>
+                  </span>
+                )}
+                <TrackLinkChip url={entry.externalUrl} size="xs" />
+                <ArtistLinkChip url={entry.spotifyUrl} artistName={entry.artistName} size="xs" />
+              </div>
+            </div>
+            <div className="shrink-0 flex flex-col items-end gap-1.5">
+              <span className="text-[11px] font-mono text-zinc-500 tabular-nums mt-0.5">
+                {formatDuration(entry.durationSeconds)}
+              </span>
+              {size === "medium" && menu(true)}
+            </div>
+          </div>
 
-      {/* Actions: one menu with plain-text options */}
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-[10px] text-zinc-600 hidden lg:inline">Double-click to play · drag to reorder</span>
-        <RowMenu
-          busy={Boolean(busyKey?.endsWith(`:${entry.id}`))}
-          items={[
-            { label: "Play now", hint: "Load into the player", icon: <Play className="h-3.5 w-3.5" />, onSelect: () => onAction("load", entry) },
-            ...(!isNext
-              ? [{ label: "Make next up", hint: "Play after the current song", icon: <ArrowUpToLine className="h-3.5 w-3.5" />, onSelect: () => onAction("next", entry) }]
-              : []),
-            ...moveItems,
-            { label: "Change priority", hint: "Move to another tier", icon: <ArrowUpDown className="h-3.5 w-3.5" />, onSelect: () => onAction("priority", entry) },
-            { label: "Mark played", hint: "Send to history as played", icon: <CheckCircle2 className="h-3.5 w-3.5" />, onSelect: () => onAction("complete", entry) },
-            { label: "Skip", hint: "Send to history as skipped", icon: <SkipForward className="h-3.5 w-3.5" />, onSelect: () => onAction("skip", entry) },
-            { divider: true },
-            { label: "Remove from queue", icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("remove", entry) },
-            { label: `Block ${entry.submitterName}`, hint: "Stop them submitting to you", icon: <Ban className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("block", entry) },
-            { label: "Report song", hint: "Flag it for TheQueue's team", icon: <Flag className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("report", entry) },
-          ]}
-        />
-      </div>
+          {size === "large" && (
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span className="text-[10px] text-zinc-600 hidden lg:inline">Double-click to play · drag to reorder</span>
+              {menu(false)}
+            </div>
+          )}
+        </>
+      )}
     </article>
+  );
+}
+
+/** Padding around a song card at each size */
+const CARD_PAD: Record<CardSize, string> = { small: "px-2 py-1.5", medium: "p-2", large: "p-2.5" };
+
+function PositionBadge({ position, isNext, small = false }: { position: number; isNext: boolean; small?: boolean }) {
+  return (
+    <span
+      title={isNext ? "Next up" : undefined}
+      className={`shrink-0 rounded-md flex items-center justify-center font-mono font-bold ${
+        small ? "h-6 w-6 text-[10px]" : "mt-0.5 h-7 w-7 text-[11px]"
+      } ${isNext ? "bg-violet-600 text-white" : "bg-zinc-800 text-zinc-400"}`}
+    >
+      {position}
+    </span>
+  );
+}
+
+function ExplicitMark() {
+  return (
+    <span className="shrink-0 text-[9px] font-bold px-1 rounded bg-zinc-700 text-zinc-200" title="Explicit">
+      E
+    </span>
+  );
+}
+
+function changedTitle(at: string | Date) {
+  return `The artist changed the song or artwork ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+
+function boostTitle(b: NonNullable<HostQueueEntry["boostedBy"]>) {
+  return b.random
+    ? `${b.byName} paid for a priority slot that picked this song at random from the free line`
+    : `${b.byName} paid to move this song up (it isn't their song)`;
+}
+
+function grantTitle(note?: string | null) {
+  return note ? `Paid outside TheQueue: ${note}` : "Paid outside TheQueue";
+}
+
+/** Hover text for a small card, since it leaves the tier and badges off */
+function smallTitle(entry: HostQueueEntry) {
+  const tier = entry.tierName || (entry.isPriority ? "Priority" : "Free Line");
+  return [
+    `${entry.songName} by ${entry.artistName}`,
+    `${tier}${entry.status === "NEXT" ? " · Next up" : ""}`,
+    entry.artistNote ? `Note: ${entry.artistNote}` : null,
+    "Double-click to play now",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** The badges as small icons, for small cards */
+function BadgeIcons({ entry }: { entry: HostQueueEntry }) {
+  return (
+    <>
+      {entry.artistNote && (
+        <span className="shrink-0 text-violet-300" title={`Artist note: ${entry.artistNote}`}>
+          <MessageSquareQuote className="h-3 w-3" aria-label="Has an artist note" />
+        </span>
+      )}
+      {entry.songChangedAt && (
+        <span className="shrink-0 text-sky-300" title={changedTitle(entry.songChangedAt)}>
+          <Repeat className="h-3 w-3" aria-label="Changed by artist" />
+        </span>
+      )}
+      {entry.boostedBy && (
+        <span className="shrink-0 text-fuchsia-300" title={boostTitle(entry.boostedBy)}>
+          {entry.boostedBy.random ? (
+            <Dices className="h-3 w-3" aria-label={`Boosted at random by ${entry.boostedBy.byName}`} />
+          ) : (
+            <Rocket className="h-3 w-3" aria-label={`Boosted by ${entry.boostedBy.byName}`} />
+          )}
+        </span>
+      )}
+      {entry.freeSkip && (
+        <span className="shrink-0 text-sky-300" title="Moved up for free with Free skip">
+          <Gift className="h-3 w-3" aria-label="Free skip" />
+        </span>
+      )}
+      {entry.hostGrant && (
+        <span className="shrink-0 text-emerald-300" title={grantTitle(entry.hostGrant.note)}>
+          <HandCoins className="h-3 w-3" aria-label="Paid outside TheQueue" />
+        </span>
+      )}
+    </>
   );
 }
 
@@ -533,7 +699,18 @@ type MenuItem =
  * A row's actions as a dropdown of plain-text options. The menu is fixed to
  * the viewport so the scrolling queue never clips it.
  */
-function RowMenu({ items, busy }: { items: MenuItem[]; busy: boolean }) {
+function RowMenu({
+  items,
+  busy,
+  compact = false,
+  label = "Actions",
+}: {
+  items: MenuItem[];
+  busy: boolean;
+  /** Just the arrow, for small cards */
+  compact?: boolean;
+  label?: string;
+}) {
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState<{ top: number; right: number; up: boolean }>({ top: 0, right: 0, up: false });
   const buttonRef = React.useRef<HTMLButtonElement>(null);
@@ -591,15 +768,27 @@ function RowMenu({ items, busy }: { items: MenuItem[]; busy: boolean }) {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={compact ? label : undefined}
+        title={compact ? "Actions" : undefined}
         disabled={busy}
         onClick={() => setOpen((o) => !o)}
-        className={`inline-flex items-center gap-1.5 h-8 lg:h-7 pl-2.5 pr-2 rounded-md text-[11px] font-semibold transition-colors disabled:opacity-50 ${
-          open ? "bg-violet-600 text-white" : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
-        }`}
+        className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+          compact ? "h-8 w-8 lg:h-7 lg:w-7" : "h-8 lg:h-7 pl-2.5 pr-2"
+        } ${open ? "bg-violet-600 text-white" : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"}`}
       >
-        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-        Actions
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+        {compact ? (
+          busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+          )
+        ) : (
+          <>
+            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+            Actions
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+          </>
+        )}
       </button>
       {open && (
         <div
@@ -646,13 +835,38 @@ function RowMenu({ items, busy }: { items: MenuItem[]; busy: boolean }) {
 }
 
 /** The song loaded in the player, pinned at the top of the queue. */
-function NowPlayingRow({ entry }: { entry: HostQueueEntry }) {
+function NowPlayingRow({ entry, size }: { entry: HostQueueEntry; size: CardSize }) {
+  const tier = entry.tierName || (entry.isPriority ? "Priority" : "Free Line");
+  if (size === "small") {
+    return (
+      <article
+        className="qt-scan rounded-lg border border-violet-400/50 bg-gradient-to-r from-violet-600/20 to-violet-400/5 px-2 py-1.5 flex items-center gap-2 glow-sm"
+        aria-label="Now playing"
+        title={`Now playing · ${tier}`}
+      >
+        <span className="h-6 w-6 shrink-0 rounded-md bg-violet-600/30 text-violet-200 flex items-center justify-center">
+          <AudioLines className="h-3.5 w-3.5" />
+        </span>
+        <QueueThumb entry={entry} size="h-8 w-8" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-semibold leading-tight text-zinc-100 truncate">{entry.songName}</p>
+          <p className="text-[11px] leading-tight text-zinc-400 truncate">
+            <span className="font-bold text-violet-200">Now playing</span> · {entry.artistName}
+            <span className="text-zinc-600"> · from {entry.submitterName}</span>
+          </p>
+        </div>
+        <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0">
+          {formatDuration(entry.durationSeconds)}
+        </span>
+      </article>
+    );
+  }
   return (
     <article className="qt-scan rounded-lg border border-violet-400/50 bg-gradient-to-r from-violet-600/20 to-violet-400/5 p-2.5 flex items-start gap-2.5 glow-sm" aria-label="Now playing">
       <span className="mt-0.5 h-7 w-7 shrink-0 rounded-md bg-violet-600/30 text-violet-200 flex items-center justify-center">
         <AudioLines className="h-4 w-4" />
       </span>
-      <QueueThumb entry={entry} />
+      <QueueThumb entry={entry} size={size === "large" ? "h-12 w-12" : "h-10 w-10"} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
         <p className="text-xs text-zinc-400 truncate">
@@ -669,7 +883,7 @@ function NowPlayingRow({ entry }: { entry: HostQueueEntry }) {
             </span>
           </span>
           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
-            {entry.tierName || (entry.isPriority ? "Priority" : "Free Line")}
+            {tier}
           </span>
         </div>
       </div>
@@ -684,11 +898,13 @@ const REQUEUEABLE = ["MOVED_TO_HISTORY", "COMPLETED", "SKIPPED", "REMOVED"];
 
 function HistoryRow({
   entry,
+  size,
   isLive,
   busyKey,
   onAction,
 }: {
   entry: HostQueueEntry;
+  size: CardSize;
   isLive: boolean;
   busyKey: string | null;
   onAction: (action: QueueAction, entry: HostQueueEntry) => void;
@@ -696,9 +912,35 @@ function HistoryRow({
   const label = HISTORY_LABEL[entry.status] ?? { text: entry.status, className: "text-zinc-400" };
   const canRequeue = isLive && REQUEUEABLE.includes(entry.status);
   const busy = busyKey === `requeue:${entry.id}`;
+  if (size === "small") {
+    return (
+      <article className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 px-2 py-1.5 flex items-center gap-2">
+        <QueueThumb entry={entry} size="h-8 w-8" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium leading-tight text-zinc-200 truncate">{entry.songName}</p>
+          <p className="text-[11px] leading-tight text-zinc-500 truncate">
+            <span className={`font-semibold ${label.className}`}>{label.text}</span> {timeAgo(entry.endedAt)} · {entry.artistName} · from{" "}
+            {entry.submitterName}
+          </p>
+        </div>
+        {canRequeue && (
+          <button
+            type="button"
+            onClick={() => onAction("requeue", entry)}
+            disabled={busy}
+            aria-label={`Put ${entry.songName} back in the queue`}
+            title="Back to queue"
+            className="shrink-0 inline-flex items-center justify-center h-8 w-8 lg:h-7 lg:w-7 rounded-md text-zinc-200 bg-zinc-800 hover:bg-violet-600 hover:text-white transition-colors disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />}
+          </button>
+        )}
+      </article>
+    );
+  }
   return (
     <article className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 p-2.5 flex items-start gap-2.5">
-      <QueueThumb entry={entry} size="h-9 w-9" />
+      <QueueThumb entry={entry} size={size === "large" ? "h-12 w-12" : "h-9 w-9"} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-zinc-200 truncate">{entry.songName}</p>
         <p className="text-xs text-zinc-500 truncate">
