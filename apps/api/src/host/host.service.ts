@@ -17,6 +17,7 @@ import {
   RESERVED_SLUGS,
   slugifyHostname,
   MAX_ACTIVE_PRIORITY_TIERS,
+  SHOW_AI_FLAGS_KEY,
 } from "@platform/validation";
 import type {
   CreateHostApplicationInput,
@@ -863,6 +864,7 @@ export class HostService {
       liveTitle: await this.liveTitle(station.id),
       freeSkipTierId: await this.freeSkipTierId(station.id),
       showTopSupporters: await supportersShownPublicly(this.prisma, station.id),
+      showAiFlags: await this.aiFlagsShown(station.id),
       queueCaps: readQueueCaps(
         await this.prisma.stationSetting.findMany({
           where: { stationId: station.id, key: { startsWith: "caps." } },
@@ -879,6 +881,14 @@ export class HostService {
       enabled: station ? await supportersShownPublicly(this.prisma, station.id) : true,
       items: await topSupportersForHost(this.prisma, hostProfileId),
     };
+  }
+
+  /** Whether the host sees the private AI music flags (off unless they turn it on) */
+  private async aiFlagsShown(stationId: string): Promise<boolean> {
+    const row = await this.prisma.stationSetting.findUnique({
+      where: { stationId_key: { stationId, key: SHOW_AI_FLAGS_KEY } },
+    });
+    return row?.value === "true";
   }
 
   private async freeSkipTierId(stationId: string): Promise<string | null> {
@@ -992,6 +1002,16 @@ export class HostService {
       await this.prisma.stationSetting.upsert({
         where: { stationId_key: { stationId: station.id, key: SHOW_SUPPORTERS_KEY } },
         create: { id: generateUuidV7(), stationId: station.id, key: SHOW_SUPPORTERS_KEY, value },
+        update: { value },
+      });
+    }
+
+    // AI music flags in the host's console (private to the host)
+    if (input.showAiFlags !== undefined) {
+      const value = String(Boolean(input.showAiFlags));
+      await this.prisma.stationSetting.upsert({
+        where: { stationId_key: { stationId: station.id, key: SHOW_AI_FLAGS_KEY } },
+        create: { id: generateUuidV7(), stationId: station.id, key: SHOW_AI_FLAGS_KEY, value },
         update: { value },
       });
     }

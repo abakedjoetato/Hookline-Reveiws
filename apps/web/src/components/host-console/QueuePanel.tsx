@@ -3,6 +3,7 @@
 import { tierHex } from "@/lib/overlay-styles";
 import * as React from "react";
 import type { HostQueueEntry, HostQueueResponse } from "@platform/types";
+import { AiFlagBadge } from "./AiFlagBadge";
 import {
   ArrowUpToLine,
   CheckCircle2,
@@ -495,6 +496,7 @@ function QueueRow({
             <div className="flex items-center gap-1 min-w-0">
               <p className="text-[13px] font-semibold leading-tight text-zinc-100 truncate">{entry.songName}</p>
               {entry.explicitContent && <ExplicitMark />}
+              <AiFlagBadge flag={entry.aiFlag} small />
               <BadgeIcons entry={entry} />
             </div>
             <p className="text-[11px] leading-tight text-zinc-400 truncate">
@@ -522,6 +524,7 @@ function QueueRow({
               <div className="flex items-center gap-1.5">
                 <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
                 {entry.explicitContent && <ExplicitMark />}
+                <AiFlagBadge flag={entry.aiFlag} />
               </div>
               <p className="text-xs text-zinc-400 truncate">
                 {entry.artistName}
@@ -855,6 +858,7 @@ function NowPlayingRow({ entry, size }: { entry: HostQueueEntry; size: CardSize 
             <span className="text-zinc-600"> · from {entry.submitterName}</span>
           </p>
         </div>
+        <AiFlagBadge flag={entry.aiFlag} small />
         <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0">
           {formatDuration(entry.durationSeconds)}
         </span>
@@ -885,6 +889,7 @@ function NowPlayingRow({ entry, size }: { entry: HostQueueEntry; size: CardSize 
           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
             {tier}
           </span>
+          <AiFlagBadge flag={entry.aiFlag} />
         </div>
       </div>
       <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0 mt-0.5">
@@ -923,6 +928,7 @@ function HistoryRow({
             {entry.submitterName}
           </p>
         </div>
+        <AiFlagBadge flag={entry.aiFlag} small />
         {canRequeue && (
           <button
             type="button"
@@ -947,6 +953,7 @@ function HistoryRow({
           {entry.artistName} · from {entry.submitterName}
         </p>
         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+          <AiFlagBadge flag={entry.aiFlag} />
           <TrackLinkChip url={entry.externalUrl} size="xs" />
           <ArtistLinkChip url={entry.spotifyUrl} artistName={entry.artistName} size="xs" />
         </div>

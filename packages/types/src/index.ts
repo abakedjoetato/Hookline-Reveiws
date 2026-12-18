@@ -376,6 +376,11 @@ export interface HostQueueEntry extends PublicQueueEntry {
   boostedBy?: QueueBoostInfo | null;
   /** This song's artwork; null means show the site's default artwork */
   artworkUrl?: string | null;
+  /**
+   * Host only, and only when they turn AI flags on: Modulate's flag for the
+   * uploaded file (null: a link, not checked, or the check failed). Never sent to listeners.
+   */
+  aiFlag?: "HUMAN" | "AI_GENERATED" | "AI_VOCAL" | "AI_INSTRUMENTAL" | null;
 }
 
 /** A priority tier in this broadcast, for the host's "change priority" picker. */
@@ -673,6 +678,8 @@ export interface CreateTrackUploadUrlDto {
   originalFilename: string;
   mimeType: string;
   fileSize: number;
+  /** SHA-256 of the file (lowercase hex), so the same file isn't uploaded twice */
+  sha256?: string;
 }
 
 export interface CreateUploadUrlResponse {
@@ -1042,6 +1049,8 @@ export interface HostStationSettings {
   freeSkipTierId: string | null;
   /** Show "Top supporters" on the station page */
   showTopSupporters: boolean;
+  /** Show the private AI music flags in the console (off by default) */
+  showAiFlags: boolean;
   /** Most songs waiting at once, per line (null = no cap) */
   queueCaps: QueueCaps;
 }

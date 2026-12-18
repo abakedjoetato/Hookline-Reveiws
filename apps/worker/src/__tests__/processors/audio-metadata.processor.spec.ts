@@ -90,4 +90,100 @@ describe("AudioMetadataProcessor", () => {
       },
     });
   });
+
+  const makeJob = () => ({
+    data: { trackId: "track1", mediaVersionId: "media1", ownerUserId: "user1", objectKey: "tracks/audio/test.mp3" },
+  });
+  const makeStream = () =>
+    new Readable({
+      read() {
+        this.push(Buffer.from("fake-audio-data"));
+        this.push(null);
+      },
+    });
+
+  it("refuses a file the person already has as another song", async () => {
+    mockStorageService.getObjectStream.mockResolvedValue(makeStream());
+    mockPrisma.trackMediaVersion.findFirst.mockResolvedValueOnce({ track: { songName: "Night Drive" } });
+    mockPrisma.trackMediaVersion.count.mockResolvedValue(0);
+
+    const result = await processor.process(makeJob() as any);
+
+    expect(result.success).toBe(false);
+    expect(mockPrisma.trackMediaVersion.findFirst.mock.calls[0]![0].where).toMatchObject({
+      isCurrent: true,
+      track: { userId: "user1", deletedAt: null, id: { not: "track1" } },
+    });
+    expect(mockPrisma.trackMediaVersion.update).toHaveBeenCalledWith({
+      where: { id: "media1" },
+      data: expect.objectContaining({
+        processingState: ProcessingState.FAILED,
+        processingError: expect.stringContaining('You already uploaded this file as "Night Drive"'),
+      }),
+    });
+    expect(mockPrisma.track.update).toHaveBeenCalledWith({
+      where: { id: "track1" },
+      data: { processingState: ProcessingState.FAILED },
+    });
+  });
+
+  it("runs the AI music check after the song is ready, and a failed check doesn't fail the upload", async () => {
+    mockStorageService.getObjectStream.mockResolvedValue(makeStream());
+    mockPrisma.trackMediaVersion.findFirst.mockResolvedValue(null);
+    const checker = { checkOnce: vi.fn().mockRejectedValue(new Error("boom")) };
+    const withChecker = new AudioMetadataProcessor(
+      mockStorageService as any,
+      mockPrisma as any,
+      mockLogger as any,
+      checker as any,
+    );
+
+    const result = await withChecker.process(makeJob() as any);
+
+    expect(result.success).toBe(true);
+    expect(checker.checkOnce).toHaveBeenCalledWith(
+      expect.objectContaining({ trackId: "track1", mediaVersionId: "media1", filename: "song.wav", mimeType: "audio/wav" }),
+    );
+    expect(checker.checkOnce.mock.calls[0]![0].sha256Hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(mockPrisma.trackMediaVersion.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ processingState: ProcessingState.FAILED }) }),
+    );
+  });
+
+  it("doesn't wait for a slow or stuck AI music check before finishing the upload", async () => {
+    mockStorageService.getObjectStream.mockResolvedValue(makeStream());
+    mockPrisma.trackMediaVersion.findFirst.mockResolvedValue(null);
+    const checker = { checkOnce: vi.fn(() => new Promise(() => {})) };
+    const withChecker = new AudioMetadataProcessor(
+      mockStorageService as any,
+      mockPrisma as any,
+      mockLogger as any,
+      checker as any,
+    );
+
+    const result = await withChecker.process(makeJob() as any);
+
+    expect(result.success).toBe(true);
+    expect(checker.checkOnce).toHaveBeenCalledTimes(1);
+  });
+
+  it("finishes the upload even if starting the AI music check throws", async () => {
+    mockStorageService.getObjectStream.mockResolvedValue(makeStream());
+    mockPrisma.trackMediaVersion.findFirst.mockResolvedValue(null);
+    const checker = {
+      checkOnce: vi.fn(() => {
+        throw new Error("boom");
+      }),
+    };
+    const withChecker = new AudioMetadataProcessor(
+      mockStorageService as any,
+      mockPrisma as any,
+      mockLogger as any,
+      checker as any,
+    );
+
+    const result = await withChecker.process(makeJob() as any);
+
+    expect(result.success).toBe(true);
+  });
 });

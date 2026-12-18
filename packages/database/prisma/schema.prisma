@@ -2588,3 +2588,38 @@ model BattleVote {
   @@unique([battleId, userId])
   @@map("battle_votes")
 }
+
+enum AiMusicCheckStatus {
+  CHECKED
+  FAILED
+}
+
+enum AiMusicFlag {
+  HUMAN
+  AI_GENERATED
+  AI_VOCAL
+  AI_INSTRUMENTAL
+}
+
+/// Modulate's AI music check of one uploaded song file. One row per file:
+/// the unique media version is what makes sure each file is checked only once.
+/// Shown only to the station's host when they turn AI flags on; never to listeners.
+model TrackAiMusicCheck {
+  id                       String             @id @db.Uuid
+  mediaVersionId           String             @unique @db.Uuid
+  trackId                  String             @db.Uuid
+  sha256Hash               String?
+  status                   AiMusicCheckStatus
+  flag                     AiMusicFlag?
+  primaryVerdict           String?            @db.VarChar(40)
+  vocalPercentage          Float?
+  vocalAiPercentage        Float?
+  instrumentalPercentage   Float?
+  instrumentalAiPercentage Float?
+  error                    String?            @db.VarChar(300)
+  checkedAt                DateTime           @default(now())
+
+  @@index([trackId])
+  @@index([sha256Hash])
+  @@map("track_ai_music_checks")
+}

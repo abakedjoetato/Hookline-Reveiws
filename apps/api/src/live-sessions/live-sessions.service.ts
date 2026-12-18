@@ -27,6 +27,7 @@ import {
 import { PrismaClient, generateUuidV7, PaymentStatus } from "@platform/database";
 import { LiveSessionStatus, QueueStatus, StreamingPlatform, WeeklyTop3Response, WeeklyTop3Item } from "@platform/types";
 import { getCurrentWeeklyPeriod } from "@platform/config";
+import { SHOW_AI_FLAGS_KEY, type AiMusicFlagName } from "@platform/validation";
 import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
 import { appendQueueEvent } from "./queue-events";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
@@ -474,9 +475,54 @@ export class LiveSessionsService {
    * Everything the host console's queue column needs in one call: the waiting
    * queue (with links and submitters) and the most recent history.
    */
+  private async aiFlagsShown(stationId: string): Promise<boolean> {
+    const row = await this.prisma.stationSetting.findUnique({
+      where: { stationId_key: { stationId, key: SHOW_AI_FLAGS_KEY } },
+      select: { value: true },
+    });
+    return row?.value === "true";
+  }
+
+  /**
+   * Each submission's AI music flag: the check of the file that was sent
+   * (or the song's current file when the snapshot doesn't say). Links and
+   * unchecked or failed files have none.
+   */
+  private async aiFlagsFor(
+    subs: { id: string; sourceTrackId: string; trackSnapshot: { mediaVersionId: string | null } | null }[],
+  ): Promise<Map<string, AiMusicFlagName>> {
+    const flags = new Map<string, AiMusicFlagName>();
+    if (!subs.length) return flags;
+    const checks = await (this.prisma as any).trackAiMusicCheck.findMany({
+      where: {
+        status: "CHECKED",
+        OR: [
+          { mediaVersionId: { in: subs.map((s) => s.trackSnapshot?.mediaVersionId).filter(Boolean) as string[] } },
+          { trackId: { in: subs.map((s) => s.sourceTrackId) } },
+        ],
+      },
+      orderBy: { checkedAt: "desc" },
+      select: { mediaVersionId: true, trackId: true, flag: true },
+    });
+    const byVersion = new Map<string, AiMusicFlagName>();
+    const currentVersions = await this.prisma.trackMediaVersion.findMany({
+      where: { trackId: { in: subs.map((s) => s.sourceTrackId) }, isCurrent: true },
+      select: { id: true, trackId: true },
+    });
+    const currentByTrack = new Map(currentVersions.map((v) => [v.trackId, v.id]));
+    for (const c of checks) if (c.flag && !byVersion.has(c.mediaVersionId)) byVersion.set(c.mediaVersionId, c.flag);
+    for (const sub of subs) {
+      const versionId = sub.trackSnapshot?.mediaVersionId ?? currentByTrack.get(sub.sourceTrackId);
+      const flag = versionId ? byVersion.get(versionId) : undefined;
+      if (flag) flags.set(sub.id, flag);
+    }
+    return flags;
+  }
+
   async getHostQueue(
     userId: string,
     id: string,
+    opts: { includeAiFlags?: boolean } = {},
   ): Promise<import("@platform/types").HostQueueResponse> {
     const session = await this.prisma.liveSession.findUnique({
       where: { id },
@@ -536,6 +582,12 @@ export class LiveSessionsService {
     // Who boosted each waiting song, when it isn't theirs
     const boostedBy = await this.boostersFor(active.map((e) => ({ entryId: e.id, sub: e.submission })));
 
+    // AI music flags: only for the host's own console, and only when they've turned them on
+    const aiFlags =
+      opts.includeAiFlags && (await this.aiFlagsShown(session.stationId))
+        ? await this.aiFlagsFor([...active, ...history].map((e) => e.submission as any))
+        : null;
+
     // Each song's artwork (signed for 2 hours); none means the site's default artwork shows
     const artworkUrls = new Map<string, string>();
     if (this.storage) {
@@ -580,6 +632,7 @@ export class LiveSessionsService {
         artistNote: snap?.userProvidedHostNote ?? null,
         boostedBy: boostedBy.get(entry.id) ?? null,
         artworkUrl: artworkUrls.get(entry.id) ?? null,
+        ...(aiFlags ? { aiFlag: aiFlags.get(sub.id) ?? null } : {}),
       };
     };
 

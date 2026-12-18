@@ -7,6 +7,7 @@ import {
   MaxLength,
   Min,
   Max,
+  Matches,
 } from "class-validator";
 import { Type } from "class-transformer";
 
@@ -57,6 +58,12 @@ export class CreateTrackUploadUrlDto {
   @IsString()
   @MaxLength(50)
   musicalKey?: string;
+
+  /** SHA-256 of the file (lowercase hex), worked out by the browser, so the same file isn't uploaded twice */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  sha256?: string;
 }
 
 export class CompleteTrackUploadDto {
@@ -75,6 +82,12 @@ export class ReplaceTrackAudioUrlDto {
   @IsNumber()
   @Min(1)
   fileSize: number;
+
+  /** SHA-256 of the file (lowercase hex), worked out by the browser, so the same file isn't uploaded twice */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  sha256?: string;
 }
 
 export class CreateArtworkUploadUrlDto {

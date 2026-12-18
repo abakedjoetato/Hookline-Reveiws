@@ -215,3 +215,18 @@ function canvas2d(
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
+
+/**
+ * The file's SHA-256 (lowercase hex), so the site can tell when the same
+ * file is uploaded twice. Undefined when the browser can't work it out
+ * (the upload then goes ahead and the server checks after it lands).
+ */
+export async function fileSha256(file: Blob): Promise<string | undefined> {
+  try {
+    if (typeof crypto === "undefined" || !crypto.subtle) return undefined;
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return undefined;
+  }
+}

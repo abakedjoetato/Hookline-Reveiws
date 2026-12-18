@@ -51,4 +51,25 @@ export class TrackMediaRepository {
       data: { isCurrent: false },
     });
   }
+
+  /**
+   * One of this person's songs (not deleted) whose current file is exactly
+   * this file, if any. Deleted songs don't count, so the same file can be
+   * uploaded again once the earlier song is deleted.
+   */
+  async findLiveDuplicate(userId: string, sha256Hash: string, excludeTrackId?: string) {
+    return this.prisma.trackMediaVersion.findFirst({
+      where: {
+        sha256Hash,
+        isCurrent: true,
+        processingState: ProcessingState.READY,
+        track: {
+          userId,
+          deletedAt: null,
+          ...(excludeTrackId ? { id: { not: excludeTrackId } } : {}),
+        },
+      },
+      select: { trackId: true, track: { select: { songName: true } } },
+    });
+  }
 }

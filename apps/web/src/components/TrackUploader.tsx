@@ -2,7 +2,7 @@
 
 import { AUDIO_ACCEPT, audioMimeFor, isAudioFile } from "@/lib/audio-types";
 import { IMAGE_SIZE_HINT } from "@/lib/image-limits";
-import { prepareImage, progressLabel, putFile } from "@/lib/upload";
+import { fileSha256, prepareImage, progressLabel, putFile } from "@/lib/upload";
 import { readSongTags } from "@/lib/song-tags";
 import { InAppBrowserNotice } from "./InAppBrowserNotice";
 import * as React from "react";
@@ -330,8 +330,10 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
 
     let createdTrackId: string | null = null;
     try {
-      // Step 1: Request presigned upload URL from API
+      // Step 1: Request presigned upload URL from API (the file's fingerprint
+      // lets the site stop the same file being uploaded twice)
       setUploadProgress("Getting ready to upload…");
+      const sha256 = await fileSha256(file);
       const uploadIntent = await api.tracks.createUploadUrl({
         songName: songName.trim(),
         artistName: artistName.trim(),
@@ -342,6 +344,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         originalFilename: file.name,
         mimeType: audioMimeFor(file),
         fileSize: file.size,
+        ...(sha256 ? { sha256 } : {}),
       });
 
       createdTrackId = uploadIntent.trackId;

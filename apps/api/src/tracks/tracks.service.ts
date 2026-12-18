@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Inject } from "@nestjs/common";
+import { Injectable, NotFoundException, BadRequestException, ConflictException, Inject } from "@nestjs/common";
 import { TrackRepository } from "./track.repository";
 import { TrackMediaRepository } from "./track-media.repository";
 import { TrackArtworkRepository } from "./track-artwork.repository";
@@ -11,7 +11,7 @@ import {
   CreateArtworkUploadUrlDto,
   CreateLinkTrackDto,
 } from "./dto/track.dto";
-import { detectTrackLink, SUPPORTED_TRACK_LINK_LABELS } from "@platform/validation";
+import { detectTrackLink, duplicateFileMessage, SUPPORTED_TRACK_LINK_LABELS } from "@platform/validation";
 import {
   PlaybackCapability,
   ProcessingState,
@@ -85,6 +85,22 @@ export class TracksService {
     return `Audio files must be ${Math.round(this.uploadLimitBytes() / (1024 * 1024))} MB or smaller`;
   }
 
+  /**
+   * The same file can't be uploaded twice while the earlier song is still in
+   * the person's library. (The worker checks again once the file has landed.)
+   */
+  private async refuseDuplicateFile(userId: string, sha256: string, excludeTrackId?: string) {
+    const dup = await this.mediaRepo.findLiveDuplicate(userId, sha256.toLowerCase(), excludeTrackId);
+    if (dup) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: "DUPLICATE_FILE",
+        existingTrackId: dup.trackId,
+        message: duplicateFileMessage(dup.track?.songName),
+      });
+    }
+  }
+
   async createUploadUrl(userId: string, dto: CreateTrackUploadUrlDto) {
     if (dto.fileSize > this.uploadLimitBytes()) {
       throw new BadRequestException(this.audioTooLarge());
@@ -94,6 +110,8 @@ export class TracksService {
         "Unsupported audio format. Upload MP3, WAV, FLAC, AAC/M4A or OGG.",
       );
     }
+
+    if (dto.sha256) await this.refuseDuplicateFile(userId, dto.sha256);
 
     const artistIdentityId = await this.getOrCreateArtistIdentity(
       userId,
@@ -352,6 +370,7 @@ export class TracksService {
     if (!track || track.userId !== userId || track.deletedAt) {
       throw new NotFoundException("That song isn't in your library anymore.");
     }
+    if (dto.sha256) await this.refuseDuplicateFile(userId, dto.sha256, track.id);
 
     const presigned = await this.storageService.createPresignedUpload(
       "tracks/audio",

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { PublicLiveSessionDetail } from "@platform/types";
+import type { HostQueueEntry, PublicLiveSessionDetail } from "@platform/types";
 import { detectTrackLink } from "@platform/validation";
 import {
   CheckCircle2,
@@ -22,6 +22,7 @@ import {
 import { ArtistLinkChip, PlatformIcon } from "@/components/MusicLink";
 import { formatDuration, tierTint } from "./useConsoleData";
 import { SongArt } from "@/components/SongArt";
+import { AiFlagBadge } from "./AiFlagBadge";
 import { MarkerControls, MarkerLines, MarkerPins, useReviewMarkers } from "./ReviewMarkers";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -58,6 +59,8 @@ interface PlayerDeckProps {
   onGoLive: () => void;
   /** The artist's note for the loaded song (host-only) */
   artistNote?: string | null;
+  /** The host's private AI music flag for the song playing (only when AI flags are on) */
+  aiFlag?: HostQueueEntry["aiFlag"];
 }
 
 /**
@@ -80,6 +83,7 @@ export function PlayerDeck({
   onClear,
   onGoLive,
   artistNote,
+  aiFlag,
 }: PlayerDeckProps) {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const loadedKeyRef = React.useRef<string | null>(null);
@@ -331,6 +335,7 @@ export function PlayerDeck({
                     </span>
                   )}
                   <ArtistLinkChip url={track.spotifyUrl} artistName={track.artistName} size="xs" />
+                  <AiFlagBadge flag={aiFlag} />
                 </div>
                 {artistNote && (
                   <figure className="mx-auto mt-3 max-w-md rounded-xl border border-violet-500/25 bg-violet-500/[0.07] px-4 py-2.5 text-left">

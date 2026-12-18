@@ -114,3 +114,14 @@ export function withSisterOrigins(origins: string[]): string[] {
   }
   return out;
 }
+
+/**
+ * Shown when someone uploads a file that's already one of their songs.
+ * The same file can be uploaded again once that song is deleted.
+ */
+export function duplicateFileMessage(songName?: string | null): string {
+  const name = songName?.trim();
+  return name
+    ? `You already uploaded this file as "${name}". To upload it again, delete that song from your library first.`
+    : "You already uploaded this file. To upload it again, delete that song from your library first.";
+}

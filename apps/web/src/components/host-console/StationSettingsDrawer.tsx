@@ -52,6 +52,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   liveTitle: null,
   freeSkipTierId: null,
   showTopSupporters: true,
+  showAiFlags: false,
   queueCaps: { freeLine: null, tiers: {} },
 };
 
@@ -163,6 +164,7 @@ function SettingsForm({
     maxTrackDurationSeconds: station.maxTrackDurationSeconds || 600,
     ...initial,
     liveTitle: initial.liveTitle ?? "",
+    showAiFlags: initial.showAiFlags ?? false,
   });
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
@@ -188,6 +190,7 @@ function SettingsForm({
         maxTrackDurationSeconds: Number(form.maxTrackDurationSeconds),
         repeatsAllowed: form.repeatsAllowed,
         duplicateTracksAllowed: form.duplicateTracksAllowed,
+        showAiFlags: form.showAiFlags,
       };
     } else if (tab === "submission") {
       payload = {
@@ -330,6 +333,12 @@ function SettingsForm({
               onChange={(v) => set("duplicateTracksAllowed", v)}
               label="Allow duplicate tracks"
               hint="The same song can be in the queue more than once."
+            />
+            <Toggle
+              checked={form.showAiFlags}
+              onChange={(v) => set("showAiFlags", v)}
+              label="Show AI music flags"
+              hint="Each uploaded song is checked once and marked Human, AI Generated, AI Vocal or AI Instrumental in your queue, history and player. Only you see these. Songs sent as links aren't checked."
             />
           </div>
         </>

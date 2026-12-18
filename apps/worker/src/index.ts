@@ -21,6 +21,7 @@ import { StorageService } from "./storage.service";
 import { AudioMetadataProcessor } from "./processors/audio-metadata.processor";
 import { ArtworkProcessor } from "./processors/artwork.processor";
 import { MediaDeletionProcessor } from "./processors/media-deletion.processor";
+import { AiMusicChecker } from "./processors/ai-music-check";
 
 const logger = createLogger("worker");
 
@@ -58,10 +59,16 @@ let testQueue: Queue | null;
 
 const prisma = new PrismaClient();
 const storageService = new StorageService();
+// AI music flags for hosts: needs MODULATE_API_KEY; without it no checks run
+const aiMusicChecker = new AiMusicChecker(prisma, logger);
+if (!process.env.MODULATE_API_KEY) {
+  logger.info("MODULATE_API_KEY not set: AI music checks are off");
+}
 const audioProcessor = new AudioMetadataProcessor(
   storageService,
   prisma,
   logger,
+  aiMusicChecker,
 );
 const artworkProcessor = new ArtworkProcessor(storageService, prisma, logger);
 const mediaDeletionProcessor = new MediaDeletionProcessor(

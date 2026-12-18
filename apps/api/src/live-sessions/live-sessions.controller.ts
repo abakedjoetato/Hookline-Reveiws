@@ -134,7 +134,7 @@ export class LiveSessionsController {
 
   @Get(":id/host-queue")
   async getHostQueue(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
-    return this.liveSessionsService.getHostQueue(req.user.id, id);
+    return this.liveSessionsService.getHostQueue(req.user.id, id, { includeAiFlags: true });
   }
 
   @Get(":id/queue")
