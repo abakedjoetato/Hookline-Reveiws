@@ -1,4 +1,5 @@
 import { capRows, readQueueCaps } from "../submissions/queue-caps";
+import { SKIP_SALE_KEY, readSkipSale, salePriceCents } from "../submissions/skip-sales";
 import { FollowsService } from "../follows/follows.service";
 import { ARTIST_LIMIT_KEYS, ArtistLimitKey, PAID_COUNTS_KEY, encodeArtistLimit, readArtistLimits } from "../submissions/artist-limits";
 import {
@@ -21,6 +22,7 @@ import type {
   CreateHostApplicationInput,
   CreateStationPriorityTierInput,
   GoLiveInput,
+  StartSkipSaleInput,
   UpdateStationInput,
   UpdateStationPriorityTierInput,
 } from "@platform/validation";
@@ -36,6 +38,7 @@ import type {
   HostApplicationSummary,
   HostOnboardingStatus,
   HostStationDetail,
+  HostSkipSaleStatus,
   HostStationSettings,
   StationBlockedUserSummary,
   StationPriorityTier,
@@ -1321,6 +1324,69 @@ export class HostService {
       sortOrder: t.displayOrder,
       createdAt: t.createdAt.toISOString(),
       updatedAt: t.updatedAt.toISOString(),
+    };
+  }
+
+  // ==========================================================================
+  // Skip sales: a timed discount on chosen tiers, never below $5 a skip
+  // ==========================================================================
+
+  async getSkipSale(userId: string): Promise<HostSkipSaleStatus> {
+    const { station } = await this.requireApprovedHost(userId);
+    return this.skipSaleStatus(station.id);
+  }
+
+  async startSkipSale(userId: string, input: StartSkipSaleInput): Promise<HostSkipSaleStatus> {
+    const { station } = await this.requireApprovedHost(userId);
+    const tierIds = [...new Set(input.tierIds)];
+    const mine = await this.prisma.priorityTier.findMany({
+      where: { id: { in: tierIds }, stationId: station.id, deletedAt: null },
+      select: { id: true, priceCents: true },
+    });
+    if (mine.length !== tierIds.length) throw new BadRequestException("That tier doesn't belong to your station");
+    // Tiers at $5 or less can't go lower, so a sale needs at least one that can
+    if (!mine.some((t) => salePriceCents(t.priceCents, input) < t.priceCents)) {
+      throw new BadRequestException("No skip can go below $5, so this sale wouldn't lower any of the tiers you picked.");
+    }
+    const now = new Date();
+    const value = JSON.stringify({
+      kind: input.kind,
+      amount: input.amount,
+      tierIds,
+      startedAt: now.toISOString(),
+      endsAt: new Date(now.getTime() + input.durationMinutes * 60_000).toISOString(),
+    });
+    await this.prisma.stationSetting.upsert({
+      where: { stationId_key: { stationId: station.id, key: SKIP_SALE_KEY } },
+      create: { id: generateUuidV7(), stationId: station.id, key: SKIP_SALE_KEY, value },
+      update: { value },
+    });
+    return this.skipSaleStatus(station.id);
+  }
+
+  /** Ends the sale early; prices go straight back to normal */
+  async endSkipSale(userId: string): Promise<HostSkipSaleStatus> {
+    const { station } = await this.requireApprovedHost(userId);
+    await this.prisma.stationSetting.deleteMany({ where: { stationId: station.id, key: SKIP_SALE_KEY } });
+    return this.skipSaleStatus(station.id);
+  }
+
+  private async skipSaleStatus(stationId: string): Promise<HostSkipSaleStatus> {
+    const [rows, tiers] = await Promise.all([
+      this.prisma.stationSetting.findMany({ where: { stationId, key: SKIP_SALE_KEY } }),
+      this.prisma.priorityTier.findMany({
+        where: { stationId, deletedAt: null },
+        orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, priceCents: true, isActive: true },
+      }),
+    ]);
+    const sale = readSkipSale(rows);
+    return {
+      sale,
+      tiers: tiers.map((t) => ({
+        ...t,
+        salePriceCents: sale && sale.tierIds.includes(t.id) ? salePriceCents(t.priceCents, sale) : t.priceCents,
+      })),
     };
   }
 

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import type { HostQueueEntry, HostStationDetail, HostTopSupportersResponse, LiveTierOption } from "@platform/types";
+import type { HostQueueEntry, HostSkipSaleStatus, HostStationDetail, HostTopSupportersResponse, LiveTierOption } from "@platform/types";
 import {
   CalendarClock,
   Check,
@@ -26,6 +26,8 @@ import { QueuePanel, type QueueAction } from "./QueuePanel";
 import { PlayerDeck } from "./PlayerDeck";
 import { SidePanel } from "./SidePanel";
 import { StationSettingsDrawer, type SettingsTab, Toggle } from "./StationSettingsDrawer";
+import { SkipsMenu } from "./SkipsMenu";
+import { formatLeft, saleLabel, useSecondsLeft } from "@/lib/skip-sale";
 import { useHostQueue, useNowPlaying } from "./useConsoleData";
 import { MIN_PLAYER_WIDTH, MIN_QUEUE_WIDTH, MIN_SIDE_WIDTH, useConsoleLayout } from "./useConsoleLayout";
 import { ReportDialog } from "@/components/ReportDialog";
@@ -161,6 +163,12 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     link?: { href: string; label: string };
   } | null>(null);
   const [settingsTab, setSettingsTab] = React.useState<SettingsTab | null>(null);
+  const [showSkips, setShowSkips] = React.useState(false);
+  const [skipSale, setSkipSale] = React.useState<HostSkipSaleStatus["sale"]>(null);
+  // A sale started earlier (or in another window) shows on the Skips button
+  React.useEffect(() => {
+    api.host.getSkipSale().then((s) => setSkipSale(s?.sale ?? null)).catch(() => {});
+  }, []);
   const [showGoLive, setShowGoLive] = React.useState(false);
   const [ending, setEnding] = React.useState(false);
   const [supporters, setSupporters] = React.useState<HostTopSupportersResponse | null>(null);
@@ -430,7 +438,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             onAction={onQueueAction}
             onFreeSkip={freeSkip}
             freeSkipReady={Boolean(station.hostSettings?.freeSkipTierId)}
-            onOpenFreeSkipSettings={() => setSettingsTab("tiers")}
+            onOpenFreeSkipSettings={() => setShowSkips(true)}
             onClearHistory={clearHistory}
             cardSize={layout.cardSize}
             onCardSizeChange={layout.setCardSize}
@@ -488,8 +496,9 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
 
       {/* ── Bottom action bar ───────────────────────────────────────── */}
       <footer className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-t border-zinc-800 bg-zinc-900/80">
-        <BarButton onClick={() => setSettingsTab("tiers")} icon={<Gift className="h-4 w-4" />} tone="emerald">
-          Priority tiers
+        <BarButton onClick={() => setShowSkips(true)} icon={<Gift className="h-4 w-4" />} tone="emerald">
+          Skips
+          {skipSale && <SaleBadge sale={skipSale} onEnded={() => setSkipSale(null)} />}
         </BarButton>
         <BarButton onClick={() => setSettingsTab("schedule")} icon={<CalendarClock className="h-4 w-4" />}>
           Schedule
@@ -542,6 +551,19 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         )}
       </footer>
 
+      {showSkips && (
+        <SkipsMenu
+          station={station}
+          onClose={() => setShowSkips(false)}
+          onStationChange={onStationChange}
+          onSaleChange={setSkipSale}
+          onEditTiers={() => {
+            setShowSkips(false);
+            setSettingsTab("tiers");
+          }}
+        />
+      )}
+
       <StationSettingsDrawer
         open={settingsTab !== null}
         initialTab={settingsTab ?? "general"}
@@ -591,6 +613,19 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         />
       )}
     </div>
+  );
+}
+
+/** "20% off · 12:34" on the Skips button while a sale runs */
+function SaleBadge({ sale, onEnded }: { sale: NonNullable<HostSkipSaleStatus["sale"]>; onEnded: () => void }) {
+  const left = useSecondsLeft(sale.endsAt);
+  React.useEffect(() => {
+    if (left === 0) onEnded();
+  }, [left, onEnded]);
+  return (
+    <span className="ml-1 inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-black text-zinc-950 tabular-nums">
+      {saleLabel(sale.kind, sale.amount)} · {formatLeft(left)}
+    </span>
   );
 }
 

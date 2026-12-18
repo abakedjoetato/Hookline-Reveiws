@@ -1,4 +1,5 @@
 import { readQueueCaps, waitingNow } from "./queue-caps";
+import { readSkipSale, tierPriceNow } from "./skip-sales";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaClient } from "@platform/database";
 import { LiveSessionStatus, QueueStatus } from "@platform/types";
@@ -135,6 +136,7 @@ export class SubmissionEligibilityService {
     };
 
     const priorityTiers: TierEligibilityInfo[] = [];
+    const sale = readSkipSale(liveSession.station?.settings ?? []);
 
     const userActivePriorityEntries = await this.prisma.queueEntry.findMany({
       where: {
@@ -281,7 +283,8 @@ export class SubmissionEligibilityService {
         available: tierAvailable,
         reason: tierReason,
         name: tier.name,
-        priceCents: tier.priceCents,
+        // A skip sale lowers the price people pay right now (never below $5)
+        ...tierPriceNow(tier, sale),
         priorityRank: tier.priorityRank,
         colorSlot: tier.colorSlot,
         trackCount: tier.trackCount ?? 1,

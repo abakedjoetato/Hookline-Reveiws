@@ -610,8 +610,9 @@ export class SubmissionsService {
         const checkout = await this.stripeService.createCheckoutSession({
           amountCents: tier.priceCents,
           connectedAccountId,
-          productName: `${tier.name} · ${liveSession.station.stationName}`,
+          productName: `${tier.name}${tier.regularPriceCents ? " (sale)" : ""} · ${liveSession.station.stationName}`,
           description: [
+            ...(tier.regularPriceCents ? [`Skip sale: normally ${formatUsd(tier.regularPriceCents)}`] : []),
             ...songs.map((s) => `"${s.snapshot.songName}" by ${s.snapshot.artistName}`),
             ...copies.map((c) => `"${c.songName}" (already waiting, moves up)`),
             ...boostTargets.map(
@@ -630,6 +631,7 @@ export class SubmissionsService {
             userId,
             idempotencyKey,
             tierPriceCents: String(tier.priceCents),
+            ...(tier.regularPriceCents ? { regularPriceCents: String(tier.regularPriceCents) } : {}),
             trackCount: String(songs.length),
             ...(boostIds.length || randomCount || ownMoveIds.length
               ? { boosts: String(boostIds.length + ownMoveIds.length + randomCount) }
@@ -885,8 +887,10 @@ export class SubmissionsService {
     }
 
     const current = submission.isPriority ? submission.priorityTierSnapshot : null;
+    // What the song is worth: its share of the tier price, but never more than
+    // was actually paid for it (a song bought in a skip sale is worth the sale price)
     const valueCents = current
-      ? Math.round(current.priceCents / Math.max(1, current.trackCount ?? 1))
+      ? await this.paidValueCents(submission, Math.round(current.priceCents / Math.max(1, current.trackCount ?? 1)))
       : 0;
 
     const eligibility = await this.eligibilityService.getEligibility(userId, submission.liveSessionId);
@@ -908,6 +912,7 @@ export class SubmissionsService {
           priorityRank: t.priorityRank,
           colorSlot: t.colorSlot ?? "TIER_COLOR_1",
           trackCount: 1,
+          ...(t.regularPriceCents ? { regularPriceCents: t.regularPriceCents, saleEndsAt: t.saleEndsAt } : {}),
           costCents,
           available: tierOpen && bigEnough,
           reason: !tierOpen ? (t.reason as string) : bigEnough ? "AVAILABLE" : "DIFFERENCE_TOO_SMALL",
@@ -915,6 +920,61 @@ export class SubmissionsService {
       });
 
     return { submission, current, valueCents, options };
+  }
+
+  /**
+   * The most a priority song can count for when it moves up: what was really
+   * paid for it. Looks at its last move-up, then a multi-song purchase that
+   * lifted it, then the purchase that sent it. Songs the host moved up for
+   * free keep their tier's value, as before.
+   */
+  private async paidValueCents(
+    submission: { id: string; bundleId: string | null; queueEntry: { id: string } | null },
+    tierShareCents: number,
+  ): Promise<number> {
+    const paid: PaymentStatus[] = [PaymentStatus.CAPTURED, PaymentStatus.SETTLED, PaymentStatus.PARTIALLY_REFUNDED];
+    const lastUpgrade = await this.prisma.submissionUpgrade.findFirst({
+      where: { submissionId: submission.id },
+      orderBy: { createdAt: "desc" },
+      select: { newTotalPaidCents: true },
+    });
+    if (lastUpgrade) return Math.min(tierShareCents, lastUpgrade.newTotalPaidCents);
+
+    const share = (grossCents: number, trackCount: number | null | undefined) =>
+      Math.round(grossCents / Math.max(1, trackCount ?? 1));
+
+    if (submission.queueEntry) {
+      const boost = await this.prisma.priorityBoost.findFirst({
+        where: { appliedQueueEntryId: submission.queueEntry.id, status: "APPLIED" },
+        orderBy: { appliedAt: "desc" },
+        select: { paymentId: true, tierSnapshotId: true },
+      });
+      if (boost) {
+        const [payment, tier] = await Promise.all([
+          this.prisma.payment.findUnique({ where: { id: boost.paymentId }, select: { grossAmountCents: true, status: true } }),
+          this.prisma.livePriorityTierSnapshot.findUnique({ where: { id: boost.tierSnapshotId }, select: { trackCount: true } }),
+        ]);
+        if (payment && paid.includes(payment.status as PaymentStatus)) {
+          return Math.min(tierShareCents, share(payment.grossAmountCents, tier?.trackCount));
+        }
+      }
+    }
+
+    // The purchase points at the first song of its bundle; move-up payments
+    // point at the song too, so leave those out
+    const purchase = await this.prisma.payment.findFirst({
+      where: {
+        submissionId: submission.bundleId ?? submission.id,
+        status: { in: paid },
+        upgradeUpgrades: { none: {} },
+      },
+      orderBy: { createdAt: "asc" },
+      select: { grossAmountCents: true, submission: { select: { priorityTierSnapshot: { select: { trackCount: true } } } } },
+    });
+    if (purchase) {
+      return Math.min(tierShareCents, share(purchase.grossAmountCents, purchase.submission?.priorityTierSnapshot?.trackCount));
+    }
+    return tierShareCents;
   }
 
   async getUpgradeOptions(
@@ -1273,3 +1333,7 @@ export class SubmissionsService {
   }
 }
 
+/** $12.50 */
+function formatUsd(cents: number) {
+  return `$${(cents / 100).toFixed(2)}`;
+}

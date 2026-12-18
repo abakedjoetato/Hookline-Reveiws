@@ -47,6 +47,12 @@ export class PublicController {
     return this.publicService.getWeeklyTop3(date);
   }
 
+  /** A skip sale the host is running (null when there isn't one) */
+  @Get("stations/:hostname/skip-sale")
+  getSkipSale(@Param("hostname") hostname: string) {
+    return this.publicService.getSkipSale(hostname);
+  }
+
   @Get("stations/:hostname/top-supporters")
   getTopSupporters(@Param("hostname") hostname: string) {
     return this.publicService.getTopSupporters(hostname);

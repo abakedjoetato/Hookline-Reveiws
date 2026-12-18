@@ -20,6 +20,7 @@ function reasonText(reason: string): string {
 import { Sparkles, Music, CheckCircle2, AlertCircle, CreditCard, Loader2, Info } from "lucide-react";
 import { api } from "../lib/api";
 import { goToCheckout } from "@/lib/checkout";
+import { SaleTag } from "@/components/SkipSale";
 
 interface UpgradeModalProps {
   isOpen: boolean;
@@ -222,6 +223,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                               <Badge variant="info" className="gap-1">
                                 <Sparkles className="h-3 w-3" /> Priority Rank {tier.priorityRank}
                               </Badge>
+                              {tier.regularPriceCents && <SaleTag endsAt={tier.saleEndsAt} />}
                             </div>
                             <p className="text-xs text-zinc-400 mt-0.5">
                               {isDifference
@@ -231,6 +233,9 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                           </div>
                         </div>
                         <span className="text-right shrink-0">
+                          {tier.regularPriceCents && !isDifference && (
+                            <s className="block text-[11px] font-semibold text-zinc-500">{formatCents(tier.regularPriceCents)}</s>
+                          )}
                           <span className="block text-base font-extrabold text-violet-400">
                             {isDifference ? "+" : ""}
                             {formatCents(tier.costCents)}
