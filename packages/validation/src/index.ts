@@ -872,6 +872,8 @@ export const updateStationSchema = z.object({
   freeSkipTierId: z.string().uuid().nullable().optional(),
   // Show "Top supporters" on the station page
   showTopSupporters: z.boolean().optional(),
+  // Host only: show the private AI music flags in the console (off unless turned on)
+  showAiFlags: z.boolean().optional(),
   // Most songs waiting at once: free line and per tier (null / 0 = no cap)
   queueCaps: z
     .object({
@@ -1224,6 +1226,7 @@ export type AdminStationSettingsInput = z.infer<
 export * from "./music-links";
 export * from "./uploads";
 export * from "./battles";
+export * from "./ai-music";
 
 // Artists changing a song that's waiting in a queue
 export const swapSubmissionSongSchema = z.object({

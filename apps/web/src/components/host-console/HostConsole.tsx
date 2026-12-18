@@ -461,6 +461,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           <PlayerDeck
             isLive={isLive}
             artistNote={queue.data?.active.find((e) => e.id === currentEntryId)?.artistNote ?? null}
+            aiFlag={queue.data?.active.find((e) => e.id === currentEntryId)?.aiFlag ?? null}
             session={nowPlaying.data}
             loading={nowPlaying.loading}
             waitingCount={waitingCount}
@@ -576,7 +577,11 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         initialTab={settingsTab ?? "general"}
         station={station}
         onClose={() => setSettingsTab(null)}
-        onSaved={onStationChange}
+        onSaved={(next) => {
+          onStationChange(next);
+          // AI flags come with the queue, so turning them on or off shows straight away
+          queue.reload();
+        }}
       />
 
       <SongWarsPanel
