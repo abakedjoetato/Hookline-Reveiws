@@ -3,7 +3,9 @@ import { AppLogger } from "@platform/logger";
 import {
   MODULATE_AI_MUSIC_BATCH_URL,
   MODULATE_MAX_FILE_BYTES,
-  aiMusicFlagFor,
+  aiMusicFlagForScores,
+  aiPartScoresFor,
+  aiPartScoresFromSummary,
   modulateAiMusicResponseSchema,
   type ModulateAiMusicResponse,
 } from "@platform/validation";
@@ -111,6 +113,8 @@ export class AiMusicChecker {
           vocalAiPercentage: earlier.vocalAiPercentage,
           instrumentalPercentage: earlier.instrumentalPercentage,
           instrumentalAiPercentage: earlier.instrumentalAiPercentage,
+          vocalAiScore: earlier.vocalAiScore ?? null,
+          instrumentalAiScore: earlier.instrumentalAiScore ?? null,
           checkedAt: earlier.checkedAt,
         });
         return "reused";
@@ -142,9 +146,12 @@ export class AiMusicChecker {
         return "unavailable";
       }
 
+      const scores = aiPartScoresFor(result);
       await this.save(input, {
         status: "CHECKED",
-        flag: aiMusicFlagFor(result),
+        flag: aiMusicFlagForScores(result.primary_verdict, result.vocal_percentage, scores),
+        vocalAiScore: scores.vocalAiScore,
+        instrumentalAiScore: scores.instrumentalAiScore,
         primaryVerdict: result.primary_verdict,
         vocalPercentage: result.vocal_percentage ?? null,
         vocalAiPercentage: result.vocal_ai_percentage ?? null,
@@ -158,6 +165,58 @@ export class AiMusicChecker {
       this.logger.warn(`AI music check skipped for version ${input.mediaVersionId}: ${err?.message}`);
       return "failed";
     }
+  }
+
+  /**
+   * Re-works the flag of checks stored before part scores were kept, from
+   * their saved numbers. No Modulate calls. Safe to run on every start: a
+   * check that already has part scores is left alone. Never throws.
+   */
+  async remapStoredFlags(): Promise<number> {
+    const db = this.prisma as any;
+    let changed = 0;
+    let cursor: string | undefined;
+    try {
+      for (;;) {
+        const rows: any[] = await db.trackAiMusicCheck.findMany({
+          where: {
+            status: "CHECKED",
+            primaryVerdict: { not: null },
+            vocalAiScore: null,
+            instrumentalAiScore: null,
+            ...(cursor ? { id: { gt: cursor } } : {}),
+          },
+          orderBy: { id: "asc" },
+          take: 200,
+          select: {
+            id: true,
+            flag: true,
+            primaryVerdict: true,
+            vocalPercentage: true,
+            vocalAiPercentage: true,
+            instrumentalAiPercentage: true,
+          },
+        });
+        if (rows.length === 0) break;
+        cursor = rows[rows.length - 1].id;
+        for (const row of rows) {
+          const verdict = row.primaryVerdict as string;
+          if (verdict !== "ai-vocal-music" && verdict !== "ai-instrumental" && verdict !== "not-ai-music") continue;
+          const scores = aiPartScoresFromSummary(row);
+          const flag = aiMusicFlagForScores(verdict, row.vocalPercentage, scores);
+          if (scores.vocalAiScore === null && scores.instrumentalAiScore === null && flag === row.flag) continue;
+          await db.trackAiMusicCheck.update({
+            where: { id: row.id },
+            data: { flag, vocalAiScore: scores.vocalAiScore, instrumentalAiScore: scores.instrumentalAiScore },
+          });
+          if (flag !== row.flag) changed++;
+        }
+      }
+      if (changed > 0) this.logger.info(`AI music flags: corrected ${changed} stored flag(s)`);
+    } catch (err: any) {
+      this.logger.warn(`Couldn't re-work stored AI music flags: ${err?.message}`);
+    }
+    return changed;
   }
 
   private async save(input: Pick<AiMusicCheckInput, "trackId" | "mediaVersionId" | "sha256Hash">, data: Record<string, unknown>) {

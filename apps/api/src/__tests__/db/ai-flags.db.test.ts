@@ -175,7 +175,7 @@ run("AI music flags (real Postgres)", () => {
     await prisma.stationSetting.create({
       data: { id: generateUuidV7(), stationId: ids.station, key: "aiFlags.show", value: "true" },
     });
-    expect(await flags(true)).toEqual({ "Uploaded Song": "AI_VOCAL", "Linked Song": null });
+    expect(await flags(true)).toEqual({ "Uploaded Song": "AI_VOCAL", "Linked Song": "LINK" });
   });
 
   it("never sends flags on the moderators' path", async () => {

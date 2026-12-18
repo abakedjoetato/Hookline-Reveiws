@@ -76,6 +76,8 @@ const audioProcessor = new AudioMetadataProcessor(
 // has it turned on in Admin
 const aiMusicBackCheck = new AiMusicBackCheck(prisma, storageService, aiMusicChecker, logger);
 aiMusicBackCheck.start();
+// Fix flags stored by the earlier mapping (no Modulate calls)
+void aiMusicChecker.remapStoredFlags();
 const artworkProcessor = new ArtworkProcessor(storageService, prisma, logger);
 const mediaDeletionProcessor = new MediaDeletionProcessor(
   storageService,

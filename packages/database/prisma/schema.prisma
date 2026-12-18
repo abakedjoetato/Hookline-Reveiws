@@ -2616,6 +2616,8 @@ model TrackAiMusicCheck {
   vocalAiPercentage        Float?
   instrumentalPercentage   Float?
   instrumentalAiPercentage Float?
+  vocalAiScore             Float?
+  instrumentalAiScore      Float?
   error                    String?            @db.VarChar(300)
   checkedAt                DateTime           @default(now())
 

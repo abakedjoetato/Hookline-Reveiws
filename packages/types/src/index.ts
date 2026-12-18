@@ -378,9 +378,10 @@ export interface HostQueueEntry extends PublicQueueEntry {
   artworkUrl?: string | null;
   /**
    * Host only, and only when they turn AI flags on: Modulate's flag for the
-   * uploaded file (null: a link, not checked, or the check failed). Never sent to listeners.
+   * uploaded file, or LINK for a song sent as a link (never checked). Null:
+   * not checked yet, or the check failed. Never sent to listeners.
    */
-  aiFlag?: "HUMAN" | "AI_GENERATED" | "AI_VOCAL" | "AI_INSTRUMENTAL" | null;
+  aiFlag?: "HUMAN" | "AI_GENERATED" | "AI_VOCAL" | "AI_INSTRUMENTAL" | "LINK" | null;
 }
 
 /** A priority tier in this broadcast, for the host's "change priority" picker. */
