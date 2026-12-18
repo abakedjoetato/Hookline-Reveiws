@@ -178,7 +178,7 @@ export class TracksService {
       intent.trackId !== trackId ||
       intent.type !== UploadIntentType.TRACK_AUDIO
     ) {
-      throw new NotFoundException("Upload intent not found or invalid");
+      throw new NotFoundException("The upload ran out of time. Try uploading the song again.");
     }
 
     if (
@@ -192,7 +192,7 @@ export class TracksService {
 
     const track = await this.trackRepo.findById(trackId);
     if (!track || track.userId !== userId) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
 
     // The presigned PUT can't enforce size, so check what actually landed
@@ -288,7 +288,7 @@ export class TracksService {
       include: { artworks: { orderBy: { createdAt: "desc" }, take: 1 } },
     });
     if (!track || track.userId !== userId || track.deletedAt) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
     const art = track.artworks[0];
     const key = art?.thumbnailObjectKey || art?.masterObjectKey || art?.originalObjectKey;
@@ -309,7 +309,7 @@ export class TracksService {
   async getTrack(userId: string, trackId: string) {
     const track = await this.trackRepo.findById(trackId);
     if (!track || track.userId !== userId || track.deletedAt) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
     return this.mapTrackResponse(track);
   }
@@ -317,7 +317,7 @@ export class TracksService {
   async updateTrack(userId: string, trackId: string, dto: UpdateTrackDto) {
     const track = await this.trackRepo.findById(trackId);
     if (!track || track.userId !== userId || track.deletedAt) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
 
     const dataToUpdate: any = { ...dto };
@@ -337,7 +337,7 @@ export class TracksService {
   async deleteTrack(userId: string, trackId: string) {
     const track = await this.trackRepo.findById(trackId);
     if (!track || track.userId !== userId) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
     await this.trackRepo.softDelete(trackId);
     return { success: true };
@@ -350,7 +350,7 @@ export class TracksService {
   ) {
     const track = await this.trackRepo.findById(trackId);
     if (!track || track.userId !== userId || track.deletedAt) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
 
     const presigned = await this.storageService.createPresignedUpload(
@@ -385,7 +385,7 @@ export class TracksService {
   ) {
     const track = await this.trackRepo.findById(trackId);
     if (!track || track.userId !== userId || track.deletedAt) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
     if (!IMAGE_MIME_EXTENSIONS[dto.mimeType?.toLowerCase()]) {
       throw new BadRequestException("Upload a PNG, JPG, WebP or GIF image");
@@ -422,7 +422,7 @@ export class TracksService {
   async createDownloadUrl(userId: string, trackId: string, versionId?: string) {
     const track = await this.trackRepo.findById(trackId);
     if (!track || track.userId !== userId || track.deletedAt) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
 
     const media = versionId
@@ -454,7 +454,7 @@ export class TracksService {
       intent.trackId !== trackId ||
       intent.type !== UploadIntentType.TRACK_ARTWORK
     ) {
-      throw new NotFoundException("Upload intent not found or invalid");
+      throw new NotFoundException("The upload ran out of time. Try uploading the song again.");
     }
 
     if (
@@ -468,7 +468,7 @@ export class TracksService {
 
     const track = await this.trackRepo.findById(trackId);
     if (!track || track.userId !== userId || track.deletedAt) {
-      throw new NotFoundException("Track not found");
+      throw new NotFoundException("That song isn't in your library anymore.");
     }
 
     // The presigned PUT can't enforce size, so check what actually landed

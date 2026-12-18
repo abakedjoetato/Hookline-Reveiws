@@ -38,7 +38,7 @@ export class SubmissionEligibilityService {
     });
 
     if (!liveSession || liveSession.status !== LiveSessionStatus.LIVE) {
-      throw new NotFoundException("Active LiveSession not found");
+      throw new NotFoundException("This host isn't live right now.");
     }
 
     const userUsage = await this.prisma.userLiveSubmissionUsage.findUnique({

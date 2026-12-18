@@ -254,7 +254,7 @@ describe("SubmissionsService", () => {
         { sourceTrackId: "tr_processing", artistIdentityId: "art_1" },
         "key5",
       ),
-    ).rejects.toThrow("Track is not ready for playback");
+    ).rejects.toThrow("This song is still being checked. Try again in a few seconds.");
   });
 
   it("should reject submission if user does not own artist identity", async () => {

@@ -87,6 +87,34 @@ test.describe("artist on a live station", () => {
     expect(hasSubmit, "station page shows a Submit button").toBeTruthy();
   });
 
+  test("a song uploaded in the Submit window gets picked once it's ready", async ({ page }, info) => {
+    test.skip(!data.hostname, "no seeded station");
+    test.setTimeout(150_000);
+    const song = path.join(__dirname, ".fixtures", "song.mp3");
+    test.skip(!existsSync(song), "song.mp3 wasn't made");
+    await page.goto(`/${data.hostname}`);
+    await settle(page);
+    const submit = page.getByRole("button", { name: /submit/i }).filter({ visible: true }).first();
+    test.skip(!(await submit.isVisible().catch(() => false)), "no visible Submit button");
+    await submit.click();
+    const dialog = page.getByRole("dialog").last();
+    await dialog.getByRole("button", { name: /Upload New Track|Upload Audio Now/ }).first().click();
+    await dialog.locator('input[type="file"][aria-label="Choose an audio file"]').setInputFiles(song);
+    await dialog.getByPlaceholder("e.g. Midnight Horizon").fill(`Picked for me ${info.project.name}`.slice(0, 80));
+    await dialog.getByRole("button", { name: "Upload Track" }).click();
+    const cont = dialog.getByRole("button", { name: "Continue to Queue Placement" });
+    const picked = await expect(cont).toBeEnabled({ timeout: 100_000 }).then(() => true).catch(() => false);
+    const alert = dialog.getByRole("alert");
+    const message = (await alert.isVisible().catch(() => false)) ? await alert.innerText() : "";
+    await shoot(page, info, "flow-submit-upload", false);
+    record(info, {
+      flow: "upload in submit window",
+      picked,
+      ...(picked ? {} : { problem: `new song wasn't picked${message ? `: ${message.slice(0, 140)}` : ""}` }),
+    });
+    expect.soft(picked, "the new song should be picked once it's ready").toBe(true);
+  });
+
   test("phone menus: tab bar, search and account menu", async ({ page }, info) => {
     test.skip(!info.project.use.isMobile, "phones only");
     const errors = watchErrors(page);

@@ -104,6 +104,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [showUploader, setShowUploader] = React.useState(false);
+  // A song just uploaded here that the server is still checking
+  const [checkingSong, setCheckingSong] = React.useState(false);
+  const checkRun = React.useRef(0);
 
   // Fetch eligibility, tracks, and user artist identities on open
   React.useEffect(() => {
@@ -116,6 +119,8 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setIsFreeSubmission(true);
       setError(null);
       setShowUploader(false);
+      setCheckingSong(false);
+      checkRun.current++;
       setShowAddArtist(false);
       setNewArtistName("");
       setNewSpotifyUrl("");
@@ -153,7 +158,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
           }
         }
       } catch (err: any) {
-        setError(err?.message || "Failed to load submission eligibility");
+        setError(err?.message || "Couldn't load this host's submit options. Check your connection and try again.");
       } finally {
         setIsLoading(false);
       }
@@ -162,33 +167,68 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     fetchData();
   }, [isOpen, sessionId]);
 
-  const handleTrackSelect = (track: TrackSummary) => {
+  const handleTrackSelect = (track: TrackSummary, artists: ArtistIdentitySummary[] = identities) => {
     setSelectedTrack(track);
     // Your default artist unless you pick another; then the song's own artist
-    const defaultId = identities.find((i) => i.isDefault)?.id;
+    const defaultId = artists.find((i) => i.isDefault)?.id;
     if (defaultId) {
       setSelectedArtistId(defaultId);
-    } else if (track.artistIdentityId && identities.some((i) => i.id === track.artistIdentityId)) {
+    } else if (track.artistIdentityId && artists.some((i) => i.id === track.artistIdentityId)) {
       setSelectedArtistId(track.artistIdentityId);
     } else {
-      setSelectedArtistId(identities.length > 0 ? identities[0].id : "none");
+      setSelectedArtistId(artists.length > 0 ? artists[0].id : "none");
     }
   };
 
-  const handleTrackUploadSuccess = async () => {
+  /**
+   * A new upload is checked by the server before it can be sent, which takes
+   * a few seconds. Wait for it, then pick it, so Continue works first time.
+   */
+  const handleTrackUploadSuccess = async (trackId?: string) => {
     setShowUploader(false);
+    setError(null);
+    const run = ++checkRun.current;
+    let artists = identities;
     try {
-      const [trackList, artistList] = await Promise.all([
-        api.tracks.list(),
-        api.artists.list().catch(() => [] as ArtistIdentitySummary[]),
-      ]);
-      setTracks(trackList.filter((t) => t.processingState === "READY"));
-      setIdentities(artistList || []);
-      if (trackList.length > 0) {
-        handleTrackSelect(trackList[0]);
+      artists = (await api.artists.list().catch(() => identities)) || [];
+      setIdentities(artists);
+    } catch {
+      /* keep the artists we have */
+    }
+    if (trackId) setCheckingSong(true);
+    const deadline = Date.now() + 90_000;
+    try {
+      while (run === checkRun.current) {
+        const trackList = await api.tracks.list();
+        if (run !== checkRun.current) return;
+        setTracks(trackList.filter((t) => t.processingState === "READY"));
+        const mine = trackId ? trackList.find((t) => t.id === trackId) : undefined;
+        if (!trackId || !mine) {
+          setCheckingSong(false);
+          return;
+        }
+        if (mine.processingState === "READY") {
+          setCheckingSong(false);
+          handleTrackSelect(mine, artists);
+          return;
+        }
+        if (mine.processingState === "FAILED") {
+          setCheckingSong(false);
+          setError("That file couldn't be read as a song. Try another file, or export it again as MP3 or WAV.");
+          return;
+        }
+        if (Date.now() > deadline) {
+          setCheckingSong(false);
+          setError("Your song is still being checked. It will show here when it's ready, so try again in a minute.");
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 2000));
       }
-    } catch (err) {
-      console.error("Failed to refresh tracks", err);
+    } catch {
+      if (run === checkRun.current) {
+        setCheckingSong(false);
+        setError("Couldn't refresh your library. Check your connection and try again.");
+      }
     }
   };
 
@@ -219,7 +259,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setNewArtistName("");
       setNewSpotifyUrl("");
     } catch (err: any) {
-      setArtistError(err?.message || "Failed to create artist identity.");
+      setArtistError(err?.message || "Couldn't add that artist. Try again.");
     } finally {
       setIsCreatingArtist(false);
     }
@@ -227,7 +267,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
 
   const handleProceedToTier = () => {
     if (!selectedTrack) {
-      setError("Please select a track first");
+      setError("Pick a song first.");
       return;
     }
     setError(null);
@@ -273,7 +313,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
 
   const handleConfirmSubmission = async () => {
     if (!selectedTrack) {
-      setError("Please select a track");
+      setError("Pick a song first.");
       return;
     }
 
@@ -306,7 +346,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       } else {
         // Priority Tier Submission (requires Stripe payment)
         if (!selectedTier || !selectedTier.tierSnapshotId) {
-          throw new Error("Please select a priority tier");
+          throw new Error("Pick how you want to send it first.");
         }
 
         const res = await api.liveSessions.createSubmission(
@@ -336,7 +376,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       }
     } catch (err: any) {
       setError(
-        err?.message || "Failed to create submission. Please try again.",
+        err?.message || "Couldn't send your song. Try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -887,7 +927,14 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   </Button>
                 </div>
 
-                {tracks.length === 0 ? (
+                {checkingSong && (
+                  <div role="status" className="flex items-center gap-2 p-3 rounded-md border border-violet-500/30 bg-violet-950/20 text-sm text-violet-200">
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    <span>Checking your song. It will be picked for you in a few seconds.</span>
+                  </div>
+                )}
+
+                {tracks.length === 0 && !checkingSong ? (
                   <div className="text-center py-10 border border-dashed border-zinc-800 rounded-lg p-6 space-y-3">
                     <Music className="h-8 w-8 text-zinc-500 mx-auto" />
                     <p className="text-sm text-zinc-300 font-medium">
