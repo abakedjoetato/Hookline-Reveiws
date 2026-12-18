@@ -149,4 +149,41 @@ describe("AudioMetadataProcessor", () => {
       expect.objectContaining({ data: expect.objectContaining({ processingState: ProcessingState.FAILED }) }),
     );
   });
+
+  it("doesn't wait for a slow or stuck AI music check before finishing the upload", async () => {
+    mockStorageService.getObjectStream.mockResolvedValue(makeStream());
+    mockPrisma.trackMediaVersion.findFirst.mockResolvedValue(null);
+    const checker = { checkOnce: vi.fn(() => new Promise(() => {})) };
+    const withChecker = new AudioMetadataProcessor(
+      mockStorageService as any,
+      mockPrisma as any,
+      mockLogger as any,
+      checker as any,
+    );
+
+    const result = await withChecker.process(makeJob() as any);
+
+    expect(result.success).toBe(true);
+    expect(checker.checkOnce).toHaveBeenCalledTimes(1);
+  });
+
+  it("finishes the upload even if starting the AI music check throws", async () => {
+    mockStorageService.getObjectStream.mockResolvedValue(makeStream());
+    mockPrisma.trackMediaVersion.findFirst.mockResolvedValue(null);
+    const checker = {
+      checkOnce: vi.fn(() => {
+        throw new Error("boom");
+      }),
+    };
+    const withChecker = new AudioMetadataProcessor(
+      mockStorageService as any,
+      mockPrisma as any,
+      mockLogger as any,
+      checker as any,
+    );
+
+    const result = await withChecker.process(makeJob() as any);
+
+    expect(result.success).toBe(true);
+  });
 });

@@ -124,21 +124,17 @@ export class AudioMetadataProcessor {
       );
 
       // AI music check for hosts: once per file, after the song is already
-      // usable, so it never holds up or fails the upload
+      // usable. It runs in the background so a slow, down or rate-limited
+      // Modulate never holds up or fails this upload or the ones behind it.
       if (state === ProcessingState.READY && this.aiMusicChecker) {
-        try {
-          const outcome = await this.aiMusicChecker.checkOnce({
-            trackId,
-            mediaVersionId,
-            sha256Hash: hash,
-            buffer,
-            filename: media?.originalFilename || objectKey.split("/").pop() || "song",
-            mimeType: media?.mimeType,
-          });
-          this.logger.info(`AI music check for version ${mediaVersionId}: ${outcome}`);
-        } catch {
-          /* checkOnce never throws; belt and braces */
-        }
+        this.startAiMusicCheck({
+          trackId,
+          mediaVersionId,
+          sha256Hash: hash,
+          buffer,
+          filename: media?.originalFilename || objectKey.split("/").pop() || "song",
+          mimeType: media?.mimeType,
+        });
       }
 
       return { success: true };
@@ -151,6 +147,18 @@ export class AudioMetadataProcessor {
       // Do not rethrow the error for permanent validation failures.
       // This stops BullMQ from retrying a job that will never succeed.
       return { success: false, error: "Invalid or unsupported audio format" };
+    }
+  }
+
+  /** Starts the AI music check without waiting for it. Never throws. */
+  private startAiMusicCheck(input: Parameters<AiMusicChecker["checkOnce"]>[0]) {
+    const versionId = input.mediaVersionId;
+    try {
+      void Promise.resolve(this.aiMusicChecker!.checkOnce(input))
+        .then((outcome) => this.logger.info(`AI music check for version ${versionId}: ${outcome}`))
+        .catch((err: any) => this.logger.warn(`AI music check for version ${versionId} failed: ${err?.message ?? err}`));
+    } catch (err: any) {
+      this.logger.warn(`AI music check for version ${versionId} failed to start: ${err?.message ?? err}`);
     }
   }
 
