@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { STORAGE_SERVICE, StorageService } from "./storage.interface";
 
 /** What an uploaded picture is for. Each has its own folder per user. */
-export type ImagePurpose = "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge" | "event-poster";
+export type ImagePurpose = "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge" | "event-poster" | "song-wars";
 
 export const IMAGE_PURPOSES: readonly ImagePurpose[] = [
   "avatar",
@@ -12,6 +12,7 @@ export const IMAGE_PURPOSES: readonly ImagePurpose[] = [
   "submission-artwork",
   "badge",
   "event-poster",
+  "song-wars",
 ];
 
 /** Uploaded pictures live under this prefix; it's the only folder served publicly. */

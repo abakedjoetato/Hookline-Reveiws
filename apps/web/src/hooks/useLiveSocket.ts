@@ -3,6 +3,9 @@
 import * as React from "react";
 import { io, Socket } from "socket.io-client";
 
+/** Window event fired when a song battle in the joined live changes */
+export const BATTLE_EVENT = "thequeue:battle";
+
 export interface SocketSessionEventPayload {
   sessionId: string;
   queueRevision: number;
@@ -222,6 +225,11 @@ export const useLiveSocket = (
 
       socket.on("queue.reordered", (data: any) => {
         handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data));
+      });
+
+      // Song battles keep their own state: tell battle cards on the page to refresh
+      socket.on("battle.updated", () => {
+        window.dispatchEvent(new CustomEvent(BATTLE_EVENT));
       });
     } catch {
       // Fallback

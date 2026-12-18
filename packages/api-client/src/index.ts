@@ -287,7 +287,7 @@ export class ApiClient {
   // Uploaded pictures (profile, artist, station)
   public media = {
     createImageUploadUrl: (data: {
-      purpose: "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge" | "event-poster";
+      purpose: "avatar" | "artist" | "station-profile" | "station-banner" | "submission-artwork" | "badge" | "event-poster" | "song-wars";
       mimeType: string;
       fileSize: number;
     }) =>
@@ -590,6 +590,32 @@ export class ApiClient {
   };
 
   // Moderating someone's station
+  /** Song battles: viewers vote between two songs; the host runs the game */
+  public battles = {
+    state: (sessionId: string) => this.get<import("@platform/types").BattleState>(`/live-sessions/${sessionId}/battle`),
+    hostState: (sessionId: string) =>
+      this.get<import("@platform/types").HostBattleState>(`/live-sessions/${sessionId}/battle/host`),
+    getSettings: () => this.get<import("@platform/types").BattleSettings>("/host/station/battle-settings"),
+    saveSettings: (settings: Partial<import("@platform/types").BattleSettings>) =>
+      this.put<import("@platform/types").BattleSettings>("/host/station/battle-settings", settings),
+    startGame: (sessionId: string) => this.post<{ success: boolean }>(`/live-sessions/${sessionId}/battle/game/start`, {}),
+    endGame: (sessionId: string) => this.post<{ success: boolean }>(`/live-sessions/${sessionId}/battle/game/end`, {}),
+    setupNext: (sessionId: string, opts: { vacateChampion?: boolean } = {}) =>
+      this.post<{ success: boolean; battleId: string }>(`/live-sessions/${sessionId}/battle/next`, opts),
+    swap: (sessionId: string, battleId: string, side: "A" | "B", entryId?: string) =>
+      this.post<{ success: boolean }>(`/live-sessions/${sessionId}/battle/${battleId}/swap`, { side, entryId }),
+    startVoting: (sessionId: string, battleId: string) =>
+      this.post<{ success: boolean }>(`/live-sessions/${sessionId}/battle/${battleId}/voting/start`, {}),
+    closeVoting: (sessionId: string, battleId: string) =>
+      this.post<{ success: boolean }>(`/live-sessions/${sessionId}/battle/${battleId}/voting/close`, {}),
+    pickWinner: (sessionId: string, battleId: string, side: "A" | "B") =>
+      this.post<{ success: boolean }>(`/live-sessions/${sessionId}/battle/${battleId}/winner`, { side }),
+    cancel: (sessionId: string, battleId: string) =>
+      this.post<{ success: boolean }>(`/live-sessions/${sessionId}/battle/${battleId}/cancel`, {}),
+    vote: (sessionId: string, battleId: string, side: "A" | "B") =>
+      this.post<{ success: boolean; side: "A" | "B" }>(`/live-sessions/${sessionId}/battle/${battleId}/vote`, { side }),
+  };
+
   public mod = {
     stations: () => this.get<import("@platform/types").ModeratedStation[]>("/mod/stations"),
     check: (slug: string) => this.get<{ moderator: boolean }>(`/mod/stations/${slug}/check`),
@@ -776,7 +802,7 @@ export class ApiClient {
       this.post<import("@platform/types").AdminCustomizationConfig>(
         "/admin/customization/reset",
       ),
-    createAssetUploadUrl: (data: { assetType: "logo" | "favicon" | "artwork"; mimeType: string }) =>
+    createAssetUploadUrl: (data: { assetType: "logo" | "favicon" | "artwork" | "song-wars"; mimeType: string }) =>
       this.post<{ uploadUrl: string; assetUrl: string }>(
         "/admin/customization/assets/upload-url",
         data,

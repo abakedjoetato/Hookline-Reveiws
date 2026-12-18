@@ -361,7 +361,7 @@ export class PublicService {
     return this.storage.createPresignedDownload(key, 60 * 60);
   }
 
-  /** The stored artwork for a song the overlay may show (playing, or waiting in this live) */
+  /** The stored artwork for a song the overlay may show (playing, waiting in this live, or in one of its battles) */
   async overlayArtworkKey(hostname: string, entryId: string): Promise<string | null> {
     const station = await this.resolveStation(hostname);
     const live = await this.onAirSession(station.id);
@@ -372,7 +372,14 @@ export class PublicService {
         where: { id: entryId, liveSessionId: live.id, status: { in: [QueueStatus.NEXT, QueueStatus.QUEUED] } },
         select: { id: true },
       });
-      if (!waiting) return null;
+      if (!waiting) {
+        // Songs in one of this live's Song Wars battles show theirs on the battle card
+        const inBattle = await this.prisma.battle.findFirst({
+          where: { liveSessionId: live.id, OR: [{ sideAEntryId: entryId }, { sideBEntryId: entryId }] },
+          select: { id: true },
+        });
+        if (!inBattle) return null;
+      }
     }
     return this.artworkKeyFor(entryId);
   }

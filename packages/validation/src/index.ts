@@ -675,6 +675,7 @@ export const updateCustomizationSchema = z.object({
   alternateLogoUrl: assetUrlSchema.optional().nullable().or(z.literal("")),
   faviconUrl: assetUrlSchema.optional().nullable().or(z.literal("")),
   defaultArtworkUrl: assetUrlSchema.optional().nullable().or(z.literal("")),
+  songWarsImageUrl: assetUrlSchema.optional().nullable().or(z.literal("")),
   tokens: z.record(z.string()).optional(),
   primaryColor: hexColorSchema.optional(),
   primaryHoverColor: hexColorSchema.optional(),
@@ -1198,6 +1199,7 @@ export type AdminStationSettingsInput = z.infer<
 
 export * from "./music-links";
 export * from "./uploads";
+export * from "./battles";
 
 // Artists changing a song that's waiting in a queue
 export const swapSubmissionSongSchema = z.object({

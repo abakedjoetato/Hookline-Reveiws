@@ -2231,6 +2231,7 @@ model SiteCustomization {
   alternateLogoUrl      String?   @db.Text
   faviconUrl            String?   @db.Text
   defaultArtworkUrl     String?   @db.Text // Overlay art when a track has none
+  songWarsImageUrl      String?   @db.Text // Song Wars picture when a host hasn't set one
   primaryColor          String    @default("#8B5CF6")
   primaryHoverColor     String    @default("#7C3AED")
   secondaryColor        String    @default("#27272A")
@@ -2490,4 +2491,100 @@ model PriorityBoost {
 
   @@index([paymentId])
   @@map("priority_boosts")
+}
+
+// ============================================================================
+// Song battles: two songs from a live's queue go head to head, viewers vote
+// ============================================================================
+
+enum BattleMode {
+  KING_OF_THE_HILL // the winner stays on as champion, the next song challenges
+  HEAD_TO_HEAD     // two new songs every round
+  TOURNAMENT       // the front of the line fills a bracket
+}
+
+enum BattleGameStatus {
+  ACTIVE
+  FINISHED
+}
+
+enum BattleStatus {
+  READY     // songs picked, voting not started
+  VOTING    // viewers are voting
+  TIED      // level votes, waiting for the host to pick
+  DECIDED
+  CANCELLED
+}
+
+/// One game of battles in a live, played under the host's rules at the time it started
+model BattleGame {
+  id              String           @id @db.Uuid
+  liveSessionId   String           @db.Uuid
+  stationId       String           @db.Uuid
+  mode            BattleMode
+  status          BattleGameStatus @default(ACTIVE)
+  settings        Json             // the host's battle settings when the game started
+  bracketEntryIds Json?            // TOURNAMENT: queue entries filling the bracket, in seed order
+  championEntryId String?          @db.Uuid // KING_OF_THE_HILL: the champion's song
+  championUserId  String?          @db.Uuid // who sent it
+  championReign   Int              @default(0) // wins in a row
+  winnerUserId    String?          @db.Uuid
+  winnerName      String?          @db.VarChar(120)
+  finishReason    String?          @db.VarChar(40) // POINTS_TARGET, TOURNAMENT_FINAL, HOST_ENDED
+  startedAt       DateTime         @default(now())
+  endedAt         DateTime?
+
+  battles         Battle[]
+
+  @@index([liveSessionId, status])
+  @@map("battle_games")
+}
+
+/// Two songs head to head. Each side keeps a copy of the song's details.
+model Battle {
+  id              String       @id @db.Uuid
+  gameId          String       @db.Uuid
+  liveSessionId   String       @db.Uuid
+  round           Int          // battle number in the game, from 1
+  bracketRound    Int?         // TOURNAMENT: round in the bracket, from 1
+  bracketSlot     Int?         // TOURNAMENT: match within that round, from 0
+  status          BattleStatus @default(READY)
+  sideAEntryId    String       @db.Uuid
+  sideBEntryId    String       @db.Uuid
+  sideA           Json
+  sideB           Json
+  votingStartedAt DateTime?
+  votingEndsAt    DateTime?
+  revotes         Int          @default(0)
+  votesA          Int          @default(0)
+  votesB          Int          @default(0)
+  winnerSide      String?      @db.VarChar(1) // "A" or "B"
+  winnerUserId    String?      @db.Uuid
+  decidedBy       String?      @db.VarChar(20) // VOTES, HOST, TIE_RULE
+  pointsAwarded   Int          @default(0)
+  decidedAt       DateTime?
+  createdAt       DateTime     @default(now())
+
+  game            BattleGame   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  votes           BattleVote[]
+
+  @@unique([gameId, round])
+  @@index([liveSessionId, status])
+  @@index([status, votingEndsAt])
+  @@map("battles")
+}
+
+/// A viewer's vote: one per account per battle, changeable while voting is open
+model BattleVote {
+  id        String   @id @db.Uuid
+  battleId  String   @db.Uuid
+  userId    String   @db.Uuid
+  side      String   @db.VarChar(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  battle    Battle   @relation(fields: [battleId], references: [id], onDelete: Cascade)
+
+  @@unique([battleId, userId])
+  @@map("battle_votes")
 }

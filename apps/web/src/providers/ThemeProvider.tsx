@@ -28,6 +28,8 @@ interface ThemeContextType {
   faviconUrl: string | null;
   /** Site-wide artwork for songs that have none */
   defaultArtworkUrl: string | null;
+  /** Site-wide Song Wars picture for stations that haven't set their own */
+  songWarsImageUrl: string | null;
   tokens: ThemeTokens;
   isLoading: boolean;
   refreshTheme: () => Promise<void>;
@@ -40,6 +42,7 @@ const ThemeContext = createContext<ThemeContextType>({
   alternateLogoUrl: null,
   faviconUrl: null,
   defaultArtworkUrl: null,
+  songWarsImageUrl: null,
   tokens: DEFAULT_THEME_TOKENS,
   isLoading: false,
   refreshTheme: async () => {},
@@ -55,6 +58,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     alternateLogoUrl: null,
     faviconUrl: null,
     defaultArtworkUrl: null,
+    songWarsImageUrl: null,
     tokens: DEFAULT_THEME_TOKENS,
     updatedAt: new Date().toISOString(),
   });
@@ -145,6 +149,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         alternateLogoUrl: themeConfig.alternateLogoUrl,
         faviconUrl: themeConfig.faviconUrl,
         defaultArtworkUrl: themeConfig.defaultArtworkUrl ?? null,
+        songWarsImageUrl: themeConfig.songWarsImageUrl ?? null,
         tokens: themeConfig.tokens,
         isLoading,
         refreshTheme: fetchTheme,

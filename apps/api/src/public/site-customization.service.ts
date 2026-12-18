@@ -38,9 +38,9 @@ export const DEFAULT_THEME_TOKENS: ThemeTokens = {
 
 const TOKEN_KEYS = Object.keys(DEFAULT_THEME_TOKENS) as (keyof ThemeTokens)[];
 
-export type SiteAssetType = "logo" | "favicon" | "artwork";
+export type SiteAssetType = "logo" | "favicon" | "artwork" | "song-wars";
 
-const ASSET_TYPES: readonly SiteAssetType[] = ["logo", "favicon", "artwork"];
+const ASSET_TYPES: readonly SiteAssetType[] = ["logo", "favicon", "artwork", "song-wars"];
 
 /** Image types accepted for branding uploads, with the extension stored on the object key. */
 const ASSET_MIME_EXTENSIONS: Record<string, string> = {
@@ -60,6 +60,7 @@ type SiteCustomizationRow = {
   alternateLogoUrl: string | null;
   faviconUrl: string | null;
   defaultArtworkUrl: string | null;
+  songWarsImageUrl: string | null;
   customCss: string | null;
   updatedByUserId: string | null;
   updatedAt: Date;
@@ -97,6 +98,7 @@ export class SiteCustomizationService {
       alternateLogoUrl: row.alternateLogoUrl,
       faviconUrl: row.faviconUrl,
       defaultArtworkUrl: row.defaultArtworkUrl,
+      songWarsImageUrl: row.songWarsImageUrl ?? null,
       tokens: this.tokensOf(row),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -133,7 +135,7 @@ export class SiteCustomizationService {
 
     if (input.siteName !== undefined) data.siteName = input.siteName.trim();
 
-    for (const key of ["primaryLogoUrl", "alternateLogoUrl", "faviconUrl", "defaultArtworkUrl"] as const) {
+    for (const key of ["primaryLogoUrl", "alternateLogoUrl", "faviconUrl", "defaultArtworkUrl", "songWarsImageUrl"] as const) {
       const value = input[key];
       if (value !== undefined) data[key] = value ? value.trim() : null;
     }
@@ -169,6 +171,7 @@ export class SiteCustomizationService {
         alternateLogoUrl: null,
         faviconUrl: null,
         defaultArtworkUrl: null,
+        songWarsImageUrl: null,
         customCss: null,
         ...DEFAULT_THEME_TOKENS,
       },

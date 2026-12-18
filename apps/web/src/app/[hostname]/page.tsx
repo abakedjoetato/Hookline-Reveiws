@@ -5,6 +5,7 @@ import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@platform/ui";
 import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse, HostRatingSummary, MyQueuePosition, UserSubmissionSummary } from "@platform/types";
+import type { BattleState } from "@platform/types";
 import { RESERVED_SLUGS } from "@platform/validation";
 import { api } from "@/lib/api";
 import {
@@ -40,6 +41,7 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { BadgeList, GOLD_RING, StarsDisplay, TopHostPlaque } from "@/components/badges/Badges";
 import { imageUrlForKey } from "@/components/ImageUpload";
 import { TipDialog } from "@/components/TipDialog";
+import { SongWarsCard, SongWarsChip } from "@/components/battles/SongWarsCard";
 
 const QUEUE_REFRESH_MS = 8_000;
 const STATION_REFRESH_MS = 30_000;
@@ -77,6 +79,8 @@ export default function StationVanityPage() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmissionModalOpen, setIsSubmissionModalOpen] = React.useState(false);
+  // Song Wars (song battles) state, reported by its card, for the banner chip
+  const [songWars, setSongWars] = React.useState<BattleState | null>(null);
   const [isTipOpen, setIsTipOpen] = React.useState(false);
   const [tipNotice, setTipNotice] = React.useState<"success" | "cancelled" | null>(null);
 
@@ -296,6 +300,7 @@ export default function StationVanityPage() {
             <span className="rounded-full bg-zinc-950/70 px-2.5 py-1 text-[11px] font-mono text-zinc-300 backdrop-blur">
               /{station.slug}
             </span>
+            {isLive && (songWars?.enabled || songWars?.game?.status === "ACTIVE") && <SongWarsChip />}
           </div>
         </div>
 
@@ -411,6 +416,17 @@ export default function StationVanityPage() {
               schedule={station.schedule ?? []}
               hostName={station.hostName}
               photoUrl={imageUrlForKey(station.profileImageKey)}
+            />
+          )}
+
+          {/* Song Wars: battles between songs in the line, when the host has it on */}
+          {isLive && liveSession && (
+            <SongWarsCard
+              sessionId={liveSession.id}
+              slug={station.slug}
+              submissionsOpen={Boolean(liveSession.submissionsOpen)}
+              onSubmit={() => setIsSubmissionModalOpen(true)}
+              onState={setSongWars}
             />
           )}
 

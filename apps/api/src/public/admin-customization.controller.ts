@@ -11,7 +11,7 @@ import { ZodBody } from "../common/zod-validation.pipe";
 import { SiteCustomizationService } from "./site-customization.service";
 
 const assetUploadSchema = z.object({
-  assetType: z.enum(["logo", "favicon", "artwork"]),
+  assetType: z.enum(["logo", "favicon", "artwork", "song-wars"]),
   mimeType: z.string().min(1).max(100),
 });
 
