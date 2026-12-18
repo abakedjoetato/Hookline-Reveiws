@@ -235,7 +235,7 @@ describe("SubmissionsService", () => {
         { sourceTrackId: "tr_other", artistIdentityId: "art_1" },
         "key4",
       ),
-    ).rejects.toThrow("Forbidden: You can only submit tracks from your own library");
+    ).rejects.toThrow("You can only send songs from your own library.");
   });
 
   it("should reject submission if track is not ready for playback", async () => {
@@ -272,7 +272,7 @@ describe("SubmissionsService", () => {
         { sourceTrackId: "tr_1", artistIdentityId: "art_other" },
         "key6",
       ),
-    ).rejects.toThrow("Forbidden: You cannot submit under an Artist Identity you do not own");
+    ).rejects.toThrow("You can only send songs as an artist on your own account.");
   });
 
   it("should reject upgrade if submission is not QUEUED", async () => {
