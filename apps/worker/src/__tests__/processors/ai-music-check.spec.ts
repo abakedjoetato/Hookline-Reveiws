@@ -55,13 +55,13 @@ describe("AiMusicChecker", () => {
     expect(await checker().checkOnce(input)).toBe("checked");
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("https://platform.modulate.ai/api/velma-2-ai-music-detection-batch");
     expect(init.method).toBe("POST");
     expect(init.headers["X-API-Key"]).toBe("test-key");
     expect((init.body as FormData).get("upload_file")).toBeTruthy();
 
-    const saved = prisma.trackAiMusicCheck.create.mock.calls[0][0].data;
+    const saved = prisma.trackAiMusicCheck.create.mock.calls[0]![0].data;
     expect(saved).toMatchObject({
       mediaVersionId: "media1",
       trackId: "track1",
@@ -93,8 +93,8 @@ describe("AiMusicChecker", () => {
     });
     expect(await checker().checkOnce({ ...input, mediaVersionId: "media2" })).toBe("reused");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(prisma.trackAiMusicCheck.findFirst.mock.calls[0][0].where).toEqual({ sha256Hash: "abc123", status: "CHECKED" });
-    expect(prisma.trackAiMusicCheck.create.mock.calls[0][0].data).toMatchObject({
+    expect(prisma.trackAiMusicCheck.findFirst.mock.calls[0]![0].where).toEqual({ sha256Hash: "abc123", status: "CHECKED" });
+    expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data).toMatchObject({
       mediaVersionId: "media2",
       status: "CHECKED",
       flag: "HUMAN",
@@ -110,7 +110,7 @@ describe("AiMusicChecker", () => {
   it("stores a failed check without throwing when Modulate refuses", async () => {
     fetchMock.mockResolvedValue(jsonResponse(429, { detail: "Insufficient credits" }));
     expect(await checker().checkOnce(input)).toBe("failed");
-    expect(prisma.trackAiMusicCheck.create.mock.calls[0][0].data).toMatchObject({
+    expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data).toMatchObject({
       status: "FAILED",
       error: "Modulate answered 429: Insufficient credits",
     });
@@ -119,7 +119,7 @@ describe("AiMusicChecker", () => {
   it("stores a failed check when the network fails", async () => {
     fetchMock.mockRejectedValue(new Error("socket hang up"));
     expect(await checker().checkOnce(input)).toBe("failed");
-    expect(prisma.trackAiMusicCheck.create.mock.calls[0][0].data.status).toBe("FAILED");
+    expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data.status).toBe("FAILED");
   });
 
   it("stores a failed check for an answer in the wrong shape", async () => {

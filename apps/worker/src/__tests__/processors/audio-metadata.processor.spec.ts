@@ -110,7 +110,7 @@ describe("AudioMetadataProcessor", () => {
     const result = await processor.process(makeJob() as any);
 
     expect(result.success).toBe(false);
-    expect(mockPrisma.trackMediaVersion.findFirst.mock.calls[0][0].where).toMatchObject({
+    expect(mockPrisma.trackMediaVersion.findFirst.mock.calls[0]![0].where).toMatchObject({
       isCurrent: true,
       track: { userId: "user1", deletedAt: null, id: { not: "track1" } },
     });
@@ -144,7 +144,7 @@ describe("AudioMetadataProcessor", () => {
     expect(checker.checkOnce).toHaveBeenCalledWith(
       expect.objectContaining({ trackId: "track1", mediaVersionId: "media1", filename: "song.wav", mimeType: "audio/wav" }),
     );
-    expect(checker.checkOnce.mock.calls[0][0].sha256Hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(checker.checkOnce.mock.calls[0]![0].sha256Hash).toMatch(/^[a-f0-9]{64}$/);
     expect(mockPrisma.trackMediaVersion.update).not.toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ processingState: ProcessingState.FAILED }) }),
     );
