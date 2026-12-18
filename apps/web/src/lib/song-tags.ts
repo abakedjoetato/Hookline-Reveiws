@@ -135,7 +135,7 @@ function parseId3(b: Uint8Array): SongTags {
       else if (!tags[field]) (tags as Record<string, unknown>)[field] = text;
     } else if ((id === "APIC" || id === "PIC") && !tags.picture) {
       const enc = data[0];
-      let at = 1;
+      let at: number;
       let mime: string;
       if (id === "PIC") {
         mime = `image/${ascii(data, 1, 3).toLowerCase()}`;
