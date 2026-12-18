@@ -69,6 +69,34 @@ export function InstallAppLink() {
   );
 }
 
+// Top-level pages of the site; any other single-segment address is a station
+const SITE_PAGES = new Set([
+  "account",
+  "admin",
+  "following",
+  "forgot-password",
+  "host",
+  "hosts",
+  "library",
+  "login",
+  "mod",
+  "overlay",
+  "privacy",
+  "profile",
+  "register",
+  "reset-password",
+  "session",
+  "submissions",
+  "terms",
+  "verify-email",
+  "version",
+]);
+
+function isStationPage(pathname: string) {
+  const parts = pathname.split("/").filter(Boolean);
+  return parts.length === 1 && !SITE_PAGES.has(parts[0]);
+}
+
 /** A one-time banner on phones offering to install TheQueue */
 export function InstallBanner() {
   const pathname = usePathname() ?? "";
@@ -103,6 +131,9 @@ export function InstallBanner() {
     pathname.startsWith("/host/") ||
     // Don't float over a sign-in or sign-up form while someone is filling it in
     /^\/(login|register|forgot-password|reset-password|verify-email)(\/|$)/.test(pathname) ||
+    // A station page is where people submit songs; the banner would sit over
+    // its Submit button, so offer installing there from the footer link only
+    isStationPage(pathname) ||
     (!canPrompt && !ios && !android && !inApp);
 
   // The banner floats over the page, so while it shows, give every page room
