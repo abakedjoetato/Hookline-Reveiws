@@ -107,19 +107,30 @@ describe("AiMusicChecker", () => {
     expect(prisma.trackAiMusicCheck.create).not.toHaveBeenCalled();
   });
 
-  it("stores a failed check without throwing when Modulate refuses", async () => {
+  it("stores nothing and reports a pause when Modulate is out of credits", async () => {
     fetchMock.mockResolvedValue(jsonResponse(429, { detail: "Insufficient credits" }));
+    expect(await checker().checkOnce(input)).toBe("limited");
+    expect(prisma.trackAiMusicCheck.create).not.toHaveBeenCalled();
+  });
+
+  it("stores nothing when the network fails, so the song is tried again later", async () => {
+    fetchMock.mockRejectedValue(new Error("socket hang up"));
+    expect(await checker().checkOnce(input)).toBe("unavailable");
+    expect(prisma.trackAiMusicCheck.create).not.toHaveBeenCalled();
+  });
+
+  it("stores a failed check when Modulate says the file can't be checked", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(422, { detail: "Unsupported audio" }));
     expect(await checker().checkOnce(input)).toBe("failed");
     expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data).toMatchObject({
       status: "FAILED",
-      error: "Modulate answered 429: Insufficient credits",
+      error: "Modulate answered 422: Unsupported audio",
     });
   });
 
-  it("stores a failed check when the network fails", async () => {
-    fetchMock.mockRejectedValue(new Error("socket hang up"));
-    expect(await checker().checkOnce(input)).toBe("failed");
-    expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data.status).toBe("FAILED");
+  it("can store a failure for a file that can't be checked", async () => {
+    await checker().recordFailure({ trackId: "track1", mediaVersionId: "media1", sha256Hash: "abc123" }, "File missing");
+    expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data).toMatchObject({ status: "FAILED", error: "File missing" });
   });
 
   it("stores a failed check for an answer in the wrong shape", async () => {
@@ -137,19 +148,19 @@ describe("AiMusicChecker", () => {
     expect(await checker().checkOnce(input)).toBe("failed");
   });
 
-  it("stores a failed check when Modulate is over its usage limit", async () => {
-    fetchMock.mockResolvedValue(jsonResponse(429, { detail: "Rate limit exceeded" }));
-    expect(await checker().checkOnce(input)).toBe("failed");
-    expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data).toMatchObject({ status: "FAILED" });
+  it("reports a pause when the key is refused", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(401, { detail: "Invalid API key" }));
+    expect(await checker().checkOnce(input)).toBe("limited");
+    expect(prisma.trackAiMusicCheck.create).not.toHaveBeenCalled();
   });
 
-  it("stores a failed check when Modulate has a server error with no JSON", async () => {
+  it("stores nothing when Modulate has a server error with no JSON", async () => {
     fetchMock.mockResolvedValue(new Response("Bad Gateway", { status: 502 }));
-    expect(await checker().checkOnce(input)).toBe("failed");
-    expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data.status).toBe("FAILED");
+    expect(await checker().checkOnce(input)).toBe("unavailable");
+    expect(prisma.trackAiMusicCheck.create).not.toHaveBeenCalled();
   });
 
-  it("gives up and stores a failed check when Modulate doesn't answer in time", async () => {
+  it("gives up and stores nothing when Modulate doesn't answer in time", async () => {
     fetchMock.mockImplementation(
       (_url: string, init: any) =>
         new Promise((_resolve, reject) => {
@@ -157,7 +168,7 @@ describe("AiMusicChecker", () => {
         }),
     );
     const slow = new AiMusicChecker(prisma as any, logger as any, "test-key", fetchMock as any, 50);
-    expect(await slow.checkOnce(input)).toBe("failed");
-    expect(prisma.trackAiMusicCheck.create.mock.calls[0]![0].data.status).toBe("FAILED");
+    expect(await slow.checkOnce(input)).toBe("unavailable");
+    expect(prisma.trackAiMusicCheck.create).not.toHaveBeenCalled();
   });
 });

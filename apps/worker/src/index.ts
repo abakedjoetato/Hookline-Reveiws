@@ -22,6 +22,7 @@ import { AudioMetadataProcessor } from "./processors/audio-metadata.processor";
 import { ArtworkProcessor } from "./processors/artwork.processor";
 import { MediaDeletionProcessor } from "./processors/media-deletion.processor";
 import { AiMusicChecker } from "./processors/ai-music-check";
+import { AiMusicBackCheck } from "./processors/ai-music-backcheck";
 
 const logger = createLogger("worker");
 
@@ -70,6 +71,11 @@ const audioProcessor = new AudioMetadataProcessor(
   logger,
   aiMusicChecker,
 );
+// Songs uploaded before AI flags (or whose upload check couldn't reach
+// Modulate): checked one at a time in the background, only while the owner
+// has it turned on in Admin
+const aiMusicBackCheck = new AiMusicBackCheck(prisma, storageService, aiMusicChecker, logger);
+aiMusicBackCheck.start();
 const artworkProcessor = new ArtworkProcessor(storageService, prisma, logger);
 const mediaDeletionProcessor = new MediaDeletionProcessor(
   storageService,
@@ -224,6 +230,7 @@ const healthServer = app.listen(healthPort, () => {
 // 5. Graceful Shutdown Handler
 async function gracefulShutdown(signal: string) {
   logger.info(`Received ${signal}. Starting graceful shutdown...`);
+  aiMusicBackCheck.stop();
 
   healthServer.close(() => {
     logger.info("Internal health server closed");

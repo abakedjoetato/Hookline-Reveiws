@@ -17,7 +17,36 @@ export interface AiMusicCheckInput {
   mimeType?: string | null;
 }
 
-export type AiMusicCheckOutcome = "checked" | "reused" | "already-checked" | "skipped" | "failed";
+/**
+ * - checked / reused / already-checked: the file has a result
+ * - failed: Modulate can never check this file (bad or oversized file); stored, not retried
+ * - limited: Modulate is refusing us for now (usage limit, or the key is wrong); nothing stored
+ * - unavailable: Modulate didn't answer, timed out or had a server error; nothing stored
+ * - skipped: no API key
+ */
+export type AiMusicCheckOutcome =
+  | "checked"
+  | "reused"
+  | "already-checked"
+  | "skipped"
+  | "failed"
+  | "limited"
+  | "unavailable";
+
+/** Modulate answers that mean the file itself can't be checked, so trying again won't help */
+const PERMANENT_STATUSES = new Set([400, 413, 415, 422]);
+/** Modulate answers that mean "not now" for every file: usage limit, or a key problem */
+const LIMIT_STATUSES = new Set([401, 402, 403, 429]);
+
+class ModulateError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+    readonly badAnswer = false,
+  ) {
+    super(message);
+  }
+}
 
 type FetchLike = typeof fetch;
 
@@ -29,7 +58,9 @@ type FetchLike = typeof fetch;
  *   and Modulate isn't asked again.
  * - A file that already has a result is never checked again.
  * - With no MODULATE_API_KEY, nothing happens.
- * - Never throws: a failed check is stored as failed and never blocks the upload.
+ * - Never throws, and never blocks the upload. A file Modulate can't check is
+ *   stored as failed. When Modulate is down, slow or over its usage limit,
+ *   nothing is stored, so the background back-check tries the song again later.
  *
  * The result is private: only the station's host sees it, and only when they
  * turn AI flags on.
@@ -42,6 +73,20 @@ export class AiMusicChecker {
     private readonly fetchImpl: FetchLike = fetch,
     private readonly timeoutMs = 120_000,
   ) {}
+
+  /** Whether checks can run at all (an API key is set) */
+  get enabled(): boolean {
+    return !!this.apiKey;
+  }
+
+  /** Stores a file as one Modulate can't check, so it isn't tried again. Never throws. */
+  async recordFailure(input: Omit<AiMusicCheckInput, "buffer" | "filename" | "mimeType">, message: string) {
+    try {
+      await this.save(input, { status: "FAILED", error: message.slice(0, 300) });
+    } catch (err: any) {
+      if (err?.code !== "P2002") this.logger.warn(`Couldn't store a failed AI music check: ${err?.message}`);
+    }
+  }
 
   async checkOnce(input: AiMusicCheckInput): Promise<AiMusicCheckOutcome> {
     try {
@@ -83,9 +128,18 @@ export class AiMusicChecker {
         result = await this.callModulate(input);
       } catch (err: any) {
         const message = String(err?.message || "Check failed").slice(0, 300);
-        this.logger.warn(`AI music check failed for version ${input.mediaVersionId}: ${message}`);
-        await this.save(input, { status: "FAILED", error: message });
-        return "failed";
+        const status: number | undefined = err instanceof ModulateError ? err.status : undefined;
+        if ((status !== undefined && PERMANENT_STATUSES.has(status)) || (err instanceof ModulateError && err.badAnswer)) {
+          this.logger.warn(`AI music check failed for version ${input.mediaVersionId}: ${message}`);
+          await this.save(input, { status: "FAILED", error: message });
+          return "failed";
+        }
+        if (status !== undefined && LIMIT_STATUSES.has(status)) {
+          this.logger.warn(`AI music check paused for version ${input.mediaVersionId}: ${message}`);
+          return "limited";
+        }
+        this.logger.warn(`Modulate unavailable for version ${input.mediaVersionId}: ${message}`);
+        return "unavailable";
       }
 
       await this.save(input, {
@@ -106,7 +160,7 @@ export class AiMusicChecker {
     }
   }
 
-  private async save(input: AiMusicCheckInput, data: Record<string, unknown>) {
+  private async save(input: Pick<AiMusicCheckInput, "trackId" | "mediaVersionId" | "sha256Hash">, data: Record<string, unknown>) {
     await (this.prisma as any).trackAiMusicCheck.create({
       data: {
         id: generateUuidV7(),
@@ -137,10 +191,10 @@ export class AiMusicChecker {
       } catch {
         /* not JSON */
       }
-      throw new Error(`Modulate answered ${res.status}${detail ? `: ${detail}` : ""}`);
+      throw new ModulateError(`Modulate answered ${res.status}${detail ? `: ${detail}` : ""}`, res.status);
     }
     const parsed = modulateAiMusicResponseSchema.safeParse(await res.json());
-    if (!parsed.success) throw new Error("Modulate's answer wasn't in the expected shape");
+    if (!parsed.success) throw new ModulateError("Modulate's answer wasn't in the expected shape", undefined, true);
     return parsed.data;
   }
 }

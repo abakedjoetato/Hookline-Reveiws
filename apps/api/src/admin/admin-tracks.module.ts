@@ -17,6 +17,8 @@ import { AdminLedgerController } from "./admin-ledger.controller";
 import { AdminLedgerService } from "./admin-ledger.service";
 import { AdminIncomeController } from "./admin-income.controller";
 import { AdminIncomeService } from "./admin-income.service";
+import { AdminAiMusicController } from "./admin-ai-music.controller";
+import { AdminAiMusicService } from "./admin-ai-music.service";
 import { PaymentsModule } from "../payments/payments.module";
 import { AdminPaymentsController } from "./admin-payments.controller";
 import { AdminPaymentsService } from "./admin-payments.service";
@@ -58,6 +60,7 @@ import { MEDIA_PROCESSING_QUEUE } from "../tracks/media-processing-queue.service
     AdminLiveSessionsController,
     AdminLedgerController,
     AdminIncomeController,
+    AdminAiMusicController,
     AdminPaymentsController,
     AdminReconciliationController,
     AdminReservationsController,
@@ -76,6 +79,7 @@ import { MEDIA_PROCESSING_QUEUE } from "../tracks/media-processing-queue.service
     AdminLiveSessionsService,
     AdminLedgerService,
     AdminIncomeService,
+    AdminAiMusicService,
     AdminPaymentsService,
     AdminReconciliationService,
     AdminReservationsService,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/providers/AuthProvider";
 import { EmailStatusCard } from "@/components/admin/EmailStatusCard";
 import { IncomePanel } from "@/components/admin/IncomePanel";
+import { AiMusicCard } from "@/components/admin/AiMusicCard";
 import { Role } from "@platform/types";
 import { Shield, Palette, Users, Radio, Music, ArrowRight, Flag, Award, Crown } from "lucide-react";
 
@@ -147,6 +148,9 @@ export default function AdminDashboardPage() {
 
       {/* Money is for the owner only (the API checks this too) */}
       {isOwner && <IncomePanel />}
+
+      {/* AI music check progress and cost: owner only (the API checks this too) */}
+      {isOwner && <AiMusicCard />}
 
       <EmailStatusCard />
 

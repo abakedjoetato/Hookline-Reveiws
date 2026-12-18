@@ -955,6 +955,10 @@ export class ApiClient {
         `/admin/live-sessions/${id}`,
       ),
 
+    // Owner's AI music check panel
+    getAiMusicStatus: () => this.get<import("@platform/types").AdminAiMusicStatus>("/admin/ai-music"),
+    setAiMusicBackCheck: (enabled: boolean) =>
+      this.put<import("@platform/types").AdminAiMusicStatus>("/admin/ai-music/back-check", { enabled }),
     // Owner's income panel (the site's share after Stripe fees)
     getIncome: (timeZone: string) =>
       this.get<import("@platform/types").AdminIncomeReport>(
