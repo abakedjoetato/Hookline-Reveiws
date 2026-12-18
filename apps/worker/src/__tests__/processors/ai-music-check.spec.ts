@@ -35,7 +35,9 @@ describe("AiMusicChecker", () => {
     trackAiMusicCheck: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
+      findMany: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
     },
   };
   let fetchMock: ReturnType<typeof vi.fn>;
@@ -45,6 +47,8 @@ describe("AiMusicChecker", () => {
     prisma.trackAiMusicCheck.findUnique.mockResolvedValue(null);
     prisma.trackAiMusicCheck.findFirst.mockResolvedValue(null);
     prisma.trackAiMusicCheck.create.mockResolvedValue({});
+    prisma.trackAiMusicCheck.findMany.mockResolvedValue([]);
+    prisma.trackAiMusicCheck.update.mockResolvedValue({});
     fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, modulateAnswer));
   });
 
@@ -170,5 +174,49 @@ describe("AiMusicChecker", () => {
     const slow = new AiMusicChecker(prisma as any, logger as any, "test-key", fetchMock as any, 50);
     expect(await slow.checkOnce(input)).toBe("unavailable");
     expect(prisma.trackAiMusicCheck.create).not.toHaveBeenCalled();
+  });
+
+  describe("remapStoredFlags", () => {
+    const row = (id: string, extra: Record<string, unknown>) => ({
+      id,
+      flag: "AI_VOCAL",
+      primaryVerdict: "ai-vocal-music",
+      vocalPercentage: 60,
+      vocalAiPercentage: 45,
+      instrumentalAiPercentage: 82,
+      ...extra,
+    });
+
+    it("corrects a both-AI song stored as AI Vocal, with no Modulate call", async () => {
+      prisma.trackAiMusicCheck.findMany
+        .mockResolvedValueOnce([row("a", {}), row("b", { instrumentalAiPercentage: 12 })])
+        .mockResolvedValueOnce([]);
+
+      expect(await checker().remapStoredFlags()).toBe(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(prisma.trackAiMusicCheck.update).toHaveBeenCalledWith({
+        where: { id: "a" },
+        data: { flag: "AI_GENERATED", vocalAiScore: 75, instrumentalAiScore: 82 },
+      });
+      // Already right: keeps its flag, gains its scores so it isn't looked at again
+      expect(prisma.trackAiMusicCheck.update).toHaveBeenCalledWith({
+        where: { id: "b" },
+        data: { flag: "AI_VOCAL", vocalAiScore: 75, instrumentalAiScore: 12 },
+      });
+    });
+
+    it("only looks at checks without part scores, page by page", async () => {
+      prisma.trackAiMusicCheck.findMany.mockResolvedValueOnce([row("a", {})]).mockResolvedValueOnce([]);
+      await checker().remapStoredFlags();
+      const [first, second] = prisma.trackAiMusicCheck.findMany.mock.calls.map((c: any[]) => c[0]);
+      expect(first.where).toMatchObject({ status: "CHECKED", vocalAiScore: null, instrumentalAiScore: null });
+      expect(second.where.id).toEqual({ gt: "a" });
+    });
+
+    it("never throws when the database fails", async () => {
+      prisma.trackAiMusicCheck.findMany.mockRejectedValueOnce(new Error("db down"));
+      expect(await checker().remapStoredFlags()).toBe(0);
+      expect(logger.warn).toHaveBeenCalled();
+    });
   });
 });
