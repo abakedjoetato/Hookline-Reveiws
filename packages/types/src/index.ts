@@ -2162,6 +2162,12 @@ export interface MyQueuePosition {
   position: number;
   songsAhead: number;
   etaSeconds: number;
+  /** Which of your saved songs this is, so the Submit window can tell it's already waiting */
+  sourceTrackId?: string | null;
+  /** 0 on the free line; higher for paid lines */
+  priorityRank?: number;
+  /** The paid line it's in, or null on the free line */
+  tierName?: string | null;
 }
 
 // ============================================================================

@@ -63,7 +63,8 @@ export class UserRepository {
         normalizedUsername: data.username.toLowerCase().trim(),
         displayName: data.displayName,
         passwordHash: data.passwordHash,
-        accountStatus: AccountStatus.PENDING_EMAIL_VERIFICATION,
+        // No email check: new accounts can use everything straight away
+        accountStatus: AccountStatus.ACTIVE,
         roleAssignments: {
           create: {
             id: generateUuidV7(),

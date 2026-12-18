@@ -115,7 +115,7 @@ const makePrisma = (over: any = {}) => ({
 });
 
 describe("Went-live alerts", () => {
-  it("notifies every follower in the app, and emails only verified followers who asked", async () => {
+  it("notifies every follower in the app, and emails the followers who asked (verified or not)", async () => {
     const prisma: any = makePrisma();
     const mail = { sendNotice: vi.fn().mockResolvedValue(undefined) };
     const n = await new FollowsService(prisma, mail as any).notifyWentLive("st1", "Friday reviews");
@@ -123,8 +123,8 @@ describe("Went-live alerts", () => {
     const rows = prisma.userNotification.createMany.mock.calls[0][0].data;
     expect(rows.map((r: any) => r.userId)).toEqual(["f1", "f2", "f3"]);
     expect(rows[0]).toMatchObject({ kind: "WENT_LIVE", title: "Emerald is live", url: "/emerald" });
-    expect(mail.sendNotice).toHaveBeenCalledTimes(1);
-    expect(mail.sendNotice.mock.calls[0][0]).toBe("a@x.com");
+    expect(mail.sendNotice).toHaveBeenCalledTimes(2);
+    expect(mail.sendNotice.mock.calls.map((c: any[]) => c[0])).toEqual(["a@x.com", "c@x.com"]);
     // The host never gets their own alert
     expect(prisma.stationFollow.findMany.mock.calls[0][0].where.userId).toEqual({ not: "hostUser" });
   });

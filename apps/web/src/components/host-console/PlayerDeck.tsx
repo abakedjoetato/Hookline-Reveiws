@@ -22,6 +22,7 @@ import {
 import { ArtistLinkChip, PlatformIcon } from "@/components/MusicLink";
 import { formatDuration, tierTint } from "./useConsoleData";
 import { SongArt } from "@/components/SongArt";
+import { MarkerControls, MarkerLines, MarkerPins, useReviewMarkers } from "./ReviewMarkers";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const VOLUME_KEY = "thequeue.console.volume";
@@ -118,6 +119,26 @@ export function PlayerDeck({
     setAutoload(readPref(AUTOLOAD_KEY, 0) === 1);
   }, []);
 
+  // Artwork link that failed to load for the current song, and how many
+  // fresh links we've tried since. A refresh hands back a new signed link, so
+  // a picture that failed (expired link, file still being processed) gets
+  // another go instead of staying blank for the whole song.
+  const failedArtRef = React.useRef<string | null>(null);
+  const artRetriesRef = React.useRef(0);
+  const onArtError = React.useCallback(
+    (src: string) => {
+      if (src !== media.artworkUrl) return;
+      failedArtRef.current = src;
+      const fresh = track?.artworkUrl ?? null;
+      if (fresh && fresh !== src && artRetriesRef.current < 3) {
+        artRetriesRef.current += 1;
+        failedArtRef.current = null;
+        setMedia((m) => ({ ...m, artworkUrl: fresh }));
+      }
+    },
+    [media.artworkUrl, track?.artworkUrl],
+  );
+
   // New track loaded → capture its media once
   React.useEffect(() => {
     if (entryId === media.key) {
@@ -125,8 +146,21 @@ export function PlayerDeck({
       if (track && !track.externalUrl && !media.audioUrl && track.audioUrl) {
         setMedia((m) => ({ ...m, audioUrl: track.audioUrl ?? null }));
       }
+      // Artwork that wasn't ready when the song loaded, or that failed to load
+      const freshArt = track?.artworkUrl ?? null;
+      if (freshArt && freshArt !== media.artworkUrl) {
+        const missing = !media.artworkUrl;
+        const failed = failedArtRef.current !== null && failedArtRef.current === media.artworkUrl;
+        if (missing || (failed && artRetriesRef.current < 3)) {
+          if (failed) artRetriesRef.current += 1;
+          failedArtRef.current = null;
+          setMedia((m) => ({ ...m, artworkUrl: freshArt }));
+        }
+      }
       return;
     }
+    failedArtRef.current = null;
+    artRetriesRef.current = 0;
     // Only uploaded files play in the console; every link opens externally
     setMedia({
       key: entryId,
@@ -134,7 +168,7 @@ export function PlayerDeck({
       artworkUrl: track?.artworkUrl ?? null,
       externalUrl: track?.externalUrl ?? null,
     });
-  }, [entryId, track, media.key, media.audioUrl]);
+  }, [entryId, track, media.key, media.audioUrl, media.artworkUrl]);
 
   // Point the audio element at the new source only when the track changes
   React.useEffect(() => {
@@ -190,6 +224,34 @@ export function PlayerDeck({
     setPosition(value);
   };
 
+  // Review markers: spots the host flags on this song's timeline. They're
+  // cleared as soon as a different song loads.
+  const markers = useReviewMarkers(media.key && media.audioUrl ? media.key : null);
+  const addMarkerHere = React.useCallback(() => {
+    const audio = audioRef.current;
+    markers.add(audio ? audio.currentTime : position);
+  }, [markers, position]);
+  const addMarkerRef = React.useRef(addMarkerHere);
+  addMarkerRef.current = addMarkerHere;
+  const canMark = isLive && Boolean(media.audioUrl);
+  React.useEffect(() => {
+    if (!canMark) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "m" && e.key !== "M") return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (el?.isContentEditable || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        // The seek and volume sliders are inputs too, but nothing is typed into them
+        if (!(tag === "INPUT" && (el as HTMLInputElement).type === "range")) return;
+      }
+      e.preventDefault();
+      addMarkerRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canMark]);
+
   const changeVolume = (v: number) => {
     setVolume(v);
     setMuted(v === 0);
@@ -234,7 +296,13 @@ export function PlayerDeck({
                 <Loader2 className="h-6 w-6 animate-spin text-zinc-600" />
               </div>
             ) : (
-              <Artwork url={media.artworkUrl} hasTrack={Boolean(track)} platform={link?.platform} playing={isPlaying} />
+              <Artwork
+                url={media.artworkUrl}
+                hasTrack={Boolean(track)}
+                platform={link?.platform}
+                playing={isPlaying}
+                onSourceError={onArtError}
+              />
             )}
           </div>
 
@@ -301,21 +369,34 @@ export function PlayerDeck({
           {/* Seek bar (uploaded / direct audio only) */}
           {isLive && hasNativeAudio && (
             <div className="w-full space-y-1">
-              <input
-                type="range"
-                min={0}
-                max={Math.max(shownDuration, 1)}
-                step={0.1}
-                value={Math.min(position, shownDuration || 0)}
-                onChange={(e) => seek(Number(e.target.value))}
-                aria-label="Seek"
-                className="console-range w-full"
-                style={{ ["--fill" as any]: `${shownDuration ? (position / shownDuration) * 100 : 0}%` }}
-              />
+              <MarkerPins markers={markers.markers} duration={shownDuration} onJump={seek} />
+              <div className="relative">
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(shownDuration, 1)}
+                  step={0.1}
+                  value={Math.min(position, shownDuration || 0)}
+                  onChange={(e) => seek(Number(e.target.value))}
+                  aria-label="Seek"
+                  className="console-range w-full"
+                  style={{ ["--fill" as any]: `${shownDuration ? (position / shownDuration) * 100 : 0}%` }}
+                />
+                <MarkerLines markers={markers.markers} duration={shownDuration} />
+              </div>
               <div className="flex justify-between text-[11px] font-mono text-zinc-500 tabular-nums">
                 <span>{formatDuration(position)}</span>
                 <span>-{formatDuration(Math.max(shownDuration - position, 0))}</span>
               </div>
+              <MarkerControls
+                markers={markers.markers}
+                position={position}
+                full={markers.full}
+                onAdd={addMarkerHere}
+                onJump={seek}
+                onRemove={markers.remove}
+                onClear={markers.clear}
+              />
             </div>
           )}
 
@@ -485,11 +566,13 @@ function Artwork({
   hasTrack,
   platform,
   playing = false,
+  onSourceError,
 }: {
   url: string | null;
   hasTrack: boolean;
   platform?: string;
   playing?: boolean;
+  onSourceError?: (src: string) => void;
 }) {
   const { defaultArtworkUrl } = useTheme();
   const empty = (
@@ -517,7 +600,12 @@ function Artwork({
       />
       <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl shadow-black/60 ring-1 ring-violet-400/20">
         {/* The song's own art, else the site's default art (only while a song is loaded) */}
-        <SongArt sources={hasTrack ? [url, defaultArtworkUrl] : [url]} className="h-full w-full object-cover" fallback={empty} />
+        <SongArt
+          sources={hasTrack ? [url, defaultArtworkUrl] : [url]}
+          className="h-full w-full object-cover"
+          fallback={empty}
+          onSourceError={onSourceError}
+        />
       </div>
     </div>
   );

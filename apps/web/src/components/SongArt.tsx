@@ -12,11 +12,14 @@ export function SongArt({
   fallback,
   className = "",
   style,
+  onSourceError,
 }: {
   sources: Array<string | null | undefined>;
   fallback: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
+  /** Told which picture failed, so the caller can fetch a fresh link for it */
+  onSourceError?: (src: string) => void;
 }) {
   const list = sources.filter((s): s is string => Boolean(s));
   const key = list.join("|");
@@ -32,7 +35,10 @@ export function SongArt({
       alt=""
       className={className}
       style={style}
-      onError={() => setIndex((i) => i + 1)}
+      onError={() => {
+        onSourceError?.(src);
+        setIndex((i) => i + 1);
+      }}
     />
   );
 }

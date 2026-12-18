@@ -67,13 +67,12 @@ export class AuthController {
     const ip = clientIp(req);
     const ua = userAgent(req);
     const { userId } = await this.authService.register(input, ip, ua);
-    // Sign the new account in straight away; email verification unlocks
-    // the rest of the account (see accountStatus).
+    // Sign the new account in straight away (no email check is needed)
     const cookie = await this.authService.createSessionAfterRegistration(userId, ip, ua);
     res.setHeader("Set-Cookie", cookie);
     return {
       success: true,
-      message: "Account created. Check your email to verify your address.",
+      message: "Account created.",
       user: await this.profileFor(userId),
     };
   }

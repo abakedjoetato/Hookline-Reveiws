@@ -92,17 +92,10 @@ export default function AccountOverviewPage() {
               <p className="text-xs text-zinc-400 flex items-center gap-2">
                 <Mail className="h-3.5 w-3.5 text-zinc-500" />
                 <span>{user.email}</span>
-                {user.emailVerified ? (
+                {user.emailVerified && (
                   <span className="text-emerald-400 flex items-center gap-1 text-[11px] font-medium">
                     <CheckCircle2 className="h-3 w-3" /> Verified
                   </span>
-                ) : (
-                  <Link
-                    href="/verify-email"
-                    className="text-amber-400 underline hover:text-amber-300 text-[11px]"
-                  >
-                    Verify email
-                  </Link>
                 )}
               </p>
               {user.bio && (
