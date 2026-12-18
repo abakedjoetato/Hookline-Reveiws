@@ -632,7 +632,13 @@ export class LiveSessionsService {
         artistNote: snap?.userProvidedHostNote ?? null,
         boostedBy: boostedBy.get(entry.id) ?? null,
         artworkUrl: artworkUrls.get(entry.id) ?? null,
-        ...(aiFlags ? { aiFlag: aiFlags.get(sub.id) ?? null } : {}),
+        ...(aiFlags
+          ? {
+              aiFlag:
+                aiFlags.get(sub.id) ??
+                ((snap?.sourceType ?? track?.sourceType ?? "UPLOADED_AUDIO") !== "UPLOADED_AUDIO" ? "LINK" : null),
+            }
+          : {}),
       };
     };
 
