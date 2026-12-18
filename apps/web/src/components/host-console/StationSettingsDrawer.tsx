@@ -706,7 +706,7 @@ function BlockedList() {
 }
 
 /** Which tier the console's Free skip button boosts a random free-line song to. */
-function FreeSkipTierPicker({
+export function FreeSkipTierPicker({
   station,
   onSaved,
 }: {

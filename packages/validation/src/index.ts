@@ -1049,6 +1049,30 @@ export type UpdateStationPriorityTierInput = z.infer<
   typeof updateStationPriorityTierSchema
 >;
 
+/** Start (or replace) a timed skip sale. The $5 floor is applied on the server. */
+export const startSkipSaleSchema = z
+  .object({
+    kind: z.enum(["PERCENT", "AMOUNT"]),
+    /** Percent off (1-95) or cents off (at least $0.50) */
+    amount: z.number().int().positive(),
+    durationMinutes: z
+      .number()
+      .int()
+      .min(1, "A sale lasts at least 1 minute")
+      .max(10080, "A sale can last up to 7 days"),
+    tierIds: z.array(z.string().uuid()).min(1, "Pick at least one tier for the sale").max(50),
+  })
+  .superRefine((v, ctx) => {
+    if (v.kind === "PERCENT" && (v.amount < 1 || v.amount > 95)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["amount"], message: "Percent off must be between 1 and 95" });
+    }
+    if (v.kind === "AMOUNT" && (v.amount < 50 || v.amount > 50000)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["amount"], message: "Amount off must be between $0.50 and $500" });
+    }
+  });
+
+export type StartSkipSaleInput = z.infer<typeof startSkipSaleSchema>;
+
 export const reorderStationPriorityTiersSchema = z.object({
   tierIds: z.array(z.string().min(1)).min(1, "At least one tier ID is required"),
 });

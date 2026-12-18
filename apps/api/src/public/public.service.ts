@@ -19,6 +19,7 @@ import type {
   TrackSummary,
   WeeklyTop3Response,
   TopSupportersResponse,
+  PublicSkipSale,
 } from "@platform/types";
 import { HostService } from "../host/host.service";
 import { LiveSessionsService } from "../live-sessions/live-sessions.service";
@@ -29,6 +30,7 @@ import { supportersShownPublicly, topSupportersForHost } from "../host/top-suppo
 import { alertsSince, alertWindowStart, upNext } from "./overlay-feeds";
 import { FollowsService, toSlot } from "../follows/follows.service";
 import { soonestStart } from "../follows/schedule-time";
+import { publicSkipSale } from "../submissions/skip-sales";
 import type { OverlayAlertsResponse, OverlayUpNextResponse } from "@platform/types";
 
 /** Slugs and usernames are lowercase letters, digits, dashes and underscores. */
@@ -239,6 +241,7 @@ export class PublicService {
       queueCount: (await waitingCountsByStation(this.prisma, [station.id])).get(station.id) ?? 0,
       schedule: (await this.follows?.schedule(station.id)) ?? [],
       followerCount: await this.prisma.stationFollow.count({ where: { stationId: station.id } }),
+      skipSale: await publicSkipSale(this.prisma, station.id),
     };
   }
 
@@ -252,6 +255,12 @@ export class PublicService {
       }
     }
     return this.liveSessions.getSiteWeeklyTop3(reference);
+  }
+
+  /** The skip sale running on the station right now, if any. */
+  async getSkipSale(hostname: string): Promise<PublicSkipSale | null> {
+    const station = await this.resolveStation(hostname);
+    return publicSkipSale(this.prisma, station.id);
   }
 
   /** The station's Top supporters (names only), unless the host hid the list. */

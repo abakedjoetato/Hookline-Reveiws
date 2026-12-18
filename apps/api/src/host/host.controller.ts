@@ -18,12 +18,14 @@ import {
   createStationPriorityTierSchema,
   goLiveSchema,
   reorderStationPriorityTiersSchema,
+  startSkipSaleSchema,
   updateStationPriorityTierSchema,
   updateStationSchema,
   CreateHostApplicationInput,
   CreateStationPriorityTierInput,
   GoLiveInput,
   ReorderStationPriorityTiersInput,
+  StartSkipSaleInput,
   UpdateStationInput,
   UpdateStationPriorityTierInput,
 } from "@platform/validation";
@@ -207,6 +209,25 @@ export class HostController {
   @Delete("station/tiers/:tierId")
   deleteTier(@Req() req: RequestWithUser, @Param("tierId", ParseUUIDPipe) tierId: string) {
     return this.host.deleteTier(req.user.id, tierId);
+  }
+
+  // ---- Skip sales ---------------------------------------------------------
+
+  /** The running sale (if any) and each tier's sale price */
+  @Get("station/skip-sale")
+  skipSale(@Req() req: RequestWithUser) {
+    return this.host.getSkipSale(req.user.id);
+  }
+
+  /** Start a sale now (replaces one that's running) */
+  @Put("station/skip-sale")
+  startSkipSale(@Req() req: RequestWithUser, @Body(new ZodBody(startSkipSaleSchema)) body: StartSkipSaleInput) {
+    return this.host.startSkipSale(req.user.id, body);
+  }
+
+  @Delete("station/skip-sale")
+  endSkipSale(@Req() req: RequestWithUser) {
+    return this.host.endSkipSale(req.user.id);
   }
 
   // ---- Income -------------------------------------------------------------

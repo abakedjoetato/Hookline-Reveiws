@@ -418,8 +418,39 @@ export interface UpgradeOptions {
       costCents: number;
       available: boolean;
       reason: string;
+      /** The tier's normal price while a skip sale is on (priceCents is the sale price) */
+      regularPriceCents?: number;
+      saleEndsAt?: string;
     }
   >;
+}
+
+/** No skip ever costs less than this after a sale discount */
+export const SKIP_SALE_FLOOR_CENTS = 500;
+
+/** A timed sale on paid skips, set by the host */
+export interface SkipSale {
+  /** PERCENT: `amount` is percent off (1-95). AMOUNT: `amount` is cents off. */
+  kind: "PERCENT" | "AMOUNT";
+  amount: number;
+  /** Station tier ids the sale covers */
+  tierIds: string[];
+  startedAt: string;
+  endsAt: string;
+}
+
+/** The host's view: the sale (if one is on) and what each tier costs during it */
+export interface HostSkipSaleStatus {
+  sale: SkipSale | null;
+  tiers: Array<{ id: string; name: string; priceCents: number; salePriceCents: number; isActive: boolean }>;
+}
+
+/** Shown to viewers on the station page while a skip sale is on */
+export interface PublicSkipSale {
+  kind: SkipSale["kind"];
+  amount: number;
+  endsAt: string;
+  tiers: Array<{ name: string; priceCents: number; salePriceCents: number }>;
 }
 
 export interface PublicQueueEntry {
@@ -520,6 +551,10 @@ export interface TierEligibilityInfo {
   colorSlot?: string;
   /** Songs included for one payment (1 for the free line). */
   trackCount: number;
+  /** The normal price while a skip sale is on (priceCents is the sale price) */
+  regularPriceCents?: number;
+  /** When the skip sale on this tier ends */
+  saleEndsAt?: string;
 }
 
 /** The host's per-person limits and where this person stands against them. */
@@ -1063,6 +1098,8 @@ export interface PublicStationDetail {
   /** Weekly schedule (empty when the host hasn't set one) */
   schedule?: ScheduleSlot[];
   followerCount?: number;
+  /** A skip sale the host is running right now */
+  skipSale?: PublicSkipSale | null;
 }
 
 export interface HostApplicationSummary {

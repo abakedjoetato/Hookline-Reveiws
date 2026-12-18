@@ -60,6 +60,7 @@ describe("PublicService", () => {
     queueEntry: { findUnique: vi.fn(), findFirst: vi.fn() },
     stationFollow: { count: vi.fn().mockResolvedValue(0) },
     user: { findFirst: vi.fn() },
+    stationSetting: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const host = {
     toStationSummary: vi.fn((s: any, h: any, live: any) => ({
