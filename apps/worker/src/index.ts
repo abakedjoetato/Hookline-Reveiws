@@ -11,6 +11,7 @@ if (process.env.NODE_ENV !== "production") {
 
 import Redis from "ioredis";
 import { LiveNotifier } from "./live-notify";
+import { LoudnessBackfill } from "./loudness";
 import { Worker, Queue, Job } from "bullmq";
 import express from "express";
 import { createLogger } from "@platform/logger";
@@ -84,6 +85,9 @@ const artworkProcessor = new ArtworkProcessor(storageService, prisma, logger);
 const liveNotifyRedis = new Redis(redisUrl, { ...connectionConfig, lazyConnect: true });
 const liveNotifier = new LiveNotifier(prisma, liveNotifyRedis, logger);
 aiMusicChecker.onSaved = (trackId) => void liveNotifier.trackChanged(trackId, "ai-flag");
+// Even volume for songs uploaded before it: measured one at a time
+const loudnessBackfill = new LoudnessBackfill(prisma, storageService, logger);
+loudnessBackfill.start();
 const mediaDeletionProcessor = new MediaDeletionProcessor(
   storageService,
   prisma,
@@ -242,6 +246,7 @@ const healthServer = app.listen(healthPort, () => {
 async function gracefulShutdown(signal: string) {
   logger.info(`Received ${signal}. Starting graceful shutdown...`);
   aiMusicBackCheck.stop();
+  loudnessBackfill.stop();
 
   healthServer.close(() => {
     logger.info("Internal health server closed");

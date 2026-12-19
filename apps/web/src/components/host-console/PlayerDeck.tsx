@@ -30,6 +30,17 @@ import { PLAYER_COMMAND_EVENT } from "./CommandPalette";
 
 const VOLUME_KEY = "thequeue.console.volume";
 const AUTOLOAD_KEY = "thequeue.console.autoload";
+const EVEN_KEY = "thequeue.console.evenVolume";
+
+/** Even volume brings loud songs down to this loudness (LUFS); quieter ones play as they are */
+const EVEN_TARGET_LUFS = -16;
+
+/** How much to turn a song down (0.1 to 1) so it plays near the target loudness */
+export function evenVolumeFactor(lufs: number | null | undefined): number {
+  if (lufs === null || lufs === undefined || !Number.isFinite(lufs)) return 1;
+  const gainDb = Math.min(0, EVEN_TARGET_LUFS - lufs);
+  return Math.max(0.1, Math.pow(10, gainDb / 20));
+}
 
 function readPref(key: string, fallback: number): number {
   try {
@@ -138,11 +149,13 @@ export function PlayerDeck({
   }, []);
   const [muted, setMuted] = React.useState(false);
   const [autoload, setAutoload] = React.useState(false);
+  const [evenVolume, setEvenVolume] = React.useState(true);
   const [playError, setPlayError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setVolume(readPref(VOLUME_KEY, 0.8));
     setAutoload(readPref(AUTOLOAD_KEY, 0) === 1);
+    setEvenVolume(readPref(EVEN_KEY, 1) === 1);
   }, []);
 
   // Artwork link that failed to load for the current song, and how many
@@ -218,9 +231,9 @@ export function PlayerDeck({
   React.useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.volume = volume;
+    audio.volume = Math.min(1, volume * (evenVolume ? evenVolumeFactor(track?.loudnessLufs) : 1));
     audio.muted = muted;
-  }, [volume, muted]);
+  }, [volume, muted, evenVolume, track?.loudnessLufs]);
 
   const onEndedRef = React.useRef<() => void>(() => {});
   onEndedRef.current = () => {
@@ -296,6 +309,13 @@ export function PlayerDeck({
     setVolume(v);
     setMuted(v === 0);
     writePref(VOLUME_KEY, v);
+  };
+
+  const toggleEvenVolume = () => {
+    setEvenVolume((on) => {
+      writePref(EVEN_KEY, on ? 0 : 1);
+      return !on;
+    });
   };
 
   const toggleAutoload = () => {
@@ -572,6 +592,24 @@ export function PlayerDeck({
                 ) : (
                   <span className="text-xs text-zinc-400">Use your device's volume buttons.</span>
                 )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={evenVolume}
+                  onClick={toggleEvenVolume}
+                  title={
+                    evenVolume
+                      ? track?.loudnessLufs !== undefined && track?.loudnessLufs !== null
+                        ? `Even volume on: this song plays at ${Math.round(evenVolumeFactor(track.loudnessLufs) * 100)}% to match the others`
+                        : "Even volume on: this song hasn't been measured yet, so it plays as it is"
+                      : "Even volume off: every song plays as it was uploaded"
+                  }
+                  className={`shrink-0 inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-bold uppercase tracking-wider border ${
+                    evenVolume ? "border-violet-500/50 bg-violet-500/15 text-violet-200" : "border-zinc-700 text-zinc-400"
+                  }`}
+                >
+                  Even
+                </button>
               </div>
               {!hasNativeAudio && track && (
                 <p className="text-[11px] text-zinc-400 -mt-2">

@@ -74,6 +74,12 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
 CMD ["node", "apps/api/dist/main.js"]
 
 FROM server-runtime AS worker
+# ffmpeg measures each song's loudness for even volume
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
+USER node
 COPY --from=build --chown=node:node /app/apps/worker/package.json ./apps/worker/package.json
 COPY --from=build --chown=node:node /app/apps/worker/dist ./apps/worker/dist
 COPY --from=build --chown=node:node /app/apps/worker/node_modules ./apps/worker/node_modules
