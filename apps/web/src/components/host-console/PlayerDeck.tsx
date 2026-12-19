@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { HostQueueEntry, PublicLiveSessionDetail } from "@platform/types";
+import type { HostEntryListen, HostQueueEntry, PublicLiveSessionDetail } from "@platform/types";
 import { detectTrackLink } from "@platform/validation";
 import {
   CheckCircle2,
@@ -18,6 +18,7 @@ import {
   Volume2,
   VolumeX,
   MessageSquareQuote,
+  X,
 } from "lucide-react";
 import { ArtistLinkChip, PlatformIcon } from "@/components/MusicLink";
 import { formatDuration, tierTint } from "./useConsoleData";
@@ -61,6 +62,9 @@ interface PlayerDeckProps {
   artistNote?: string | null;
   /** The host's private AI music flag for the song playing (only when AI flags are on) */
   aiFlag?: HostQueueEntry["aiFlag"];
+  /** Offline: a song from the last live's queue or history the host is listening to */
+  preview?: HostEntryListen | null;
+  onClosePreview?: () => void;
 }
 
 /**
@@ -84,12 +88,29 @@ export function PlayerDeck({
   onGoLive,
   artistNote,
   aiFlag,
+  preview,
+  onClosePreview,
 }: PlayerDeckProps) {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const loadedKeyRef = React.useRef<string | null>(null);
 
-  const track = session?.currentTrack ?? null;
-  const entryId = session?.currentQueueEntryId ?? null;
+  // Offline, the host can still listen to songs from their last live
+  const previewing = !isLive && Boolean(preview);
+  const showDeck = isLive || previewing;
+  const track = previewing
+    ? {
+        songName: preview!.songName,
+        artistName: preview!.artistName,
+        durationSeconds: preview!.durationSeconds,
+        submitterName: preview!.submitterName,
+        audioUrl: preview!.audioUrl ?? undefined,
+        artworkUrl: preview!.artworkUrl,
+        externalUrl: preview!.externalUrl,
+        spotifyUrl: preview!.spotifyUrl ?? null,
+        isPriority: undefined as boolean | undefined,
+      }
+    : session?.currentTrack ?? null;
+  const entryId = previewing ? `preview:${preview!.entryId}` : session?.currentQueueEntryId ?? null;
 
   // Freeze per-track media details the first time we see each entry
   const [media, setMedia] = React.useState<{
@@ -203,7 +224,7 @@ export function PlayerDeck({
   const onEndedRef = React.useRef<() => void>(() => {});
   onEndedRef.current = () => {
     setIsPlaying(false);
-    if (autoload && waitingCount > 0) onLoadNext();
+    if (isLive && autoload && waitingCount > 0) onLoadNext();
   };
 
   const togglePlay = async () => {
@@ -237,7 +258,7 @@ export function PlayerDeck({
   }, [markers, position]);
   const addMarkerRef = React.useRef(addMarkerHere);
   addMarkerRef.current = addMarkerHere;
-  const canMark = isLive && Boolean(media.audioUrl);
+  const canMark = showDeck && Boolean(media.audioUrl);
   React.useEffect(() => {
     if (!canMark) return;
     const onKey = (e: KeyboardEvent) => {
@@ -293,7 +314,7 @@ export function PlayerDeck({
         <div className="mx-auto w-full max-w-xl px-4 sm:px-6 py-6 flex flex-col items-center gap-5">
           {/* Artwork / offline art */}
           <div className="w-full">
-            {!isLive ? (
+            {!showDeck ? (
               <OfflineArt onGoLive={onGoLive} />
             ) : loading ? (
               <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
@@ -313,9 +334,14 @@ export function PlayerDeck({
           {/* Title block */}
           <div className="text-center space-y-1.5 w-full min-w-0">
             <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 truncate text-glow">
-              {!isLive ? "You're offline" : track?.songName ?? "No track loaded"}
+              {!showDeck ? "You're offline" : track?.songName ?? "No track loaded"}
             </h2>
-            {isLive && track ? (
+            {previewing && (
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" /> Offline · from your last live
+              </p>
+            )}
+            {showDeck && track ? (
               <>
                 <p className="text-sm text-zinc-300 truncate">
                   {track.artistName}
@@ -349,7 +375,7 @@ export function PlayerDeck({
             ) : (
               <p className="text-sm text-zinc-500">
                 {!isLive
-                  ? "Go live to open your queue. Viewers submit on your station page and you play their tracks here."
+                  ? "Go live to open your queue. Songs from your last live stay listed, and you can listen to any of them."
                   : waitingCount > 0
                     ? `${waitingCount} track${waitingCount === 1 ? "" : "s"} waiting. Press Load next.`
                     : "Waiting for submissions."}
@@ -358,7 +384,7 @@ export function PlayerDeck({
           </div>
 
           {/* Link tracks: open on their own site */}
-          {isLive && track && link && (
+          {showDeck && track && link && (
             <a
               href={link.url}
               target="_blank"
@@ -372,7 +398,7 @@ export function PlayerDeck({
           )}
 
           {/* Seek bar (uploaded / direct audio only) */}
-          {isLive && hasNativeAudio && (
+          {showDeck && hasNativeAudio && (
             <div className="w-full space-y-1">
               <MarkerPins markers={markers.markers} duration={shownDuration} onJump={seek} />
               <div className="relative">
@@ -408,9 +434,10 @@ export function PlayerDeck({
           {playError && <p className="text-xs text-amber-400">{playError}</p>}
 
           {/* Transport */}
-          {isLive && (
+          {showDeck && (
             <div className="w-full flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-zinc-950/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_20px_60px_-30px_rgb(0_0_0/0.9)]">
               <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+                {isLive && (
                 <div className="flex flex-col items-center gap-1.5">
                   <button
                     type="button"
@@ -452,10 +479,13 @@ export function PlayerDeck({
                     Autoload {autoload ? "on" : "off"}
                   </button>
                 </div>
+                )}
 
-                <IconButton label="Skip" onClick={onSkip} disabled={!entryId} busy={busyKey === "skip-current"}>
-                  <SkipForward className="h-5 w-5" />
-                </IconButton>
+                {isLive && (
+                  <IconButton label="Skip" onClick={onSkip} disabled={!entryId} busy={busyKey === "skip-current"}>
+                    <SkipForward className="h-5 w-5" />
+                  </IconButton>
+                )}
 
                 <button
                   type="button"
@@ -469,24 +499,32 @@ export function PlayerDeck({
                   {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-1" />}
                 </button>
 
-                <IconButton
-                  label="Mark played"
-                  onClick={onComplete}
-                  disabled={!entryId}
-                  busy={busyKey === "complete-current"}
-                  tone="success"
-                >
-                  <CheckCircle2 className="h-5 w-5" />
-                </IconButton>
+                {isLive ? (
+                  <>
+                    <IconButton
+                      label="Mark played"
+                      onClick={onComplete}
+                      disabled={!entryId}
+                      busy={busyKey === "complete-current"}
+                      tone="success"
+                    >
+                      <CheckCircle2 className="h-5 w-5" />
+                    </IconButton>
 
-                <IconButton
-                  label="Back to queue"
-                  onClick={onClear}
-                  disabled={!entryId}
-                  busy={busyKey === "clear-player"}
-                >
-                  <Undo2 className="h-5 w-5" />
-                </IconButton>
+                    <IconButton
+                      label="Back to queue"
+                      onClick={onClear}
+                      disabled={!entryId}
+                      busy={busyKey === "clear-player"}
+                    >
+                      <Undo2 className="h-5 w-5" />
+                    </IconButton>
+                  </>
+                ) : (
+                  <IconButton label="Stop listening" onClick={() => onClosePreview?.()} disabled={false} busy={false}>
+                    <X className="h-5 w-5" />
+                  </IconButton>
+                )}
               </div>
 
               {/* Volume (only meaningful for audio we play ourselves) */}

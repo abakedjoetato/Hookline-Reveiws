@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import type { HostQueueEntry, HostSkipSaleStatus, HostStationDetail, HostTopSupportersResponse, LiveTierOption } from "@platform/types";
+import type { HostEntryListen, HostQueueEntry, HostSkipSaleStatus, HostStationDetail, HostTopSupportersResponse, LiveTierOption } from "@platform/types";
 import {
   CalendarClock,
   Check,
@@ -56,7 +56,10 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const [refreshKey, setRefreshKey] = React.useState(0);
   const bump = React.useCallback(() => setRefreshKey((k) => k + 1), []);
 
-  const queue = useHostQueue(sessionId, refreshKey);
+  // Offline, the last live's queue and history stay on screen
+  const queueSessionId = sessionId ?? station.lastLiveSessionId ?? null;
+  const offline = !isLive && Boolean(queueSessionId);
+  const queue = useHostQueue(queueSessionId, refreshKey);
   const nowPlaying = useNowPlaying(sessionId, refreshKey);
 
   const { isConnected } = useLiveSocket(sessionId, { onReconcile: bump });
@@ -228,8 +231,32 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     }
   };
 
+  // Offline: a song from the last live the host is listening to
+  const [preview, setPreview] = React.useState<HostEntryListen | null>(null);
+  React.useEffect(() => {
+    if (isLive) setPreview(null);
+  }, [isLive]);
+  const listen = async (entry: HostQueueEntry) => {
+    if (!queueSessionId) return;
+    setBusyKey(`load:${entry.id}`);
+    try {
+      setPreview(await api.liveSessions.getEntryListen(queueSessionId, entry.id));
+    } catch (err: any) {
+      setNotice({ tone: "error", text: err?.message || "Couldn't open that song. Try again." });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const onQueueAction = (action: QueueAction, entry: HostQueueEntry) => {
-    if (!sessionId) return;
+    if (offline) {
+      if (action === "load") return void listen(entry);
+      // Loading, making next and marking played are for a live; the rest
+      // (skip, remove, tier, block, report) apply to songs that carry over
+      if (action === "next" || action === "complete" || action === "requeue") return;
+    }
+    const actSessionId = sessionId ?? queueSessionId;
+    if (!actSessionId) return;
     if (action === "block") {
       setBlockTarget(entry);
       return;
@@ -244,12 +271,12 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     }
     const key = `${action}:${entry.id}`;
     const calls: Record<Exclude<QueueAction, "block" | "priority" | "report">, () => Promise<unknown>> = {
-      load: () => api.liveSessions.loadQueueEntry(sessionId, entry.id, revision),
-      next: () => api.liveSessions.moveToNext(sessionId, entry.id, revision),
-      complete: () => api.liveSessions.completeQueueEntry(sessionId, entry.id, revision),
-      skip: () => api.liveSessions.skipQueueEntry(sessionId, entry.id, revision),
-      remove: () => api.liveSessions.removeQueueEntry(sessionId, entry.id, revision),
-      requeue: () => api.liveSessions.requeueEntry(sessionId, entry.id),
+      load: () => api.liveSessions.loadQueueEntry(actSessionId, entry.id, revision),
+      next: () => api.liveSessions.moveToNext(actSessionId, entry.id, revision),
+      complete: () => api.liveSessions.completeQueueEntry(actSessionId, entry.id, revision),
+      skip: () => api.liveSessions.skipQueueEntry(actSessionId, entry.id, revision),
+      remove: () => api.liveSessions.removeQueueEntry(actSessionId, entry.id, revision),
+      requeue: () => api.liveSessions.requeueEntry(actSessionId, entry.id),
     };
     run(key, calls[action], "That didn't work. Try again.");
   };
@@ -435,6 +462,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           />
           <QueuePanel
             isLive={isLive}
+            offline={offline}
             data={queue.data}
             loading={queue.loading}
             error={queue.error}
@@ -447,14 +475,14 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             cardSize={layout.cardSize}
             onCardSizeChange={layout.setCardSize}
             onResetWidths={widthsCustom ? layout.resetWidths : undefined}
-            onReorder={(entry, intent, target) => {
+            onReorder={isLive ? (entry, intent, target) => {
               if (!sessionId || revision === undefined) return;
               run(
                 `reorder:${entry.id}`,
                 () => api.liveSessions.reorderEntry(sessionId, entry.id, { intent, targetEntryId: target?.id, expectedQueueRevision: revision }),
                 "Couldn't move that song",
               );
-            }}
+            } : undefined}
           />
         </div>
         <div className="order-1 lg:order-2 min-h-0 min-w-0">
@@ -477,6 +505,8 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             }
             onClear={() => sessionId && run("clear-player", () => api.liveSessions.clearPlayer(sessionId, revision), "Couldn't clear the player")}
             onGoLive={() => setShowGoLive(true)}
+            preview={preview}
+            onClosePreview={() => setPreview(null)}
           />
         </div>
         <div ref={sideColRef} className="relative order-3 min-h-0 min-w-0 border-t lg:border-t-0 lg:border-l border-zinc-800">
@@ -593,10 +623,10 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         notify={(text, tone = "info") => setNotice({ tone, text })}
       />
 
-      {priorityTarget && sessionId && (
+      {priorityTarget && queueSessionId && (
         <PriorityDialog
           entry={priorityTarget}
-          sessionId={sessionId}
+          sessionId={queueSessionId}
           tiers={queue.data?.tiers ?? []}
           onClose={() => setPriorityTarget(null)}
           onChanged={(text) => {
