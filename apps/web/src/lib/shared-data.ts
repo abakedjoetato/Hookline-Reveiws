@@ -249,6 +249,7 @@ export const SHARED_KEYS = {
   publicLives: "live:public",
   notifications: "me:notifications",
   passState: "host:pass-state",
+  collab: "host:collab",
   stripeStatus: "host:stripe-status",
   priorityTiers: "host:priority-tiers",
   schedule: "host:schedule",

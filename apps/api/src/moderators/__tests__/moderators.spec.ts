@@ -13,6 +13,7 @@ const makePrisma = (isMod = true, live: any = { id: "live1", liveTitle: "Friday"
     deleteMany: vi.fn(),
   },
   liveSession: { findFirst: vi.fn().mockResolvedValue(live) },
+  collabMember: { findMany: vi.fn().mockResolvedValue([]) },
   user: { findFirst: vi.fn().mockResolvedValue({ id: "u9" }) },
 });
 

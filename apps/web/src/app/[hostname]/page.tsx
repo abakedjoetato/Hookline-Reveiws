@@ -405,12 +405,35 @@ export default function StationVanityPage() {
             </p>
           )}
 
-          {/* A skip sale the host is running: sale prices and time left */}
-          <SkipSaleBanner
-            hostname={station.slug}
-            initial={station.skipSale}
-            onSubmit={isLive && liveSession?.submissionsOpen ? openSubmit : undefined}
-          />
+          {/* A collab live: this station shares another host's live and queue */}
+          {station.collab && (
+            <div role="status" className="rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-4 text-sm text-fuchsia-50">
+              <p className="font-bold">Collab live</p>
+              <p className="mt-1 text-xs text-fuchsia-100/90">
+                {station.hostName} is live together with{" "}
+                {station.collab.hosts
+                  .filter((h) => h.slug !== station.slug)
+                  .map((h, i, all) => (
+                    <React.Fragment key={h.slug}>
+                      {i > 0 && (i === all.length - 1 ? " and " : ", ")}
+                      <Link href={`/${h.slug}`} className="font-semibold underline underline-offset-2">
+                        {h.hostName}
+                      </Link>
+                    </React.Fragment>
+                  ))}
+                . Songs you send here join the shared queue on {station.collab.leadStationName}.
+              </p>
+            </div>
+          )}
+
+          {/* A skip sale the host is running: sale prices and time left (not during a collab, whose prices are the lead's) */}
+          {!station.collab && (
+            <SkipSaleBanner
+              hostname={station.slug}
+              initial={station.skipSale}
+              onSubmit={isLive && liveSession?.submissionsOpen ? openSubmit : undefined}
+            />
+          )}
 
           {/* Your own songs in this live: place in line and rough wait */}
           {isLive && myPositions.length > 0 && (

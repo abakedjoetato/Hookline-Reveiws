@@ -1,4 +1,5 @@
 import { artLink } from "../common/art-link";
+import { activeCollabForSession } from "../collab/collab-core";
 import { queuePositions } from "../live-sessions/queue-position";
 import { OWNERSHIP_INCLUDE, ownedSongsWhere, ownsSong } from "./song-ownership";
 import { appendQueueEvent } from "../live-sessions/queue-events";
@@ -609,9 +610,12 @@ export class SubmissionsService {
         const reservationId = generateUuidV7();
 
         // Stripe's checkout page, with authoritative reconciliation metadata (Requirement 8)
+        // In a collab live TheQueue takes the payment and sends each host their share
+        const collab = await activeCollabForSession(this.prisma, liveSessionId);
         const checkout = await this.stripeService.createCheckoutSession({
           amountCents: tier.priceCents,
           connectedAccountId,
+          collabId: collab?.id ?? null,
           productName: `${tier.name}${tier.regularPriceCents ? " (sale)" : ""} · ${liveSession.station.stationName}`,
           description: [
             ...(tier.regularPriceCents ? [`Skip sale: normally ${formatUsd(tier.regularPriceCents)}`] : []),
@@ -1091,9 +1095,11 @@ export class SubmissionsService {
       }
 
       const paymentId = generateUuidV7();
+      const collab = await activeCollabForSession(this.prisma, liveSessionId);
       const checkout = await this.stripeService.createCheckoutSession({
         amountCents,
         connectedAccountId,
+        collabId: collab?.id ?? null,
         productName: `${option.name} · ${submission.liveSession.station.stationName}`,
         description:
           mode === "boost"

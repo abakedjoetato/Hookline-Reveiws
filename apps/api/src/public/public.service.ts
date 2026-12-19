@@ -1,3 +1,4 @@
+import { sharedLiveForStation } from "../collab/collab-core";
 import { ARTWORK_FILES_SELECT, pickArtworkKey } from "../common/artwork-key";
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
@@ -13,6 +14,7 @@ import {
 import type {
   PublicQueueEntry,
   PublicStationDetail,
+  PublicCollabInfo,
   PeopleSearchResult,
   PublicUserProfile,
   StationSummary,
@@ -99,12 +101,44 @@ export class PublicService {
     return handle;
   }
 
-  private async onAirSession(stationId: string) {
-    return this.prisma.liveSession.findFirst({
+  /**
+   * The live a station's page, overlays and submit window use: its own, or,
+   * for a guest in a collab, the shared live of the host who started it.
+   */
+  private async onAirSession(stationId: string): Promise<{ id: string; currentQueueEntryId: string | null } | null> {
+    const own = await this.prisma.liveSession.findFirst({
       where: { stationId, status: { in: ON_AIR_STATES } },
       orderBy: { startedAt: "desc" },
       select: { id: true, currentQueueEntryId: true },
     });
+    if (own) return own;
+    const shared = await sharedLiveForStation(this.prisma, stationId);
+    return shared ? { id: shared.id, currentQueueEntryId: shared.currentQueueEntryId } : null;
+  }
+
+  /** The hosts sharing a live, for the banner on a collab guest's station page */
+  private async collabInfo(stationId: string): Promise<PublicCollabInfo | null> {
+    const shared = await sharedLiveForStation(this.prisma, stationId);
+    if (!shared) return null;
+    const members = await this.prisma.collabMember.findMany({
+      where: { collabId: shared.collabId, status: "ACCEPTED" },
+      orderBy: [{ isLead: "desc" }, { sharePercent: "desc" }],
+      select: { stationId: true },
+    });
+    const stations = await this.prisma.station.findMany({
+      where: { id: { in: members.map((m) => m.stationId) } },
+      select: { id: true, stationName: true, slug: true, host: { select: { publicHostName: true } } },
+    });
+    const byId = new Map(stations.map((s) => [s.id, s]));
+    const lead = byId.get(shared.leadStationId);
+    return {
+      leadStationName: lead?.stationName ?? "",
+      leadSlug: lead?.slug ?? "",
+      hosts: members
+        .map((m) => byId.get(m.stationId))
+        .filter((s): s is NonNullable<typeof s> => Boolean(s))
+        .map((s) => ({ stationName: s.stationName, slug: s.slug, hostName: s.host.publicHostName || s.stationName })),
+    };
   }
 
   /**
@@ -244,6 +278,7 @@ export class PublicService {
       schedule: (await this.follows?.schedule(station.id)) ?? [],
       followerCount: await this.prisma.stationFollow.count({ where: { stationId: station.id } }),
       skipSale: await publicSkipSale(this.prisma, station.id),
+      collab: currentSession ? await this.collabInfo(station.id) : null,
     };
   }
 

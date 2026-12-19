@@ -2677,3 +2677,64 @@ model HostControlKey {
   @@index([stationId])
   @@map("host_control_keys")
 }
+
+/// Collab live: hosts share one queue (the lead host's live) and split the
+/// money from it. The lead sets each host's percentage; every host accepts
+/// before it starts. Paid songs in an active collab are charged to TheQueue
+/// and each host's share is sent to them (CollabTransfer).
+model CollabLive {
+  id              String    @id @db.Uuid
+  leadStationId   String    @db.Uuid
+  leadSessionId   String    @db.Uuid // The live whose queue is shared
+  createdByUserId String    @db.Uuid
+  status          String    @default("PENDING") @db.VarChar(16) // PENDING, ACTIVE, ENDED, CANCELLED
+  createdAt       DateTime  @default(now())
+  startedAt       DateTime?
+  endedAt         DateTime?
+
+  members CollabMember[]
+
+  @@index([leadSessionId, status])
+  @@index([leadStationId, status])
+  @@map("collab_lives")
+}
+
+model CollabMember {
+  id              String    @id @db.Uuid
+  collabId        String    @db.Uuid
+  stationId       String    @db.Uuid
+  hostId          String    @db.Uuid // HostProfile
+  userId          String    @db.Uuid
+  isLead          Boolean   @default(false)
+  sharePercent    Int // Whole percent of the hosts' 85%; all members add up to 100
+  status          String    @default("INVITED") @db.VarChar(16) // INVITED, ACCEPTED, DECLINED, LEFT
+  payoutAccountId String?   @db.VarChar(64) // Stripe account the share goes to, fixed when they accept
+  respondedAt     DateTime?
+
+  collab CollabLive @relation(fields: [collabId], references: [id], onDelete: Cascade)
+
+  @@unique([collabId, stationId])
+  @@index([stationId, status])
+  @@map("collab_members")
+}
+
+/// One host's share of one collab payment, sent as a Stripe transfer
+model CollabTransfer {
+  id                 String    @id @db.Uuid
+  paymentId          String    @db.Uuid
+  collabId           String    @db.Uuid
+  memberId           String    @db.Uuid
+  hostId             String    @db.Uuid
+  amountCents        Int
+  reversedCents      Int       @default(0)
+  destination        String    @db.VarChar(64)
+  providerTransferId String?   @db.VarChar(64)
+  status             String    @default("PENDING") @db.VarChar(16) // PENDING, SENT, FAILED
+  error              String?
+  createdAt          DateTime  @default(now())
+  sentAt             DateTime?
+
+  @@unique([paymentId, memberId])
+  @@index([collabId])
+  @@map("collab_transfers")
+}

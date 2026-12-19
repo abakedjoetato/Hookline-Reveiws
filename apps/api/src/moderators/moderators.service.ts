@@ -82,6 +82,8 @@ export class ModeratorsService {
 
   /** Stations you help moderate */
   async mine(userId: string): Promise<ModeratedStation[]> {
+    // Hosts who are guests in a collab help run the lead's shared queue
+    const collabLeads = await this.collabLeadStations(userId);
     const rows = await this.prisma.stationModerator.findMany({
       where: { userId, station: { deletedAt: null, status: { not: StationStatus.ARCHIVED } } },
       include: {
@@ -93,7 +95,16 @@ export class ModeratorsService {
         },
       },
     });
-    return rows
+    const extra = collabLeads.length
+      ? await this.prisma.station.findMany({
+          where: { id: { in: collabLeads }, deletedAt: null, NOT: { id: { in: rows.map((r) => r.stationId) } } },
+          include: {
+            host: { select: { publicHostName: true } },
+            liveSessions: { where: { status: { in: ON_AIR } }, select: { id: true }, take: 1 },
+          },
+        })
+      : [];
+    return [...rows, ...extra.map((station) => ({ station }))]
       .map((r) => ({
         slug: r.station.slug,
         stationName: r.station.stationName,
@@ -101,6 +112,15 @@ export class ModeratorsService {
         isLive: r.station.liveSessions.length > 0,
       }))
       .sort((a, b) => Number(b.isLive) - Number(a.isLive) || a.stationName.localeCompare(b.stationName));
+  }
+
+  /** Lead stations of the active collabs you're an accepted guest in */
+  private async collabLeadStations(userId: string): Promise<string[]> {
+    const rows = await this.prisma.collabMember.findMany({
+      where: { userId, isLead: false, status: "ACCEPTED", collab: { status: "ACTIVE" } },
+      select: { collab: { select: { leadStationId: true } } },
+    });
+    return rows.map((r) => r.collab.leadStationId);
   }
 
   /** The station and its live, after checking you moderate it (and the host still runs it) */
@@ -113,7 +133,9 @@ export class ModeratorsService {
     const mod = await this.prisma.stationModerator.findUnique({
       where: { stationId_userId: { stationId: station.id, userId } },
     });
-    if (!mod) throw new ForbiddenException("You're not a moderator for this station");
+    if (!mod && !(await this.collabLeadStations(userId)).includes(station.id)) {
+      throw new ForbiddenException("You're not a moderator for this station");
+    }
     const live = await this.prisma.liveSession.findFirst({
       where: { stationId: station.id, status: { in: ON_AIR } },
       orderBy: { startedAt: "desc" },
@@ -168,6 +190,6 @@ export class ModeratorsService {
     const station = await this.prisma.station.findFirst({ where: { slug: (slug ?? "").toLowerCase(), deletedAt: null }, select: { id: true } });
     if (!station) return { moderator: false };
     const mod = await this.prisma.stationModerator.findUnique({ where: { stationId_userId: { stationId: station.id, userId } } });
-    return { moderator: Boolean(mod) };
+    return { moderator: Boolean(mod) || (await this.collabLeadStations(userId)).includes(station.id) };
   }
 }

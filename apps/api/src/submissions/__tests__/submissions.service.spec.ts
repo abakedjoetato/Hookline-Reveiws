@@ -70,6 +70,7 @@ describe("SubmissionsService", () => {
     payment: { create: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), findUnique: vi.fn().mockResolvedValue(null) },
     submissionUpgrade: { findFirst: vi.fn().mockResolvedValue(null) },
     stationBlockedUser: { findUnique: vi.fn().mockResolvedValue(null) },
+    collabLive: { findFirst: vi.fn().mockResolvedValue(null) },
     liveSession: {
       findUnique: vi.fn().mockResolvedValue({
         id: "ls_1",
