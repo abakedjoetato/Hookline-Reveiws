@@ -54,8 +54,8 @@ jobs:
       LOG_LEVEL: info
       E2E_BASE_URL: http://localhost:3000
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -102,7 +102,7 @@ jobs:
       - name: Server logs (errors only)
         if: always()
         run: grep -hiE "error|exception" device-results/logs/*.log | grep -v "DEBUG" | head -80 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: device-audit
