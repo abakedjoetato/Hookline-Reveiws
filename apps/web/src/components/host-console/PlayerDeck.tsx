@@ -26,6 +26,7 @@ import { SongArt } from "@/components/SongArt";
 import { AiFlagBadge } from "./AiFlagBadge";
 import { MarkerControls, MarkerLines, MarkerPins, useReviewMarkers } from "./ReviewMarkers";
 import { useTheme } from "@/providers/ThemeProvider";
+import { PLAYER_COMMAND_EVENT } from "./CommandPalette";
 
 const VOLUME_KEY = "thequeue.console.volume";
 const AUTOLOAD_KEY = "thequeue.console.autoload";
@@ -248,6 +249,20 @@ export function PlayerDeck({
     audio.currentTime = value;
     setPosition(value);
   };
+
+  // Keyboard shortcuts and the command palette play, pause and jump here
+  const commandRef = React.useRef<(cmd: string) => void>(() => {});
+  commandRef.current = (cmd: string) => {
+    const audio = audioRef.current;
+    if (cmd === "toggle") void togglePlay();
+    else if (audio && cmd === "back10") seek(Math.max(0, audio.currentTime - 10));
+    else if (audio && cmd === "forward10") seek(Math.min(audio.duration || 0, audio.currentTime + 10));
+  };
+  React.useEffect(() => {
+    const on = (e: Event) => commandRef.current(String((e as CustomEvent).detail));
+    window.addEventListener(PLAYER_COMMAND_EVENT, on);
+    return () => window.removeEventListener(PLAYER_COMMAND_EVENT, on);
+  }, []);
 
   // Review markers: spots the host flags on this song's timeline. They're
   // cleared as soon as a different song loads.
