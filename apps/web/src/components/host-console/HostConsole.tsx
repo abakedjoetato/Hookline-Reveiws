@@ -13,6 +13,8 @@ import {
   Gift,
   Loader2,
   Play,
+  ListMusic,
+  History,
   Radio,
   Settings,
   SlidersHorizontal,
@@ -231,6 +233,8 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       else delete next[id];
       return next;
     });
+  // Phones show one part at a time, picked from the tab bar at the bottom
+  const [phonePanel, setPhonePanel] = React.useState<"player" | "queue" | "more">("player");
   const passes = usePassState();
   const [ending, setEnding] = React.useState(false);
   const [supporters, setSupporters] = React.useState<HostTopSupportersResponse | null>(null);
@@ -337,6 +341,8 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       return;
     }
     const key = `${action}:${entry.id}`;
+    // On a phone, loading a song shows the player
+    if (action === "load") setPhonePanel("player");
     const calls: Record<Exclude<QueueAction, "block" | "priority" | "report" | "pick">, () => Promise<unknown>> = {
       load: () => api.liveSessions.loadQueueEntry(actSessionId, entry.id, revision),
       next: () => api.liveSessions.moveToNext(actSessionId, entry.id, revision),
@@ -681,7 +687,9 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       >
         <div
           ref={queueColRef}
-          className="relative order-2 lg:order-1 min-h-[24rem] lg:min-h-0 min-w-0 border-t lg:border-t-0 lg:border-r border-zinc-800"
+          className={`relative order-2 lg:order-1 min-h-[24rem] lg:min-h-0 min-w-0 border-t lg:border-t-0 lg:border-r border-zinc-800 ${
+            phonePanel === "queue" ? "" : "hidden"
+          } lg:block`}
         >
           <ColumnHandle
             edge="right"
@@ -719,7 +727,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           />
           </LiveModule>
         </div>
-        <div className="order-1 lg:order-2 min-h-0 min-w-0">
+        <div className={`order-1 lg:order-2 min-h-0 min-w-0 ${phonePanel === "player" ? "" : "hidden"} lg:block`}>
           <LiveModule name="player">
           <PlayerDeck
             isLive={isLive}
@@ -745,7 +753,12 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           />
           </LiveModule>
         </div>
-        <div ref={sideColRef} className="relative order-3 min-h-0 min-w-0 border-t lg:border-t-0 lg:border-l border-zinc-800">
+        <div
+          ref={sideColRef}
+          className={`relative order-3 min-h-0 min-w-0 border-t lg:border-t-0 lg:border-l border-zinc-800 ${
+            phonePanel === "more" ? "" : "hidden"
+          } lg:block`}
+        >
           <ColumnHandle
             edge="left"
             label="Resize the session column"
@@ -768,6 +781,35 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           </LiveModule>
         </div>
       </div>
+
+      {/* ── Phones: one part at a time ─────────────────────────────── */}
+      <nav aria-label="Console parts" className="lg:hidden grid grid-cols-3 border-t border-zinc-800 bg-zinc-950">
+        {(
+          [
+            ["player", "Player", <Play key="i" className="h-5 w-5" />],
+            ["queue", "Queue", <ListMusic key="i" className="h-5 w-5" />],
+            ["more", "History & more", <History key="i" className="h-5 w-5" />],
+          ] as const
+        ).map(([id, label, icon]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={phonePanel === id}
+            onClick={() => setPhonePanel(id)}
+            className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${
+              phonePanel === id ? "text-violet-200 bg-violet-500/10" : "text-zinc-400"
+            }`}
+          >
+            {icon}
+            {label}
+            {id === "queue" && waitingCount > 0 && (
+              <span className="absolute top-1 right-[calc(50%-1.6rem)] min-w-[18px] rounded-full bg-violet-600 px-1 text-[11px] font-bold leading-[18px] text-white tabular-nums">
+                {waitingCount > 99 ? "99+" : waitingCount}
+              </span>
+            )}
+          </button>
+        ))}
+      </nav>
 
       {/* ── Bottom action bar ───────────────────────────────────────── */}
       <footer className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-t border-zinc-800 bg-zinc-900/80">
