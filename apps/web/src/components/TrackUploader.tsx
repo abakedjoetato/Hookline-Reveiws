@@ -105,7 +105,22 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
   // On a phone the message sits below the fold, under the file picker: bring it into view
   const errorRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ block: "center" });
+    if (!error) return;
+    // Scroll now, and again once the window has settled (its opening animation
+    // or content above shifting can push the message back out of view on
+    // small phones), but only while it isn't fully on screen
+    const bring = () => {
+      const el = errorRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: "center", behavior: "instant" });
+    };
+    const frame = requestAnimationFrame(bring);
+    const timers = [150, 400].map((ms) => setTimeout(bring, ms));
+    return () => {
+      cancelAnimationFrame(frame);
+      timers.forEach(clearTimeout);
+    };
   }, [error]);
   // iPhone / iPad (iPadOS reports itself as a Mac with a touch screen)
   const [isIOS, setIsIOS] = React.useState(false);
