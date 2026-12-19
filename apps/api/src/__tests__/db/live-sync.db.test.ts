@@ -124,7 +124,6 @@ run("Live sync check (real Postgres)", () => {
     await prisma?.$disconnect();
   });
 
-  const order = async () => (await live.getHostQueue(ids.hostUser, ids.session)).active.map((e) => e.songName);
   const idOf = async (name: string) => (await live.getHostQueue(ids.hostUser, ids.session)).active.find((e) => e.songName === name)!.id;
 
   it("reports the live and nothing new when the panel is up to date", async () => {
