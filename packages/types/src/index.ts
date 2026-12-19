@@ -2464,6 +2464,8 @@ export interface LiveRecap {
   newFollowers: number;
   /** Songs still waiting (they carry into your next live); null once a newer live started */
   leftWaiting: number | null;
+  /** Deeper numbers: skips, waits, pace, free vs paid, returning artists */
+  insights?: LiveRecapInsights;
   played: {
     id: string;
     songName: string;
@@ -2853,4 +2855,38 @@ export interface ControlStatus {
   nowPlaying: string | null;
   submissionsOpen: boolean;
   freeLineOpen: boolean;
+
+// ---------------------------------------------------------------- host insights
+
+export interface LiveRecapInsights {
+  skipped: number;
+  /** From entering the queue to starting to play, for songs played (null when none) */
+  avgWaitMinutes: number | null;
+  longestWaitMinutes: number | null;
+  songsPerHour: number;
+  freePlayed: number;
+  paidPlayed: number;
+  /** Artists who'd sent you songs in an earlier live */
+  returningArtists: number;
+  newArtists: number;
+  /** Songs sent in, per 15 minutes from the start of the live */
+  sentByQuarterHour: number[];
+}
+
+export interface HostInsights {
+  days: number;
+  lives: {
+    id: string;
+    liveTitle: string | null;
+    startedAt: string;
+    minutesOnAir: number;
+    songsPlayed: number;
+    /** Your share of priority payments and tips */
+    earnedCents: number;
+    artists: number;
+  }[];
+  totals: { lives: number; minutesOnAir: number; songsPlayed: number; earnedCents: number };
+  perLive: { minutesOnAir: number; songsPlayed: number; earnedCents: number; artists: number } | null;
+  /** The weekday (UTC) your lives play the most songs, once you've gone live on 2+ different days */
+  bestWeekday: { day: string; songsPerLive: number } | null;
 }

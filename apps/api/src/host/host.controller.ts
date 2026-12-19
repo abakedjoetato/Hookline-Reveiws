@@ -46,6 +46,7 @@ import { HostEarningsService } from "./host-earnings.service";
 import { FollowsService } from "../follows/follows.service";
 import { PrismaClient } from "@platform/database";
 import { liveRecap, recentLives } from "./live-recap";
+import { hostInsights } from "./host-insights";
 import type { ScheduleSlotInput } from "@platform/types";
 
 /** Host onboarding, station management and income: /api/v1/host/... */
@@ -139,6 +140,14 @@ export class HostController {
   async recap(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
     const { station } = await this.host.requireApprovedHost(req.user.id);
     return liveRecap(this.prisma, station.id, id);
+  }
+
+  /** Your lives over the last 30 days, with totals and averages */
+  @Get("insights")
+  async insights(@Req() req: RequestWithUser, @Query("days") days?: string) {
+    const { station } = await this.host.requireApprovedHost(req.user.id);
+    const d = Math.min(Math.max(Number(days) || 30, 7), 90);
+    return hostInsights(this.prisma, station.id, d);
   }
 
   /** Weekly schedule shown on the station page (followers get reminders) */

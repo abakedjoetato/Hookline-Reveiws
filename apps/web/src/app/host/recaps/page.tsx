@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Clock, DollarSign, Heart, Loader2, Music, Send, Star, UserPlus, Users } from "lucide-react";
-import type { LiveRecap, LiveRecapListItem } from "@platform/types";
+import type { HostInsights, LiveRecap, LiveRecapInsights, LiveRecapListItem } from "@platform/types";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
 import { tierHex } from "@/lib/overlay-styles";
@@ -32,6 +32,12 @@ function LiveRecaps() {
   const [selected, setSelected] = React.useState<string | null>(params.get("live"));
   const [recap, setRecap] = React.useState<LiveRecap | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [trend, setTrend] = React.useState<HostInsights | null>(null);
+
+  React.useEffect(() => {
+    if (isLoading || !isAuthenticated) return;
+    api.host.getInsights(30).then(setTrend).catch(() => {});
+  }, [isLoading, isAuthenticated]);
 
   React.useEffect(() => {
     if (isLoading) return;
@@ -79,6 +85,8 @@ function LiveRecaps() {
         <p className="text-sm text-zinc-400">How each of your lives went. Earnings are your share, after TheQueue&apos;s cut.</p>
       </div>
       {error && <p className="text-sm text-rose-400">{error}</p>}
+
+      {trend && trend.totals.lives > 0 && <TrendCard trend={trend} onPick={setSelected} />}
 
       {!lives ? (
         !error && <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
@@ -130,6 +138,7 @@ function LiveRecaps() {
                     </div>
                   ))}
                 </dl>
+                {recap.insights && <InsightsBlock insights={recap.insights} />}
                 {recap.leftWaiting !== null && recap.leftWaiting > 0 && (
                   <p className="text-sm text-zinc-300">
                     {recap.leftWaiting} song{recap.leftWaiting === 1 ? " is" : "s are"} still waiting. They carry into your next live.
@@ -177,6 +186,115 @@ function LiveRecaps() {
               </>
             )}
           </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The last 30 days: totals, a bar per live, and averages */
+function TrendCard({ trend, onPick }: { trend: HostInsights; onPick: (id: string) => void }) {
+  const [measure, setMeasure] = React.useState<"songsPlayed" | "earnedCents">("songsPlayed");
+  const max = Math.max(1, ...trend.lives.map((l) => l[measure]));
+  return (
+    <section className="rounded-2xl border glass p-4 space-y-4" aria-label={`Your last ${trend.days} days`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-zinc-100">Your last {trend.days} days</h2>
+        <div className="flex gap-1.5" role="group" aria-label="Show">
+          {(
+            [
+              ["songsPlayed", "Songs played"],
+              ["earnedCents", "Earnings"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={measure === k}
+              onClick={() => setMeasure(k)}
+              className={`h-7 px-2.5 rounded-full text-[11px] font-semibold border ${
+                measure === k ? "border-violet-500 bg-violet-500/15 text-violet-100" : "border-zinc-800 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Stat label="Lives" value={String(trend.totals.lives)} />
+        <Stat label="On air" value={hours(trend.totals.minutesOnAir)} />
+        <Stat label="Songs played" value={String(trend.totals.songsPlayed)} />
+        <Stat label="Earned" value={money(trend.totals.earnedCents)} />
+      </dl>
+      <div className="flex h-28 items-end gap-1" aria-hidden>
+        {trend.lives.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            tabIndex={-1}
+            onClick={() => onPick(l.id)}
+            title={`${when(l.startedAt)}: ${l.songsPlayed} played, ${money(l.earnedCents)}`}
+            className="flex-1 min-w-[6px] rounded-t bg-violet-500/70 hover:bg-violet-400"
+            style={{ height: `${Math.max(4, (l[measure] / max) * 100)}%` }}
+          />
+        ))}
+      </div>
+      {trend.perLive && (
+        <p className="text-xs text-zinc-400">
+          A typical live: {hours(trend.perLive.minutesOnAir)}, {trend.perLive.songsPlayed} songs played,{" "}
+          {trend.perLive.artists} artists and {money(trend.perLive.earnedCents)} earned.
+          {trend.bestWeekday
+            ? ` Your ${trend.bestWeekday.day} lives play the most songs (${trend.bestWeekday.songsPerLive} a live).`
+            : ""}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-zinc-800 p-3">
+      <dt className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">{label}</dt>
+      <dd className="mt-1 text-lg font-black text-zinc-100 tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+/** Skips, waits, pace, free vs paid, returning artists and when songs came in */
+function InsightsBlock({ insights: i }: { insights: LiveRecapInsights }) {
+  const max = Math.max(1, ...i.sentByQuarterHour);
+  return (
+    <div className="rounded-xl border border-zinc-800 p-4 space-y-4">
+      <h3 className="text-sm font-bold text-zinc-200">Insights</h3>
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Stat label="Songs an hour" value={String(i.songsPerHour)} />
+        <Stat label="Average wait" value={i.avgWaitMinutes === null ? "–" : `${i.avgWaitMinutes} min`} />
+        <Stat label="Longest wait" value={i.longestWaitMinutes === null ? "–" : `${i.longestWaitMinutes} min`} />
+        <Stat label="Skipped" value={String(i.skipped)} />
+        <Stat label="Free line played" value={String(i.freePlayed)} />
+        <Stat label="Paid played" value={String(i.paidPlayed)} />
+        <Stat label="Returning artists" value={String(i.returningArtists)} />
+        <Stat label="New artists" value={String(i.newArtists)} />
+      </dl>
+      {i.sentByQuarterHour.some((n) => n > 0) && (
+        <div>
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Songs sent in, every 15 minutes</p>
+          <div className="flex h-16 items-end gap-0.5">
+            {i.sentByQuarterHour.map((n, idx) => (
+              <div
+                key={idx}
+                title={`${idx * 15}–${idx * 15 + 15} min: ${n} song${n === 1 ? "" : "s"}`}
+                className="flex-1 rounded-t bg-sky-500/60"
+                style={{ height: `${Math.max(3, (n / max) * 100)}%` }}
+              />
+            ))}
+          </div>
+          <div className="mt-1 flex justify-between text-[11px] text-zinc-400">
+            <span>Start</span>
+            <span>{i.sentByQuarterHour.length * 15} min</span>
+          </div>
         </div>
       )}
     </div>
