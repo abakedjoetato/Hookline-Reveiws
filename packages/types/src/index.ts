@@ -2855,6 +2855,7 @@ export interface ControlStatus {
   nowPlaying: string | null;
   submissionsOpen: boolean;
   freeLineOpen: boolean;
+}
 
 // ---------------------------------------------------------------- host insights
 
