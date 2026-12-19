@@ -860,7 +860,7 @@ export class LiveSessionsService {
       submitterName: sub.submittingUser?.displayName ?? undefined,
       spotifyUrl: sub.artistIdentity?.spotifyUrl ?? null,
       audioUrl: links?.audioUrl ?? null,
-      artworkUrl: links ? links.artworkUrl ?? null : artworkKey && this.storage ? await this.storage.createPresignedDownload(artworkKey, 2 * 60 * 60) : null,
+      artworkUrl: links ? links.artworkUrl ?? null : artLink(artworkKey),
       externalUrl,
     };
   }
