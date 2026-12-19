@@ -384,6 +384,34 @@ export interface HostQueueEntry extends PublicQueueEntry {
   aiFlag?: "HUMAN" | "AI_GENERATED" | "AI_VOCAL" | "AI_INSTRUMENTAL" | "LINK" | null;
 }
 
+/** One change in a live's queue log, for catching up after a missed message */
+export interface LiveQueueLogEvent {
+  sequence: number;
+  type: string;
+  entryId: string;
+  newState: string;
+  previousState?: string | null;
+  reason?: string | null;
+  at: string;
+}
+
+/**
+ * A cheap check of where a live stands, so the host panel only reloads the
+ * queue or the player when something changed (after a reconnect, or on the
+ * safety check), and can catch up on what it missed.
+ */
+export interface LiveSyncState {
+  sessionId: string;
+  status: string;
+  queueRevision: number;
+  lastEventSequence: number;
+  currentQueueEntryId: string | null;
+  /** Changes after the sequence asked for (newest last, at most 50) */
+  events: LiveQueueLogEvent[];
+  /** True when more than 50 changes were missed: reload everything */
+  truncated: boolean;
+}
+
 /** A priority tier in this broadcast, for the host's "change priority" picker. */
 export interface LiveTierOption {
   tierSnapshotId: string;

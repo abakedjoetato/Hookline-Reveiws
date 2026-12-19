@@ -147,6 +147,16 @@ export class LiveSessionsController {
     return this.liveSessionsService.getEntryListen(req.user.id, id, entryId);
   }
 
+  /** Host: where the live stands and the queue changes since ?after=<sequence> */
+  @Get(":id/sync")
+  async getSync(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query("after") after?: string,
+  ) {
+    return this.liveSessionsService.getSyncState(req.user.id, id, after === undefined ? NaN : Number(after));
+  }
+
   @Get(":id/queue")
   async getQueue(@Req() req: RequestWithUser, @Param("id") id: string) {
     return this.liveSessionsService.getQueue(req.user.id, id);
