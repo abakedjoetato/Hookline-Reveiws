@@ -21,7 +21,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { useLiveSocket } from "@/hooks/useLiveSocket";
+import { useLiveSocket, type ReconcileKind } from "@/hooks/useLiveSocket";
 import { imageUrlForKey } from "@/components/ImageUpload";
 import { QueuePanel, type QueueAction } from "./QueuePanel";
 import { PlayerDeck } from "./PlayerDeck";
@@ -54,16 +54,50 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   const sessionId = station.isLive ? station.currentLiveSessionId ?? null : null;
   const isLive = Boolean(sessionId);
 
-  const [refreshKey, setRefreshKey] = React.useState(0);
-  const bump = React.useCallback(() => setRefreshKey((k) => k + 1), []);
+  // The queue and the player reload separately: a new song, a payment or a
+  // move only reloads the queue, so the player never refreshes for them
+  const [queueKey, setQueueKey] = React.useState(0);
+  const [playerKey, setPlayerKey] = React.useState(0);
+  const bump = React.useCallback(() => {
+    setQueueKey((k) => k + 1);
+    setPlayerKey((k) => k + 1);
+  }, []);
+  const reconcile = React.useCallback((kind?: ReconcileKind) => {
+    setQueueKey((k) => k + 1);
+    if (kind !== "queue") setPlayerKey((k) => k + 1);
+  }, []);
 
   // Offline, the last live's queue and history stay on screen
   const queueSessionId = sessionId ?? station.lastLiveSessionId ?? null;
   const offline = !isLive && Boolean(queueSessionId);
-  const queue = useHostQueue(queueSessionId, refreshKey);
-  const nowPlaying = useNowPlaying(sessionId, refreshKey);
+  const queue = useHostQueue(queueSessionId, queueKey);
+  const nowPlaying = useNowPlaying(sessionId, playerKey);
 
-  const { isConnected } = useLiveSocket(sessionId, { onReconcile: bump });
+  // On reconnect and on the safety timer: ask the server where the live
+  // stands and reload only what changed (nothing, most of the time)
+  const known = React.useRef({ revision: -1, current: null as string | null, status: "", sequence: -1 });
+  known.current.revision = queue.data?.queueRevision ?? known.current.revision;
+  known.current.current = nowPlaying.data?.currentQueueEntryId ?? null;
+  known.current.status = nowPlaying.data?.status ?? known.current.status;
+  const syncCheck = React.useCallback(() => {
+    if (!sessionId) return;
+    const after = known.current.sequence;
+    api.liveSessions
+      .getSync(sessionId, after >= 0 ? after : undefined)
+      .then((s) => {
+        const playerMoved = s.currentQueueEntryId !== known.current.current || s.status !== known.current.status;
+        const queueMoved = s.queueRevision !== known.current.revision;
+        known.current.sequence = s.lastEventSequence;
+        if (playerMoved) reconcile("all");
+        else if (queueMoved) reconcile("queue");
+      })
+      .catch(() => reconcile("all"));
+  }, [sessionId, reconcile]);
+  React.useEffect(() => {
+    known.current = { revision: -1, current: null, status: "", sequence: -1 };
+  }, [sessionId]);
+
+  const { isConnected } = useLiveSocket(sessionId, { onReconcile: reconcile, onSafetyCheck: syncCheck });
 
   // The host's own card size and column widths, saved on this device
   const layout = useConsoleLayout(station.id);

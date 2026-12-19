@@ -22,7 +22,10 @@ describe("LiveSessionsService - Slice 3", () => {
         update: vi.fn(),
       },
       liveSession: {
-        update: vi.fn(),
+        update: vi.fn(async () => ({ lastEventSequence: 1, queueRevision: 2 })),
+      },
+      queueEvent: {
+        create: vi.fn(),
       },
       submission: {
         update: vi.fn(),

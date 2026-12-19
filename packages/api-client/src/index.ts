@@ -116,6 +116,10 @@ export class ApiClient {
     /** Host: links to listen to one song from their queue or history, even after the live ended */
     getEntryListen: (id: string, entryId: string) =>
       this.get<import("@platform/types").HostEntryListen>(`/live-sessions/${id}/queue/entries/${entryId}/listen`),
+
+    /** Host: a cheap check of the live, with queue changes since a sequence number */
+    getSync: (id: string, after?: number) =>
+      this.get<import("@platform/types").LiveSyncState>(`/live-sessions/${id}/sync${after !== undefined ? `?after=${after}` : ""}`),
     getBoostOptions: (id: string, entryId: string) =>
       this.get<import("@platform/types").BoostOptions>(`/live-sessions/${id}/queue/entries/${entryId}/boost-options`),
     /** Pay to move someone else's waiting song up; returns the checkout page */

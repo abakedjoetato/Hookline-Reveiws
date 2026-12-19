@@ -865,6 +865,48 @@ export class LiveSessionsService {
     };
   }
 
+  /**
+   * Where a live stands, plus the queue changes since `afterSequence`
+   * (host only). Cheap: the host panel calls it on reconnect and on its
+   * safety timer, and reloads only what changed.
+   */
+  async getSyncState(userId: string, id: string, afterSequence: number): Promise<import("@platform/types").LiveSyncState> {
+    const session = await this.prisma.liveSession.findUnique({
+      where: { id },
+      select: { id: true, hostId: true, status: true, queueRevision: true, lastEventSequence: true, currentQueueEntryId: true },
+    });
+    if (!session) throw new NotFoundException("Live session not found");
+    if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+    const after = Number.isFinite(afterSequence) && afterSequence >= 0 ? Math.floor(afterSequence) : session.lastEventSequence;
+    const LIMIT = 50;
+    const rows =
+      after < session.lastEventSequence
+        ? await this.prisma.queueEvent.findMany({
+            where: { liveSessionId: id, eventSequence: { gt: after } },
+            orderBy: { eventSequence: "asc" },
+            take: LIMIT + 1,
+            select: { eventSequence: true, eventType: true, queueEntryId: true, newState: true, previousState: true, reason: true, createdAt: true },
+          })
+        : [];
+    return {
+      sessionId: session.id,
+      status: session.status,
+      queueRevision: session.queueRevision,
+      lastEventSequence: session.lastEventSequence,
+      currentQueueEntryId: session.currentQueueEntryId,
+      events: rows.slice(0, LIMIT).map((r) => ({
+        sequence: r.eventSequence,
+        type: r.eventType,
+        entryId: r.queueEntryId,
+        newState: r.newState,
+        previousState: r.previousState,
+        reason: r.reason,
+        at: r.createdAt.toISOString(),
+      })),
+      truncated: rows.length > LIMIT,
+    };
+  }
+
   private async hostMediaLinks(
     snap: { mediaVersionId: string | null; artworkS3Key: string | null } | null,
     sourceTrackId: string,
@@ -1082,6 +1124,8 @@ export class LiveSessionsService {
         originSortOrder: null,
       },
     });
+
+    await appendQueueEvent(tx, { queueEntryId: currentEntryId, liveSessionId: liveSessionId, actingUserId: hostUserId, eventType: "PLAYED", newState: QueueStatus.MOVED_TO_HISTORY });
     await tx.submission.update({
       where: { id: currentEntry.submissionId },
       data: { currentQueueStatus: QueueStatus.MOVED_TO_HISTORY },
@@ -1142,6 +1186,7 @@ export class LiveSessionsService {
             originSortOrder: nextEntry.sortOrder,
           },
         });
+        await appendQueueEvent(tx, { queueEntryId: nextEntry.id, liveSessionId: id, actingUserId: userId, eventType: "PLAY", newState: QueueStatus.PLAYING });
         const sub = await tx.submission.update({
           where: { id: nextEntry.submissionId },
           data: { currentQueueStatus: QueueStatus.PLAYING },
@@ -1218,6 +1263,8 @@ export class LiveSessionsService {
           originSortOrder: entryToLoad.sortOrder,
         },
       });
+
+      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: userId, eventType: "PLAY", newState: QueueStatus.PLAYING });
       const sub = await tx.submission.update({
         where: { id: entryToLoad.submissionId },
         data: { currentQueueStatus: QueueStatus.PLAYING },
@@ -1380,6 +1427,7 @@ export class LiveSessionsService {
               originSortOrder: null,
             },
           });
+          await appendQueueEvent(tx, { queueEntryId: currentEntry.id, liveSessionId: id, actingUserId: userId, eventType: "BACK_TO_QUEUE", newState: QueueStatus.QUEUED });
           await tx.submission.update({
             where: { id: currentEntry.submissionId },
             data: { currentQueueStatus: QueueStatus.QUEUED },
@@ -1482,6 +1530,7 @@ export class LiveSessionsService {
         });
       }
 
+      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: userId, eventType: "MAKE_NEXT", newState: QueueStatus.QUEUED });
       await tx.liveSession.update({
         where: { id, queueRevision: expectedQueueRevision },
         data: { queueRevision: { increment: 1 } },
@@ -1919,6 +1968,8 @@ export class LiveSessionsService {
           loadedIntoPlayerAt: null,
         },
       });
+
+      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: userId, eventType: "SKIP", newState: QueueStatus.SKIPPED });
       await tx.submission.update({
         where: { id: entry.submissionId },
         data: { currentQueueStatus: QueueStatus.SKIPPED },
@@ -1986,6 +2037,8 @@ export class LiveSessionsService {
           loadedIntoPlayerAt: null,
         },
       });
+
+      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: userId, eventType: "PLAYED", newState: QueueStatus.MOVED_TO_HISTORY });
       const sub = await tx.submission.update({
         where: { id: entry.submissionId },
         data: { currentQueueStatus: QueueStatus.MOVED_TO_HISTORY },
@@ -2060,6 +2113,8 @@ export class LiveSessionsService {
           loadedIntoPlayerAt: null,
         },
       });
+
+      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: userId, eventType: "REMOVE", newState: QueueStatus.REMOVED });
       await tx.submission.update({
         where: { id: entry.submissionId },
         data: { currentQueueStatus: QueueStatus.REMOVED },

@@ -36,8 +36,19 @@ export interface SocketEventHandlers {
   onPlayerLoaded?: (payload: SocketPlayerEventPayload) => void;
   onPlayerCleared?: (payload: SocketPlayerEventPayload) => void;
   onQueueUpdated?: (payload: any) => void;
-  onReconcile?: () => void;
+  /**
+   * Reload what changed: "queue" for queue-only changes, "all" when the
+   * player or the live itself changed (or it can't tell).
+   */
+  onReconcile?: (kind?: ReconcileKind) => void;
+  /**
+   * A cheap "did anything change?" check, used on (re)connect and on the
+   * safety timer in place of a full reload. Without it, those reload all.
+   */
+  onSafetyCheck?: () => void;
 }
+
+export type ReconcileKind = "queue" | "all";
 
 export const useLiveSocket = (
   sessionId: string | null,
@@ -52,6 +63,7 @@ export const useLiveSocket = (
   const lastKnownRevisionRef = React.useRef<number>(0);
   const processedEventIdsRef = React.useRef<Set<string>>(new Set());
   const reconcileTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingKindRef = React.useRef<ReconcileKind | null>(null);
 
   // Keep handlers fresh in ref
   const handlersRef = React.useRef(handlers);
@@ -63,6 +75,7 @@ export const useLiveSocket = (
     (
       payload: { queueRevision?: number; eventId?: string },
       action?: () => void,
+      kind: ReconcileKind = "all",
     ) => {
       // 1. Deduplicate by eventId if present
       if (payload.eventId) {
@@ -92,7 +105,7 @@ export const useLiveSocket = (
           payload.queueRevision > lastKnownRevisionRef.current + 1
         ) {
           lastKnownRevisionRef.current = payload.queueRevision;
-          handlersRef.current.onReconcile?.();
+          handlersRef.current.onReconcile?.("all");
           return;
         }
 
@@ -101,14 +114,23 @@ export const useLiveSocket = (
 
       action?.();
       // A burst of messages (a multi-song payment, several moves) refreshes once
+      pendingKindRef.current = pendingKindRef.current === "all" || kind === "all" ? "all" : "queue";
       if (reconcileTimerRef.current) return;
       reconcileTimerRef.current = setTimeout(() => {
         reconcileTimerRef.current = null;
-        handlersRef.current.onReconcile?.();
+        const k = pendingKindRef.current ?? "all";
+        pendingKindRef.current = null;
+        handlersRef.current.onReconcile?.(k);
       }, 120);
     },
     [],
   );
+
+  /** On (re)connect and on the timer: the cheap check if the page has one, else a full reload */
+  const safetyCheck = React.useCallback(() => {
+    if (handlersRef.current.onSafetyCheck) handlersRef.current.onSafetyCheck();
+    else handlersRef.current.onReconcile?.("all");
+  }, []);
 
   React.useEffect(() => {
     if (!sessionId) {
@@ -127,10 +149,10 @@ export const useLiveSocket = (
       // When separate WS URL is not configured, use authoritative polling fallback
       setIsConnected(true);
       const pollInterval = setInterval(() => {
-        handlersRef.current.onReconcile?.();
+        safetyCheck();
       }, 5000);
       const onReturn = () => {
-        if (document.visibilityState === "visible") handlersRef.current.onReconcile?.();
+        if (document.visibilityState === "visible") safetyCheck();
       };
       document.addEventListener("visibilitychange", onReturn);
       return () => {
@@ -168,7 +190,7 @@ export const useLiveSocket = (
           { sessionId },
           (res: SocketJoinResponse) => {
             if (res?.success) {
-              handlersRef.current.onReconcile?.();
+              safetyCheck();
             } else {
               setSocketError(res?.message || "Failed to join live session room");
             }
@@ -215,11 +237,11 @@ export const useLiveSocket = (
       });
 
       socket.on("queue.entryAdded", (data: any) => {
-        handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data));
+        handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data), "queue");
       });
 
       socket.on("queue.entryMoved", (data: any) => {
-        handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data));
+        handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data), "queue");
       });
 
       socket.on("queue.entrySkipped", (data: any) => {
@@ -231,11 +253,11 @@ export const useLiveSocket = (
       });
 
       socket.on("queue.entryRemoved", (data: any) => {
-        handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data));
+        handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data), "queue");
       });
 
       socket.on("queue.reordered", (data: any) => {
-        handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data));
+        handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data), "queue");
       });
 
       // Changes made outside the host's own buttons: a new song, a payment,
@@ -248,7 +270,7 @@ export const useLiveSocket = (
         "queue.historyCleared",
       ]) {
         socket.on(name, (data: any) => {
-          handleAuthoritativeEvent(data ?? {}, () => handlersRef.current.onQueueUpdated?.(data));
+          handleAuthoritativeEvent(data ?? {}, () => handlersRef.current.onQueueUpdated?.(data), "queue");
         });
       }
 
@@ -267,7 +289,7 @@ export const useLiveSocket = (
       const every = socket?.connected ? 30_000 : 8_000;
       if (Date.now() - lastCheck < every - 500) return;
       lastCheck = Date.now();
-      handlersRef.current.onReconcile?.();
+      safetyCheck();
     }, 2_000);
 
     // Phones pause pages in the background (switching to TikTok to watch the
@@ -275,7 +297,7 @@ export const useLiveSocket = (
     // Coming back: catch up straight away and reconnect.
     const onReturn = () => {
       if (document.visibilityState !== "visible") return;
-      handlersRef.current.onReconcile?.();
+      safetyCheck();
       if (socket && !socket.connected) socket.connect();
     };
     document.addEventListener("visibilitychange", onReturn);
@@ -292,13 +314,13 @@ export const useLiveSocket = (
       socketRef.current = null;
       setIsConnected(false);
     };
-  }, [sessionId, handleAuthoritativeEvent]);
+  }, [sessionId, handleAuthoritativeEvent, safetyCheck]);
 
   return {
     isConnected,
     /** How many times it has tried to reconnect since the connection dropped (0 when connected) */
     reconnectAttempts,
     socketError,
-    reconcile: () => handlersRef.current.onReconcile?.(),
+    reconcile: () => handlersRef.current.onReconcile?.("all"),
   };
 };
