@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Bell, CalendarClock, Radio, ListMusic, Play, CheckCircle2, SkipForward } from "lucide-react";
 import type { NotificationsResponse } from "@platform/types";
 import { api } from "@/lib/api";
+import { useShared, SHARED_KEYS } from "@/lib/shared-data";
 
 // Song alerts (up next, playing) are only useful within a song or two
 const POLL_MS = 20_000;
@@ -32,24 +33,15 @@ function ago(iso: string) {
 /** Bell in the top bar: hosts you follow going live, schedule reminders, and alerts about your songs */
 export function NotificationBell() {
   const router = useRouter();
-  const [data, setData] = React.useState<NotificationsResponse | null>(null);
   const [open, setOpen] = React.useState(false);
   const box = React.useRef<HTMLDivElement>(null);
 
-  const load = React.useCallback(() => {
-    api.me.notifications().then(setData).catch(() => {});
-  }, []);
-
-  React.useEffect(() => {
-    load();
-    const t = setInterval(() => document.visibilityState === "visible" && load(), POLL_MS);
-    const onFocus = () => load();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      clearInterval(t);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, [load]);
+  // Shared cache: paused while the tab is hidden, refreshed when it comes back
+  const shared = useShared<NotificationsResponse>(SHARED_KEYS.notifications, () => api.me.notifications(), {
+    pollMs: POLL_MS,
+  });
+  const data = shared.data ?? null;
+  const load = shared.reload;
 
   React.useEffect(() => {
     const close = (e: MouseEvent) => {

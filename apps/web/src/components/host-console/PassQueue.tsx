@@ -4,22 +4,15 @@ import * as React from "react";
 import { ArrowRightLeft, Loader2, Radio, X } from "lucide-react";
 import type { QueuePassState, QueuePassTarget } from "@platform/types";
 import { api } from "@/lib/api";
+import { useShared, SHARED_KEYS } from "@/lib/shared-data";
 import { useConfirm } from "@/providers/ConfirmProvider";
 
 const POLL_MS = 15_000;
 
 /** Pass-the-queue state, checked every 15 seconds while the console is open */
 export function usePassState() {
-  const [state, setState] = React.useState<QueuePassState | null>(null);
-  const load = React.useCallback(() => {
-    api.host.passState().then(setState).catch(() => {});
-  }, []);
-  React.useEffect(() => {
-    load();
-    const t = setInterval(() => document.visibilityState === "visible" && load(), POLL_MS);
-    return () => clearInterval(t);
-  }, [load]);
-  return { state, reload: load };
+  const shared = useShared<QueuePassState>(SHARED_KEYS.passState, () => api.host.passState(), { pollMs: POLL_MS });
+  return { state: shared.data ?? null, reload: shared.reload };
 }
 
 /** Offers from other hosts to pass you their waiting free-line songs */

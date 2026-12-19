@@ -7,6 +7,7 @@ import { Card } from "@platform/ui";
 import { DollarSign } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatUsd } from "@/lib/money";
+import { useShared, SHARED_KEYS } from "@/lib/shared-data";
 
 const REFRESH_MS = 15_000;
 
@@ -15,29 +16,13 @@ const REFRESH_MS = 15_000;
  * studio dashboard while live. Refreshes every 15 seconds.
  */
 export function LiveEarningsCard({ liveSessionId }: { liveSessionId: string }) {
-  const [data, setData] = React.useState<HostLiveEarnings | null>(null);
-  const [failed, setFailed] = React.useState(false);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const next = await api.host.getLiveEarnings(liveSessionId);
-        if (!cancelled) {
-          setData(next);
-          setFailed(false);
-        }
-      } catch {
-        if (!cancelled) setFailed(true);
-      }
-    };
-    load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [liveSessionId]);
+  const shared = useShared<HostLiveEarnings>(
+    SHARED_KEYS.liveEarnings(liveSessionId),
+    () => api.host.getLiveEarnings(liveSessionId),
+    { pollMs: REFRESH_MS },
+  );
+  const data = shared.data ?? null;
+  const failed = Boolean(shared.error) && !shared.data;
 
   return (
     <Card className="p-4 flex items-center justify-between gap-4 border-emerald-900/60 bg-emerald-950/20">

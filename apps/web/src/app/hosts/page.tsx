@@ -5,6 +5,7 @@ import { Button } from "@platform/ui";
 import { Radio, RefreshCw, AlertCircle, Search } from "lucide-react";
 import { PublicLiveSessionSummary, StationSummary } from "@platform/types";
 import { api } from "../../lib/api";
+import { fetchShared, SHARED_KEYS } from "@/lib/shared-data";
 import { LiveStationCard, StationCardData } from "../../components/LiveStationCard";
 
 export default function LiveStationsPage() {
@@ -25,7 +26,9 @@ export default function LiveStationsPage() {
     try {
       const [stationsList, liveSessionsList] = await Promise.all([
         api.stations.list().catch(() => [] as StationSummary[]),
-        api.liveSessions.getPublic().catch(() => [] as PublicLiveSessionSummary[]),
+        fetchShared(SHARED_KEYS.publicLives, () => api.liveSessions.getPublic(), silent ? 0 : 10_000).catch(
+          () => [] as PublicLiveSessionSummary[],
+        ),
       ]);
 
       const liveMap = new Map<string, PublicLiveSessionSummary>();

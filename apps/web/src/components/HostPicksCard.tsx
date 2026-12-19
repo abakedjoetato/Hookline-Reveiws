@@ -4,27 +4,21 @@ import * as React from "react";
 import type { LivePick } from "@platform/types";
 import { Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
+import { useShared, SHARED_KEYS } from "@/lib/shared-data";
 import { PICKS_EVENT } from "@/hooks/useLiveSocket";
 
 /** The host's picks of the night in this live (up to 3), on the station page */
 export function HostPicksCard({ sessionId, hostName }: { sessionId: string; hostName: string }) {
-  const [picks, setPicks] = React.useState<LivePick[] | null>(null);
+  const shared = useShared<LivePick[]>(SHARED_KEYS.picks(sessionId), () => api.liveSessions.getPicks(sessionId), {
+    pollMs: 30_000,
+  });
+  const picks = shared.data ?? null;
+  const reload = shared.reload;
   React.useEffect(() => {
-    let alive = true;
-    const load = () =>
-      api.liveSessions
-        .getPicks(sessionId)
-        .then((p) => alive && setPicks(p))
-        .catch(() => undefined);
-    load();
-    const t = setInterval(() => document.visibilityState === "visible" && load(), 30_000);
-    window.addEventListener(PICKS_EVENT, load);
-    return () => {
-      alive = false;
-      clearInterval(t);
-      window.removeEventListener(PICKS_EVENT, load);
-    };
-  }, [sessionId]);
+    const onPicks = () => void reload();
+    window.addEventListener(PICKS_EVENT, onPicks);
+    return () => window.removeEventListener(PICKS_EVENT, onPicks);
+  }, [reload]);
 
   if (!picks || picks.length === 0) return null;
   return (
