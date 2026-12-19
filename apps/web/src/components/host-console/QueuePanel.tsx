@@ -373,6 +373,7 @@ export function QueuePanel({
                 key={entry.id}
                 entry={entry}
                 offline={offline}
+                ruleReason={data?.ruleNext?.entryId === entry.id ? data.ruleNext.reason : null}
                 position={index + 1}
                 size={cardSize}
                 busyKey={busyKey}
@@ -547,6 +548,7 @@ interface RowDrag {
 function QueueRow({
   entry,
   offline = false,
+  ruleReason = null,
   position,
   busyKey,
   onAction,
@@ -557,6 +559,8 @@ function QueueRow({
 }: {
   entry: HostQueueEntry;
   offline?: boolean;
+  /** Your queue rules play this one next */
+  ruleReason?: "free-turn" | "no-repeat-artist" | null;
   position: number;
   size: CardSize;
   busyKey: string | null;
@@ -733,6 +737,18 @@ function QueueRow({
                 {isNext && (
                   <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">
                     NEXT UP
+                  </span>
+                )}
+                {!isNext && ruleReason && (
+                  <span
+                    className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-200 border border-teal-500/40"
+                    title={
+                      ruleReason === "free-turn"
+                        ? "Your rule gives the free line a turn after a run of paid songs"
+                        : "Your rule skips the artist who just played"
+                    }
+                  >
+                    {ruleReason === "free-turn" ? "NEXT: FREE LINE'S TURN" : "NEXT: NEW ARTIST"}
                   </span>
                 )}
                 <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>

@@ -20,6 +20,7 @@ import {
   SHOW_AI_FLAGS_KEY,
   SONG_ALERTS_KEY,
 } from "@platform/validation";
+import { loadQueueRules, QUEUE_RULE_KEYS } from "../live-sessions/queue-rules";
 import type {
   CreateHostApplicationInput,
   CreateStationPriorityTierInput,
@@ -1069,6 +1070,7 @@ export class HostService {
       showTopSupporters: await supportersShownPublicly(this.prisma, station.id),
       showAiFlags: await this.aiFlagsShown(station.id),
       songAlerts: await this.songAlertsOn(station.id),
+      queueRules: await loadQueueRules(this.prisma, station.id),
       queueCaps: readQueueCaps(
         await this.prisma.stationSetting.findMany({
           where: { stationId: station.id, key: { startsWith: "caps." } },
@@ -1226,6 +1228,28 @@ export class HostService {
         create: { id: generateUuidV7(), stationId: station.id, key: SHOW_AI_FLAGS_KEY, value },
         update: { value },
       });
+    }
+
+    // Queue rules: read when the host presses Next, so they apply straight away
+    if (input.queueRules) {
+      const writes: { key: string; value: string }[] = [];
+      if (input.queueRules.freeTurnEvery !== undefined) {
+        writes.push({ key: QUEUE_RULE_KEYS.freeTurnEvery, value: input.queueRules.freeTurnEvery ? String(input.queueRules.freeTurnEvery) : "" });
+      }
+      if (input.queueRules.noSameArtistTwice !== undefined) {
+        writes.push({ key: QUEUE_RULE_KEYS.noSameArtistTwice, value: String(Boolean(input.queueRules.noSameArtistTwice)) });
+      }
+      if (writes.length) {
+        await this.prisma.$transaction(
+          writes.map(({ key, value }) =>
+            this.prisma.stationSetting.upsert({
+              where: { stationId_key: { stationId: station.id, key } },
+              create: { id: generateUuidV7(), stationId: station.id, key, value },
+              update: { value },
+            }),
+          ),
+        );
+      }
     }
 
     // Artists' bell alerts: up next, playing, played, skipped

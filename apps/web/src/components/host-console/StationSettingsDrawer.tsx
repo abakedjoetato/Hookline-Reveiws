@@ -54,6 +54,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   showTopSupporters: true,
   showAiFlags: false,
   songAlerts: true,
+  queueRules: { freeTurnEvery: null, noSameArtistTwice: false },
   queueCaps: { freeLine: null, tiers: {} },
 };
 
@@ -167,6 +168,7 @@ function SettingsForm({
     liveTitle: initial.liveTitle ?? "",
     showAiFlags: initial.showAiFlags ?? false,
     songAlerts: initial.songAlerts ?? true,
+    queueRules: initial.queueRules ?? { freeTurnEvery: null, noSameArtistTwice: false },
   });
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
@@ -217,6 +219,7 @@ function SettingsForm({
         artistMaxTotal: form.artistMaxTotal,
         artistFreePerLive: form.artistFreePerLive,
         paidCountsTowardLimits: form.paidCountsTowardLimits,
+        queueRules: form.queueRules,
       };
     } else {
       payload = {
@@ -491,6 +494,44 @@ function SettingsForm({
               hint="Per artist. Paid songs don't use these up."
               value={form.artistFreePerLive}
               onChange={(v) => set("artistFreePerLive", v)}
+            />
+          </section>
+          <section className="space-y-4 rounded-xl border border-zinc-800 p-4" aria-labelledby="queue-rules">
+            <div>
+              <h3 id="queue-rules" className="text-sm font-bold text-zinc-100">Queue rules</h3>
+              <p className="text-[11px] text-zinc-400">
+                These change which song loads when you press Next. A song you set as Up next always plays first,
+                and your queue tags the song your rules pick.
+              </p>
+            </div>
+            <Toggle
+              checked={form.queueRules.freeTurnEvery !== null}
+              onChange={(v) => set("queueRules", { ...form.queueRules, freeTurnEvery: v ? 3 : null })}
+              label="Give the free line a turn"
+              hint="After a run of paid songs, the next free-line song plays, so free songs aren't stuck behind paid ones all night."
+            />
+            {form.queueRules.freeTurnEvery !== null && (
+              <label className="flex items-center gap-2 pl-1 text-xs text-zinc-300">
+                After every
+                <select
+                  value={form.queueRules.freeTurnEvery}
+                  onChange={(e) => set("queueRules", { ...form.queueRules, freeTurnEvery: Number(e.target.value) })}
+                  className="h-8 rounded-lg border border-zinc-800 bg-zinc-950 px-2 text-xs text-zinc-100"
+                >
+                  {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                paid song{form.queueRules.freeTurnEvery === 1 ? "" : "s"} in a row
+              </label>
+            )}
+            <Toggle
+              checked={form.queueRules.noSameArtistTwice}
+              onChange={(v) => set("queueRules", { ...form.queueRules, noSameArtistTwice: v })}
+              label="Don't play the same artist twice in a row"
+              hint="If the next song is by the artist who just played, a song from the same tier by someone else goes first. Nobody loses a paid place."
             />
           </section>
           <div className="pt-4 border-t border-zinc-800">
