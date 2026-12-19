@@ -402,7 +402,11 @@ export class ApiClient {
         uploadIntentId,
       }),
 
-    update: (trackId: string, data: Partial<import("@platform/types").TrackSummary>) =>
+    /** Edit a library song; artistName files it under that artist (made if new), url replaces a link song's link */
+    update: (
+      trackId: string,
+      data: Partial<import("@platform/types").TrackSummary> & { artistName?: string; url?: string },
+    ) =>
       this.patch<import("@platform/types").TrackSummary>(`/tracks/${trackId}`, data),
 
     delete: (trackId: string) =>

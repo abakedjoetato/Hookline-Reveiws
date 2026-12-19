@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { Dialog } from "@platform/ui";
-import { SONG_CREDIT_ROLES, type SongCredit, type SongCreditRole, type TrackSummary } from "@platform/types";
+import {
+  SONG_CREDIT_ROLES,
+  type ArtistIdentitySummary,
+  type SongCredit,
+  type SongCreditRole,
+  type TrackSummary,
+} from "@platform/types";
 import { Loader2, Plus, X } from "lucide-react";
 import { api } from "@/lib/api";
 
@@ -30,8 +36,10 @@ export function parseMark(text: string): number | null {
 }
 
 /**
- * The artist's details hosts see while the song plays: where the best part
- * starts ("Start here", which the host can jump to) and who made it.
+ * Edit a library song: its name, the artist it's filed under, its link (link
+ * songs), where the best part starts ("Start here", which hosts can jump to)
+ * and who made it. Songs already waiting in a host's queue keep their names;
+ * those are changed from the queue.
  */
 export function SongDetailsDialog({
   track,
@@ -44,6 +52,12 @@ export function SongDetailsDialog({
   onClose: () => void;
   onSaved: (track: TrackSummary) => void;
 }) {
+  const [songName, setSongName] = React.useState("");
+  const [artistName, setArtistName] = React.useState("");
+  const [link, setLink] = React.useState("");
+  const [artists, setArtists] = React.useState<ArtistIdentitySummary[]>([]);
+  const isLink = Boolean(track.externalUrl);
+  const listId = React.useId();
   const [mark, setMark] = React.useState("");
   const [credits, setCredits] = React.useState<SongCredit[]>([]);
   const [saving, setSaving] = React.useState(false);
@@ -51,13 +65,31 @@ export function SongDetailsDialog({
 
   React.useEffect(() => {
     if (!open) return;
+    setSongName(track.songName);
+    setArtistName(track.artistIdentity?.artistName ?? "");
+    setLink(track.externalUrl ?? "");
+    api.artists
+      .list()
+      .then((list) => setArtists(list ?? []))
+      .catch(() => setArtists([]));
     setMark(track.startAtSeconds !== null && track.startAtSeconds !== undefined ? formatMark(track.startAtSeconds) : "");
     setCredits(track.credits?.length ? track.credits : []);
     setError(null);
-  }, [open, track]);
+    // Only when the window opens (or for another song): the library refreshes
+    // in the background, and that mustn't wipe what's being typed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, track.id]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!songName.trim()) {
+      setError("The song needs a name.");
+      return;
+    }
+    if (isLink && !link.trim()) {
+      setError("Paste the song's link.");
+      return;
+    }
     const seconds = parseMark(mark);
     if (Number.isNaN(seconds)) {
       setError('Write the start point as minutes and seconds, like "0:45".');
@@ -71,6 +103,11 @@ export function SongDetailsDialog({
     setError(null);
     try {
       const updated = await api.tracks.update(track.id, {
+        ...(songName.trim() !== track.songName ? { songName: songName.trim() } : {}),
+        ...(artistName.trim() && artistName.trim() !== (track.artistIdentity?.artistName ?? "")
+          ? { artistName: artistName.trim() }
+          : {}),
+        ...(isLink && link.trim() !== (track.externalUrl ?? "") ? { url: link.trim() } : {}),
         startAtSeconds: seconds,
         credits: credits.filter((c) => c.name.trim()),
       });
@@ -84,8 +121,64 @@ export function SongDetailsDialog({
   };
 
   return (
-    <Dialog isOpen={open} onClose={onClose} title={`Details for "${track.songName}"`}>
+    <Dialog isOpen={open} onClose={onClose} title={`Edit "${track.songName}"`}>
       <form onSubmit={save} className="space-y-5">
+        <div className="space-y-1.5">
+          <label htmlFor="song-name" className="block text-sm font-semibold text-zinc-200">
+            Song name
+          </label>
+          <input
+            id="song-name"
+            value={songName}
+            onChange={(e) => setSongName(e.target.value)}
+            maxLength={150}
+            required
+            className="h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 focus:border-violet-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="song-artist" className="block text-sm font-semibold text-zinc-200">
+            Artist
+          </label>
+          <p className="text-xs text-zinc-400">
+            Pick one of your artists or type a new name. This artist is picked for you when you send the song to a live.
+          </p>
+          <input
+            id="song-artist"
+            value={artistName}
+            onChange={(e) => setArtistName(e.target.value)}
+            maxLength={100}
+            list={listId}
+            autoComplete="off"
+            className="h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 focus:border-violet-500 focus:outline-none"
+          />
+          <datalist id={listId}>
+            {artists.map((a) => (
+              <option key={a.id} value={a.artistName} />
+            ))}
+          </datalist>
+        </div>
+
+        {isLink && (
+          <div className="space-y-1.5">
+            <label htmlFor="song-link" className="block text-sm font-semibold text-zinc-200">
+              Link
+            </label>
+            <p className="text-xs text-zinc-400">YouTube, Spotify, Apple Music, SoundCloud, Suno and other song links.</p>
+            <input
+              id="song-link"
+              type="url"
+              inputMode="url"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              maxLength={2048}
+              required
+              className="h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 focus:border-violet-500 focus:outline-none"
+            />
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <label htmlFor="song-start-mark" className="block text-sm font-semibold text-zinc-200">
             Start here <span className="font-normal text-zinc-400">(optional)</span>
@@ -167,7 +260,7 @@ export function SongDetailsDialog({
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-600 px-5 text-sm font-bold text-white hover:bg-violet-500 disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save details
+            Save changes
           </button>
         </div>
       </form>

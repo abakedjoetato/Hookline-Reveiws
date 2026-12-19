@@ -349,6 +349,37 @@ export class TracksService {
     const dataToUpdate: any = { ...dto };
     delete dataToUpdate.artistName;
     delete dataToUpdate.credits;
+    delete dataToUpdate.url;
+    if (dto.songName !== undefined) {
+      const name = dto.songName.trim();
+      if (!name) throw new BadRequestException("The song name can't be empty.");
+      dataToUpdate.songName = name;
+    }
+
+    // A new link for a link song: checked like adding one, then swapped in
+    if (dto.url !== undefined) {
+      const current = track.externalSources?.[0];
+      if (!current) throw new BadRequestException("Only link songs have a link. Upload a new file to replace this song instead.");
+      const link = detectTrackLink(dto.url);
+      if (!link) {
+        throw new BadRequestException(`Unsupported link. Use ${SUPPORTED_TRACK_LINK_LABELS.join(", ")}.`);
+      }
+      if (link.url !== current.externalUrl) {
+        await this.prisma.$transaction([
+          this.prisma.trackExternalSource.deleteMany({ where: { trackId } }),
+          this.prisma.trackExternalSource.create({
+            data: {
+              id: generateUuidV7(),
+              trackId,
+              platform: link.platform,
+              externalId: link.externalId,
+              externalUrl: link.url,
+            },
+          }),
+        ]);
+        dataToUpdate.sourceType = link.sourceType as TrackSourceType;
+      }
+    }
     if (dto.startAtSeconds !== undefined && dto.startAtSeconds !== null) {
       const dur = track.durationSeconds || 0;
       if (dur > 0 && dto.startAtSeconds >= dur) {
@@ -365,10 +396,10 @@ export class TracksService {
       ]);
     }
 
-    if (dto.artistName) {
+    if (dto.artistName?.trim()) {
       const artistIdentityId = await this.getOrCreateArtistIdentity(
         userId,
-        dto.artistName,
+        dto.artistName.trim(),
       );
       dataToUpdate.artistIdentityId = artistIdentityId;
     }
