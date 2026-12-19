@@ -6,6 +6,7 @@ import type { HostEntryListen, HostQueueEntry, HostSkipSaleStatus, HostStationDe
 import {
   CalendarClock,
   Check,
+  Command as CommandIcon,
   Copy,
   DollarSign,
   ExternalLink,
@@ -35,6 +36,8 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { shareLink } from "@/lib/share";
 import { SongWarsPanel } from "@/components/battles/SongWarsPanel";
 import { useConfirm } from "@/providers/ConfirmProvider";
+import { StatusStrip } from "./StatusStrip";
+import { CommandPalette, playerCommand, useHostShortcuts, type Command } from "./CommandPalette";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -97,7 +100,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     known.current = { revision: -1, current: null, status: "", sequence: -1 };
   }, [sessionId]);
 
-  const { isConnected } = useLiveSocket(sessionId, { onReconcile: reconcile, onSafetyCheck: syncCheck });
+  const { isConnected, reconnectAttempts } = useLiveSocket(sessionId, { onReconcile: reconcile, onSafetyCheck: syncCheck });
 
   // The host's own card size and column widths, saved on this device
   const layout = useConsoleLayout(station.id);
@@ -428,6 +431,60 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
 
   const track = nowPlaying.data?.currentTrack ?? null;
 
+  // Keyboard: Space play/pause, N load next, S skip, D mark played, B back to
+  // queue, F free skip, ← → jump 10 s; Ctrl/Cmd+K or ? opens every command
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const loadNext = () => sessionId && run("play-next", () => api.liveSessions.playNext(sessionId, revision), "Couldn't load the next track");
+  const markPlayed = () =>
+    sessionId && currentEntryId && run("complete-current", () => api.liveSessions.completeQueueEntry(sessionId, currentEntryId, revision), "Couldn't mark as played");
+  const skipCurrent = () =>
+    sessionId && currentEntryId && run("skip-current", () => api.liveSessions.skipQueueEntry(sessionId, currentEntryId, revision), "Couldn't skip");
+  const backToQueue = () => sessionId && run("clear-player", () => api.liveSessions.clearPlayer(sessionId, revision), "Couldn't clear the player");
+  useHostShortcuts(
+    {
+      Space: () => playerCommand("toggle"),
+      ArrowLeft: () => playerCommand("back10"),
+      ArrowRight: () => playerCommand("forward10"),
+      n: isLive ? loadNext : undefined,
+      s: isLive && currentEntryId ? skipCurrent : undefined,
+      d: isLive && currentEntryId ? markPlayed : undefined,
+      b: isLive && currentEntryId ? backToQueue : undefined,
+      f: isLive && station.hostSettings?.freeSkipTierId ? freeSkip : undefined,
+      "?": () => setPaletteOpen(true),
+    },
+    () => setPaletteOpen((o) => !o),
+  );
+  const waitingSongs = (queue.data?.active ?? []).filter((e) => e.status !== "PLAYING");
+  const commands: Command[] = [
+    { id: "toggle", group: "Player", label: "Play or pause", keys: "Space", run: () => playerCommand("toggle") },
+    { id: "back10", group: "Player", label: "Back 10 seconds", keys: "←", run: () => playerCommand("back10") },
+    { id: "fwd10", group: "Player", label: "Forward 10 seconds", keys: "→", run: () => playerCommand("forward10") },
+    { id: "next", group: "Player", label: "Load next song", keys: "N", disabled: !isLive || waitingCount === 0, run: () => void loadNext() },
+    { id: "skip", group: "Player", label: "Skip the loaded song", keys: "S", disabled: !isLive || !currentEntryId, run: () => void skipCurrent() },
+    { id: "done", group: "Player", label: "Mark the loaded song played", keys: "D", disabled: !isLive || !currentEntryId, run: () => void markPlayed() },
+    { id: "back", group: "Player", label: "Put the loaded song back in the queue", keys: "B", disabled: !isLive || !currentEntryId, run: () => void backToQueue() },
+    { id: "freeskip", group: "Queue", label: "Free skip", hint: "Move a random free-line song up", keys: "F", disabled: !isLive || !station.hostSettings?.freeSkipTierId, run: () => void freeSkip() },
+    { id: "subs", group: "Lines", label: toggles.submissionsOpen ? "Close submissions" : "Open submissions", run: () => flip("submissionsOpen") },
+    { id: "free", group: "Lines", label: toggles.freeLineOpen ? "Close the free line" : "Open the free line", run: () => flip("freeLineOpen") },
+    { id: "paid", group: "Lines", label: toggles.paidSubmissionsOpen ? "Close paid priority" : "Open paid priority", run: () => flip("paidSubmissionsOpen") },
+    { id: "skips", group: "Open", label: "Skips and sales", run: () => setShowSkips(true) },
+    { id: "wars", group: "Open", label: "Song Wars", run: () => setSongWarsOpen(true) },
+    { id: "schedule", group: "Open", label: "Schedule", run: () => setSettingsTab("schedule") },
+    { id: "settings", group: "Open", label: "Station settings", run: () => setSettingsTab("general") },
+    isLive
+      ? { id: "end", group: "Live", label: "End broadcast", run: () => void endBroadcast() }
+      : { id: "golive", group: "Live", label: "Go live", run: () => setShowGoLive(true) },
+    ...(isLive
+      ? waitingSongs.slice(0, 40).map((e) => ({
+          id: `play-${e.id}`,
+          group: "Play a waiting song now",
+          label: e.songName,
+          hint: `${e.artistName} · from ${e.submitterName}${e.tierName ? ` · ${e.tierName}` : ""}`,
+          run: () => onQueueAction("load", e),
+        }))
+      : []),
+  ];
+
   return (
     <div className="flex flex-col bg-zinc-950/85 lg:fixed lg:inset-x-0 lg:top-[calc(4.75rem+env(safe-area-inset-top))] lg:bottom-0 lg:z-30 -mx-4 sm:-mx-6 lg:mx-0 -my-8 lg:my-0">
       {/* ── Top strip: what's loaded + status ───────────────────────── */}
@@ -466,6 +523,15 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           <span className={`h-2 w-2 rounded-full ${isLive ? "bg-red-500 animate-pulse" : "bg-zinc-500"}`} />
           {isLive ? "Live" : "Offline"}
         </span>
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          title="Every host action, by keyboard (Ctrl+K or ⌘K)"
+          className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-zinc-700 text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
+        >
+          <CommandIcon className="h-3.5 w-3.5" /> Commands
+          <kbd className="ml-1 rounded border border-zinc-700 px-1 text-[11px] text-zinc-400">Ctrl K</kbd>
+        </button>
         <button
           type="button"
           onClick={() => setSettingsTab("general")}
@@ -509,7 +575,16 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         </div>
       )}
 
+      <StatusStrip
+        isLive={isLive}
+        startedAt={nowPlaying.data?.startedAt}
+        connected={isConnected}
+        reconnectAttempts={reconnectAttempts}
+        queue={queue.data}
+        lines={toggles}
+      />
       {isLive && <IdleEndWarning autoEndsAt={queue.data?.autoEndsAt} />}
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
       <ReportDialog
         open={Boolean(reportTarget)}
         onClose={() => setReportTarget(null)}
