@@ -19,6 +19,8 @@ import {
   VolumeX,
   MessageSquareQuote,
   X,
+  Flag,
+  Timer,
 } from "lucide-react";
 import { ArtistLinkChip, PlatformIcon } from "@/components/MusicLink";
 import { formatDuration, tierTint } from "./useConsoleData";
@@ -31,6 +33,12 @@ import { PLAYER_COMMAND_EVENT } from "./CommandPalette";
 const VOLUME_KEY = "thequeue.console.volume";
 const AUTOLOAD_KEY = "thequeue.console.autoload";
 const EVEN_KEY = "thequeue.console.evenVolume";
+const FADE_KEY = "thequeue.console.fade";
+const TIMED_KEY = "thequeue.console.timedPlaySeconds";
+/** Fade in on play and out on pause (and at the end of a timed play) */
+const FADE_MS = 2000;
+/** Timed play lengths the host can pick, in seconds (0 = off) */
+const TIMED_CHOICES = [0, 60, 90, 120, 180];
 
 /** Even volume brings loud songs down to this loudness (LUFS); quieter ones play as they are */
 const EVEN_TARGET_LUFS = -16;
@@ -150,12 +158,22 @@ export function PlayerDeck({
   const [muted, setMuted] = React.useState(false);
   const [autoload, setAutoload] = React.useState(false);
   const [evenVolume, setEvenVolume] = React.useState(true);
+  const [fadeOn, setFadeOn] = React.useState(false);
+  const [timedSeconds, setTimedSeconds] = React.useState(0);
+  const [timeUp, setTimeUp] = React.useState(false);
+  // 0..1 multiplier while fading in or out; 1 otherwise
+  const fadeRef = React.useRef(1);
+  const fadeRaf = React.useRef<number | null>(null);
+  // Where this song's timed play started counting from
+  const timedFromRef = React.useRef<number | null>(null);
   const [playError, setPlayError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setVolume(readPref(VOLUME_KEY, 0.8));
     setAutoload(readPref(AUTOLOAD_KEY, 0) === 1);
     setEvenVolume(readPref(EVEN_KEY, 1) === 1);
+    setFadeOn(readPref(FADE_KEY, 0) === 1);
+    setTimedSeconds(readPref(TIMED_KEY, 0));
   }, []);
 
   // Artwork link that failed to load for the current song, and how many
@@ -215,6 +233,9 @@ export function PlayerDeck({
     if (!audio) return;
     if (loadedKeyRef.current === media.key && audio.src) return;
     loadedKeyRef.current = media.key;
+    timedFromRef.current = null;
+    setTimeUp(false);
+    fadeRef.current = 1;
     setPosition(0);
     setDuration(0);
     setPlayError(null);
@@ -231,8 +252,9 @@ export function PlayerDeck({
   React.useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.volume = Math.min(1, volume * (evenVolume ? evenVolumeFactor(track?.loudnessLufs) : 1));
+    audio.volume = baseVolume() * fadeRef.current;
     audio.muted = muted;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [volume, muted, evenVolume, track?.loudnessLufs]);
 
   const onEndedRef = React.useRef<() => void>(() => {});
@@ -241,18 +263,78 @@ export function PlayerDeck({
     if (isLive && autoload && waitingCount > 0) onLoadNext();
   };
 
+  /** The volume the song plays at: the slider, turned down by even volume */
+  const baseVolume = () => Math.min(1, volume * (evenVolume ? evenVolumeFactor(track?.loudnessLufs) : 1));
+
+  /** Ramps the volume from where it is to `to` (0 or 1) over FADE_MS, then calls `done` */
+  const fadeTo = (to: 0 | 1, done?: () => void) => {
+    const audio = audioRef.current;
+    if (fadeRaf.current) cancelAnimationFrame(fadeRaf.current);
+    if (!audio) return done?.();
+    const from = fadeRef.current;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / FADE_MS);
+      fadeRef.current = from + (to - from) * t;
+      audio.volume = baseVolume() * fadeRef.current;
+      if (t < 1) fadeRaf.current = requestAnimationFrame(step);
+      else {
+        fadeRaf.current = null;
+        done?.();
+      }
+    };
+    fadeRaf.current = requestAnimationFrame(step);
+  };
+
+  const pauseNow = (withFade: boolean, after?: () => void) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!withFade) {
+      audio.pause();
+      after?.();
+      return;
+    }
+    fadeTo(0, () => {
+      audio.pause();
+      fadeRef.current = 1;
+      audio.volume = baseVolume();
+      after?.();
+    });
+  };
+
   const togglePlay = async () => {
     const audio = audioRef.current;
     if (!audio || !media.audioUrl) return;
-    if (audio.paused) {
+    if (audio.paused || fadeRaf.current !== null) {
       try {
+        if (fadeOn) {
+          fadeRef.current = audio.paused ? 0 : fadeRef.current;
+          audio.volume = baseVolume() * fadeRef.current;
+        }
+        if (timedFromRef.current === null || timeUp) timedFromRef.current = audio.currentTime;
+        setTimeUp(false);
         await audio.play();
+        if (fadeOn) fadeTo(1);
         setPlayError(null);
       } catch {
         setPlayError("The browser blocked playback. Press play again.");
       }
     } else {
-      audio.pause();
+      pauseNow(fadeOn);
+    }
+  };
+
+  // Timed plays: once the song has played its set time, fade out and stop
+  const onTime = (now: number) => {
+    setPosition(now);
+    const audio = audioRef.current;
+    if (!timedSeconds || !audio || audio.paused || timeUp) return;
+    const from = timedFromRef.current ?? 0;
+    if (now - from >= timedSeconds) {
+      setTimeUp(true);
+      pauseNow(true, () => {
+        if (isLive && autoload && waitingCount > 0) onLoadNext();
+      });
     }
   };
 
@@ -338,7 +420,7 @@ export function PlayerDeck({
         preload="auto"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => onTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
         onEnded={() => onEndedRef.current()}
         onError={() => media.audioUrl && setPlayError("This audio file couldn't be loaded.")}
@@ -384,6 +466,11 @@ export function PlayerDeck({
                     <span className="text-zinc-400"> · submitted by {track.submitterName}</span>
                   )}
                 </p>
+                {track.credits && track.credits.length > 0 && (
+                  <p className="text-xs text-zinc-400 line-clamp-2" aria-label="Credits">
+                    {creditLine(track.credits)}
+                  </p>
+                )}
                 <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
                   {track.isPriority !== undefined && (
                     <span
@@ -467,6 +554,35 @@ export function PlayerDeck({
           )}
 
           {playError && <p className="text-xs text-amber-400">{playError}</p>}
+
+          {/* The artist's "start here" mark, and the timed play's countdown */}
+          {isLive && hasNativeAudio && (track?.startAtSeconds != null || timedSeconds > 0) && (
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+              {track?.startAtSeconds != null && track.startAtSeconds > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    seek(track.startAtSeconds!);
+                    timedFromRef.current = track.startAtSeconds!;
+                  }}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 font-semibold text-violet-200 hover:bg-violet-500/20"
+                  title="The artist marked where the best part begins"
+                >
+                  <Flag className="h-3.5 w-3.5" /> Jump to the start mark ({formatDuration(track.startAtSeconds)})
+                </button>
+              )}
+              {timedSeconds > 0 && (
+                <span className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-semibold ${timeUp ? "bg-amber-500/15 text-amber-200" : "bg-zinc-800 text-zinc-200"}`}>
+                  <Timer className="h-3.5 w-3.5" />
+                  {timeUp
+                    ? "Time's up"
+                    : isPlaying
+                      ? `Timed play: ${formatDuration(Math.max(0, timedSeconds - (position - (timedFromRef.current ?? position))))} left`
+                      : `Timed play: ${formatDuration(timedSeconds)}`}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Transport */}
           {showDeck && (
@@ -611,6 +727,46 @@ export function PlayerDeck({
                   Even
                 </button>
               </div>
+              {hasNativeAudio && (
+                <div className="w-full flex items-center justify-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={fadeOn}
+                    onClick={() =>
+                      setFadeOn((on) => {
+                        writePref(FADE_KEY, on ? 0 : 1);
+                        return !on;
+                      })
+                    }
+                    title="Fade in when you press play and out when you pause, over 2 seconds"
+                    className={`inline-flex items-center h-7 px-2 rounded-md text-[11px] font-bold uppercase tracking-wider border ${
+                      fadeOn ? "border-violet-500/50 bg-violet-500/15 text-violet-200" : "border-zinc-700 text-zinc-400"
+                    }`}
+                  >
+                    Fade 2s
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                    Timed play
+                    <select
+                      value={timedSeconds}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setTimedSeconds(v);
+                        writePref(TIMED_KEY, v);
+                        setTimeUp(false);
+                      }}
+                      className="h-7 rounded-md border border-zinc-700 bg-zinc-900 px-1.5 text-xs font-semibold normal-case tracking-normal text-zinc-200 focus:border-violet-500 focus:outline-none"
+                    >
+                      {TIMED_CHOICES.map((sec) => (
+                        <option key={sec} value={sec}>
+                          {sec === 0 ? "Off" : sec % 60 === 0 ? `${sec / 60} min` : `${formatDuration(sec)}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
               {!hasNativeAudio && track && (
                 <p className="text-[11px] text-zinc-400 -mt-2">
                   This is a link. It opens on {link?.label ?? "its own site"} in a new tab. Press the ✓ (Mark played) button when it's finished.
@@ -722,4 +878,25 @@ function OfflineArt({ onGoLive }: { onGoLive: () => void }) {
       </button>
     </div>
   );
+}
+
+const CREDIT_PREFIX: Record<string, string> = {
+  FEATURED_ARTIST: "feat.",
+  PRODUCER: "Produced by",
+  WRITER: "Written by",
+  MIX_ENGINEER: "Mixed by",
+  MASTERING_ENGINEER: "Mastered by",
+  OTHER: "With",
+};
+
+/** "feat. Ana · Produced by Bo, Cy · Written by Di" */
+function creditLine(credits: { name: string; role: string }[]) {
+  const order = ["FEATURED_ARTIST", "PRODUCER", "WRITER", "MIX_ENGINEER", "MASTERING_ENGINEER", "OTHER"];
+  return order
+    .map((role) => {
+      const names = credits.filter((c) => c.role === role).map((c) => c.name);
+      return names.length ? `${CREDIT_PREFIX[role]} ${names.join(", ")}` : "";
+    })
+    .filter(Boolean)
+    .join(" · ");
 }

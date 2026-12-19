@@ -1,3 +1,4 @@
+import { cleanCredits } from "./song-credits";
 import { Injectable, NotFoundException, BadRequestException, ConflictException, Inject } from "@nestjs/common";
 import { TrackRepository } from "./track.repository";
 import { TrackMediaRepository } from "./track-media.repository";
@@ -291,6 +292,13 @@ export class TracksService {
     const art = Array.isArray(track.artworks) ? track.artworks[0] : null;
     track.artworkUrl = art ? `/api/v1/tracks/${track.id}/artwork?v=${art.id}` : null;
 
+    // Credits as the artist listed them (oldest first)
+    if (Array.isArray(track.credits)) {
+      track.credits = [...track.credits]
+        .sort((a: any, b: any) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+        .map((c: any) => ({ name: c.creditName, role: c.role }));
+    }
+
     // Link tracks: expose the link and its platform, not the raw relation
     const source = track.externalSources?.[0];
     delete track.externalSources;
@@ -340,6 +348,22 @@ export class TracksService {
 
     const dataToUpdate: any = { ...dto };
     delete dataToUpdate.artistName;
+    delete dataToUpdate.credits;
+    if (dto.startAtSeconds !== undefined && dto.startAtSeconds !== null) {
+      const dur = track.durationSeconds || 0;
+      if (dur > 0 && dto.startAtSeconds >= dur) {
+        throw new BadRequestException("The start point has to be before the song ends.");
+      }
+    }
+    if (dto.credits !== undefined) {
+      const credits = cleanCredits(dto.credits);
+      await this.prisma.$transaction([
+        this.prisma.trackCredit.deleteMany({ where: { trackId } }),
+        ...credits.map((c) =>
+          this.prisma.trackCredit.create({ data: { id: generateUuidV7(), trackId, creditName: c.name, role: c.role } }),
+        ),
+      ]);
+    }
 
     if (dto.artistName) {
       const artistIdentityId = await this.getOrCreateArtistIdentity(
@@ -349,7 +373,9 @@ export class TracksService {
       dataToUpdate.artistIdentityId = artistIdentityId;
     }
 
-    return this.trackRepo.update(trackId, dataToUpdate);
+    await this.trackRepo.update(trackId, dataToUpdate);
+    // The whole song as the library shows it (artwork link, link source, credits)
+    return this.mapTrackResponse(await this.trackRepo.findById(trackId));
   }
 
   async deleteTrack(userId: string, trackId: string) {

@@ -351,6 +351,10 @@ export interface PublicLiveSessionDetail {
     isPriority?: boolean;
     /** Host only: the uploaded song's measured loudness (LUFS), for even volume; null until measured */
     loudnessLufs?: number | null;
+    /** Host only: where the artist says the best part begins, in seconds */
+    startAtSeconds?: number | null;
+    /** Host only: who made the song */
+    credits?: SongCredit[];
   } | null;
 }
 
@@ -378,6 +382,10 @@ export interface HostQueueEntry extends PublicQueueEntry {
   boostedBy?: QueueBoostInfo | null;
   /** This song's artwork; null means show the site's default artwork */
   artworkUrl?: string | null;
+  /** Where the artist says the best part begins, in seconds */
+  startAtSeconds?: number | null;
+  /** Who made the song */
+  credits?: SongCredit[];
   /**
    * Host only, and only when they turn AI flags on: Modulate's flag for the
    * uploaded file, or LINK for a song sent as a link (never checked). Null:
@@ -693,8 +701,21 @@ export interface TrackSummary {
     artistName: string;
     spotifyUrl?: string | null;
   } | null;
+  /** "Start here": where the best part begins, in seconds */
+  startAtSeconds?: number | null;
+  /** Who made the song, as the artist listed them */
+  credits?: SongCredit[];
   createdAt: Date | string;
   updatedAt: Date | string;
+}
+
+/** Roles an artist can credit on a song */
+export const SONG_CREDIT_ROLES = ["FEATURED_ARTIST", "PRODUCER", "WRITER", "MIX_ENGINEER", "MASTERING_ENGINEER", "OTHER"] as const;
+export type SongCreditRole = (typeof SONG_CREDIT_ROLES)[number];
+
+export interface SongCredit {
+  name: string;
+  role: SongCreditRole;
 }
 
 export interface CreateTrackUploadUrlDto {

@@ -4,6 +4,11 @@ import { ownedSongsWhere, ownsSong } from "../submissions/song-ownership";
 import { ARTWORK_FILES_SELECT, pickArtworkKey, type ArtworkFiles } from "../common/artwork-key";
 import { artLink } from "../common/art-link";
 
+/** A song's credits for the host, as the artist listed them */
+function songCredits(rows?: { creditName: string; role: string }[] | null): import("@platform/types").SongCredit[] {
+  return (rows ?? []).map((c) => ({ name: c.creditName, role: c.role as import("@platform/types").SongCreditRole }));
+}
+
 /** Storage key of a song's artwork: what was sent with it (its web copy once made), else the track's latest */
 function artworkKeyOf(sub: {
   trackSnapshot?: { artworkS3Key?: string | null } | null;
@@ -542,6 +547,7 @@ export class LiveSessionsService {
               artistIdentity: true,
               // The track's artworks (newest first): the web copy of the one sent, or the latest
               artworks: { orderBy: { createdAt: "desc" as const }, take: 5, select: ARTWORK_FILES_SELECT },
+              credits: { orderBy: { createdAt: "asc" as const }, select: { creditName: true, role: true } },
             },
           },
           trackSnapshot: true,
@@ -631,6 +637,8 @@ export class LiveSessionsService {
         artistNote: snap?.userProvidedHostNote ?? null,
         boostedBy: boostedBy.get(entry.id) ?? null,
         artworkUrl: artworkUrls.get(entry.id) ?? null,
+        startAtSeconds: track?.startAtSeconds ?? null,
+        credits: songCredits(track?.credits),
         ...(aiFlags
           ? {
               aiFlag:
@@ -752,7 +760,10 @@ export class LiveSessionsService {
           submission: {
             include: {
               sourceTrack: {
-                include: { artistIdentity: true },
+                include: {
+                  artistIdentity: true,
+                  credits: { orderBy: { createdAt: "asc" as const }, select: { creditName: true, role: true } },
+                },
               },
               trackSnapshot: true,
               artistIdentity: true,
@@ -782,6 +793,8 @@ export class LiveSessionsService {
             externalUrl: snap?.externalUrl ?? null,
             playbackCapability: snap?.playbackCapability ?? track?.playbackCapability,
             isPriority: sub.isPriority,
+            startAtSeconds: track?.startAtSeconds ?? null,
+            credits: songCredits(track?.credits),
           });
           // Uploaded audio gets a signed link; a link track plays from its own site
           if (this.storage && !snap?.externalUrl) {
