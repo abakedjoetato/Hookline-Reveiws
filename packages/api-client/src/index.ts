@@ -713,6 +713,14 @@ export class ApiClient {
     getStation: () =>
       this.get<import("@platform/types").HostStationDetail>("/host/station"),
 
+    /** Saved Go Live presets */
+    getShowPresets: () =>
+      this.get<import("@platform/types").ShowPresetsResponse>("/host/station/presets"),
+
+    /** Replaces the saved Go Live presets */
+    saveShowPresets: (items: import("@platform/types").ShowPreset[]) =>
+      this.put<import("@platform/types").ShowPresetsResponse>("/host/station/presets", { items }),
+
     updateStation: (data: import("@platform/types").UpdateStationDto) =>
       this.patch<import("@platform/types").HostStationDetail>("/host/station", data),
 
