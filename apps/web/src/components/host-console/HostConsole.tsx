@@ -38,6 +38,7 @@ import { SongWarsPanel } from "@/components/battles/SongWarsPanel";
 import { useConfirm } from "@/providers/ConfirmProvider";
 import { StatusStrip } from "./StatusStrip";
 import { CommandPalette, playerCommand, useHostShortcuts, type Command } from "./CommandPalette";
+import { PreShowCheck, ShowPresetPicker, type GoLiveChoices } from "./GoLiveExtras";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -1004,6 +1005,13 @@ function GoLiveDialog({
   const [paidOpen, setPaidOpen] = React.useState(s?.defaultPaidSubmissionsOpen ?? true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const choices: GoLiveChoices = {
+    liveTitle: title,
+    streamUrl,
+    submissionsOpen,
+    freeLineOpen,
+    paidSubmissionsOpen: paidOpen,
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1028,7 +1036,7 @@ function GoLiveDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Go live">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
-      <form onSubmit={submit} className="qt-pop relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-5 shadow-2xl">
+      <form onSubmit={submit} className="qt-pop relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-5 shadow-2xl">
         <div>
           <h2 className="text-lg font-bold text-zinc-50">Go live</h2>
           <p className="text-xs text-zinc-400 mt-1">
@@ -1036,6 +1044,16 @@ function GoLiveDialog({
             and submit tracks on your station page.
           </p>
         </div>
+        <ShowPresetPicker
+          choices={choices}
+          onPick={(c) => {
+            setTitle(c.liveTitle);
+            setStreamUrl(c.streamUrl);
+            setSubmissionsOpen(c.submissionsOpen);
+            setFreeLineOpen(c.freeLineOpen);
+            setPaidOpen(c.paidSubmissionsOpen);
+          }}
+        />
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold text-zinc-300">Broadcast title</span>
           <input
@@ -1063,6 +1081,9 @@ function GoLiveDialog({
             <Toggle checked={freeLineOpen} onChange={setFreeLineOpen} label="Free line" />
             <Toggle checked={paidOpen} onChange={setPaidOpen} label="Paid priority (skip the line)" />
           </div>
+        </div>
+        <div className="pt-3 border-t border-zinc-800">
+          <PreShowCheck choices={choices} />
         </div>
         {error && <p className="text-sm text-rose-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">

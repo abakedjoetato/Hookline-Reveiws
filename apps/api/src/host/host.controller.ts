@@ -19,6 +19,7 @@ import {
   goLiveSchema,
   reorderStationPriorityTiersSchema,
   startSkipSaleSchema,
+  saveShowPresetsSchema,
   updateStationPriorityTierSchema,
   updateStationSchema,
   updateHostApplicationSchema,
@@ -27,10 +28,12 @@ import {
   GoLiveInput,
   ReorderStationPriorityTiersInput,
   StartSkipSaleInput,
+  SaveShowPresetsInput,
   UpdateStationInput,
   UpdateStationPriorityTierInput,
   UpdateHostApplicationInput,
 } from "@platform/validation";
+import { getShowPresets, saveShowPresets } from "./show-presets";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
 import { ZodBody } from "../common/zod-validation.pipe";
@@ -136,6 +139,22 @@ export class HostController {
   }
 
   /** Weekly schedule shown on the station page (followers get reminders) */
+  /** Saved Go Live presets */
+  @Get("station/presets")
+  async presets(@Req() req: RequestWithUser) {
+    const { station } = await this.host.requireApprovedHost(req.user.id);
+    return getShowPresets(this.prisma, station.id);
+  }
+
+  @Put("station/presets")
+  async savePresets(
+    @Req() req: RequestWithUser,
+    @Body(new ZodBody(saveShowPresetsSchema)) body: SaveShowPresetsInput,
+  ) {
+    const { station } = await this.host.requireApprovedHost(req.user.id);
+    return saveShowPresets(this.prisma, station.id, body.items);
+  }
+
   @Get("station/schedule")
   async getSchedule(@Req() req: RequestWithUser) {
     const { station } = await this.host.requireApprovedHost(req.user.id);

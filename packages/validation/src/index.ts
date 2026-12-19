@@ -1260,3 +1260,23 @@ export const changeSubmissionArtworkSchema = z.object({
   /** Uploaded image key (purpose "submission-artwork"), or null to use the track's own artwork */
   imageKey: z.string().max(500).nullable(),
 });
+
+// ---------------------------------------------------------------- show presets
+
+/** Most Go Live presets a host can save */
+export const MAX_SHOW_PRESETS = 6;
+
+export const showPresetSchema = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().trim().min(1).max(40),
+  liveTitle: z.string().trim().min(3).max(120),
+  streamUrl: z.string().trim().url().max(500).nullable(),
+  submissionsOpen: z.boolean(),
+  freeLineOpen: z.boolean(),
+  paidSubmissionsOpen: z.boolean(),
+});
+
+export const saveShowPresetsSchema = z.object({
+  items: z.array(showPresetSchema).max(MAX_SHOW_PRESETS),
+});
+export type SaveShowPresetsInput = z.infer<typeof saveShowPresetsSchema>;

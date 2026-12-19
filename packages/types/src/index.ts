@@ -1290,6 +1290,21 @@ export interface StripeConnectStatusResponse {
   isComplete: boolean;
 }
 
+/** A saved set of Go Live choices the host can pick in one tap */
+export interface ShowPreset {
+  id: string;
+  name: string;
+  liveTitle: string;
+  streamUrl: string | null;
+  submissionsOpen: boolean;
+  freeLineOpen: boolean;
+  paidSubmissionsOpen: boolean;
+}
+
+export interface ShowPresetsResponse {
+  items: ShowPreset[];
+}
+
 export interface UpdateStationDto extends Partial<HostStationSettings> {
   description?: string | null;
   /** Discord invite link; "" or null removes the Join Discord button */
