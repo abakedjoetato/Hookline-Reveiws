@@ -68,6 +68,13 @@ interface SubmissionModalProps {
 /** Longest note an artist can leave the host */
 const NOTE_MAX = 300;
 
+/** A fresh key per send attempt, so a retried request never makes a second submission */
+function newIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+}
+
 export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   isOpen,
   onClose,
@@ -92,6 +99,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   const [slotPick, setSlotPick] = React.useState<SlotPick>(NO_SLOTS);
   const extraTrackIds = slotPick.trackIds;
   const [noteToHost, setNoteToHost] = React.useState("");
+  // The note as typed now, for a send that started before they finished typing
+  const noteRef = React.useRef(noteToHost);
+  noteRef.current = noteToHost;
   const [isFreeSubmission, setIsFreeSubmission] = React.useState(true);
 
   // Artist Identity State
@@ -109,6 +119,10 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   const [showUploader, setShowUploader] = React.useState(false);
   // A song just uploaded here that the server is still checking
   const [checkingSong, setCheckingSong] = React.useState(false);
+  // A song just uploaded here being sent to the host on its own
+  const [sendingUpload, setSendingUpload] = React.useState(false);
+  // Why a just-uploaded song is waiting on the line picker instead of being sent
+  const [uploadNotice, setUploadNotice] = React.useState<string | null>(null);
   const checkRun = React.useRef(0);
   // Your songs already waiting in this live, so a song in line isn't sent twice
   const [myWaiting, setMyWaiting] = React.useState<MyQueuePosition[]>([]);
@@ -126,6 +140,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setError(null);
       setShowUploader(false);
       setCheckingSong(false);
+      setSendingUpload(false);
+      setUploadNotice(null);
+      setNoteToHost("");
       checkRun.current++;
       setShowAddArtist(false);
       setNewArtistName("");
@@ -189,8 +206,73 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   };
 
   /**
+   * Sends a song just uploaded here, so finishing the upload finishes the
+   * submit. It goes to the free line under the artist typed while uploading.
+   * Paid lines take them to pay, so when only those are open (or the send
+   * fails) the song waits on the line picker, already chosen, for their press.
+   */
+  const sendUploadedTrack = async (track: TrackSummary, artists: ArtistIdentitySummary[], run: number) => {
+    const artistId =
+      track.artistIdentityId && artists.some((i) => i.id === track.artistIdentityId)
+        ? track.artistIdentityId
+        : artists.find((i) => i.isDefault)?.id ?? artists[0]?.id ?? null;
+    setSelectedTrack(track);
+    setSelectedArtistId(artistId ?? "none");
+    setUploadNotice(null);
+    setSendingUpload(true);
+    const waitForPress = (notice: string) => {
+      setUploadNotice(notice);
+      setStep("SELECT_TIER");
+    };
+    try {
+      const fresh = await api.liveSessions.getSubmissionEligibility(sessionId, artistId).catch(() => null);
+      if (run !== checkRun.current) return;
+      if (!fresh) {
+        waitForPress("Your song is uploaded. Pick how to send it below.");
+        return;
+      }
+      setEligibility(fresh);
+      if (!fresh.free?.available) {
+        const firstPaid = fresh.priorityTiers?.find((t) => t.available) ?? null;
+        if (firstPaid) {
+          setIsFreeSubmission(false);
+          setSelectedTier(firstPaid);
+        } else {
+          setSelectedTier(fresh.free);
+        }
+        waitForPress(
+          firstPaid
+            ? "Your song is uploaded. The free line isn't open right now, so pick how to send it below."
+            : "Your song is uploaded, but no line is open for it right now. It's saved in your library for later.",
+        );
+        return;
+      }
+      setIsFreeSubmission(true);
+      setSelectedTier(fresh.free);
+      await api.liveSessions.createSubmission(
+        sessionId,
+        {
+          sourceTrackId: track.id,
+          artistIdentityId: artistId,
+          ...(noteRef.current.trim() ? { noteToHost: noteRef.current.trim() } : {}),
+        },
+        newIdempotencyKey(),
+      );
+      onSubmissionSuccess();
+      if (run !== checkRun.current) return;
+      setStep("SUCCESS");
+    } catch (err: any) {
+      if (run !== checkRun.current) return;
+      setError(err?.message || "Couldn't send your song. Try again.");
+      waitForPress("Your song is uploaded, but it couldn't be sent on its own. Check below and press Submit.");
+    } finally {
+      if (run === checkRun.current) setSendingUpload(false);
+    }
+  };
+
+  /**
    * A new upload is checked by the server before it can be sent, which takes
-   * a few seconds. Wait for it, then pick it, so Continue works first time.
+   * a few seconds. Wait for it, then send it.
    */
   const handleTrackUploadSuccess = async (trackId?: string) => {
     setShowUploader(false);
@@ -217,7 +299,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
         }
         if (mine.processingState === "READY") {
           setCheckingSong(false);
-          handleTrackSelect(mine, artists);
+          await sendUploadedTrack(mine, artists, run);
           return;
         }
         if (mine.processingState === "FAILED") {
@@ -279,6 +361,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       return;
     }
     setError(null);
+    setUploadNotice(null);
     setStep("SELECT_TIER");
   };
 
@@ -328,11 +411,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     setIsSubmitting(true);
     setError(null);
 
-    // Generate unique idempotency key for this submission attempt
-    const idempotencyKey =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const idempotencyKey = newIdempotencyKey();
 
     const effectiveArtistIdentityId =
       selectedArtistId === "none" ? null : selectedArtistId;
@@ -524,6 +603,12 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
           </div>
         ) : step === "SELECT_TIER" ? (
           <div className="space-y-5">
+            {uploadNotice && (
+              <div role="status" className="flex items-start gap-2 p-3 rounded-md border border-violet-500/30 bg-violet-950/20 text-sm text-violet-200">
+                <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{uploadNotice}</span>
+              </div>
+            )}
             {/* Selected Track Summary */}
             <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-lg flex items-center justify-between text-sm">
               <div className="flex items-center gap-2.5">
@@ -1000,9 +1085,49 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                     Choose Existing
                   </Button>
                 </div>
+                <p className="text-xs text-zinc-400">
+                  Once your song finishes uploading, it's sent to the host's free line for you. If only paid lines are
+                  open, you'll pick one next.
+                </p>
                 <TrackUploader
                   onSuccess={handleTrackUploadSuccess}
                   onCancel={() => setShowUploader(false)}
+                  actionLabels={{ file: "Upload and Submit", link: "Add and Submit" }}
+                  extraFields={
+                    <>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="upload-note-to-host"
+                        className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider"
+                      >
+                        Note to the host <span className="normal-case tracking-normal font-normal text-zinc-500">(optional)</span>
+                      </label>
+                      <textarea
+                        id="upload-note-to-host"
+                        value={noteToHost}
+                        maxLength={NOTE_MAX}
+                        rows={2}
+                        onChange={(e) => setNoteToHost(e.target.value)}
+                        placeholder="e.g. First single from my EP. Listen for the drop at 1:20!"
+                        className="w-full rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none"
+                      />
+                      <p className="flex justify-between text-[11px] text-zinc-500">
+                        <span>Only the host sees this, under your song while it plays.</span>
+                        <span className="tabular-nums">
+                          {noteToHost.length}/{NOTE_MAX}
+                        </span>
+                      </p>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-zinc-500">
+                      By submitting, you represent that you own all master & publishing rights to this track and grant the
+                      broadcaster a limited live review license under our{" "}
+                      <Link href="/terms" target="_blank" className="text-violet-400 hover:underline">
+                        Terms of Service
+                      </Link>
+                      .
+                    </p>
+                    </>
+                  }
                 />
               </div>
             ) : (
@@ -1020,10 +1145,14 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   </Button>
                 </div>
 
-                {checkingSong && (
+                {(checkingSong || sendingUpload) && (
                   <div role="status" className="flex items-center gap-2 p-3 rounded-md border border-violet-500/30 bg-violet-950/20 text-sm text-violet-200">
                     <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                    <span>Checking your song. It will be picked for you in a few seconds.</span>
+                    <span>
+                      {sendingUpload
+                        ? "Sending your song to the host…"
+                        : "Checking your song. It's sent to the host as soon as it's ready."}
+                    </span>
                   </div>
                 )}
 
@@ -1050,7 +1179,15 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                       <TrackItem
                         key={track.id}
                         track={track}
-                        onSelect={(t) => handleTrackSelect(t)}
+                        onSelect={(t) => {
+                          if (sendingUpload) return;
+                          if (checkingSong) {
+                            // They picked another song: don't send the upload on its own
+                            checkRun.current++;
+                            setCheckingSong(false);
+                          }
+                          handleTrackSelect(t);
+                        }}
                         isSelected={selectedTrack?.id === track.id}
                       />
                     ))}
@@ -1070,7 +1207,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   <Button
                     type="button"
                     variant="primary"
-                    disabled={!selectedTrack}
+                    disabled={!selectedTrack || sendingUpload}
                     onClick={handleProceedToTier}
                   >
                     Continue to Queue Placement

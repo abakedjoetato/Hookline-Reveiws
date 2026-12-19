@@ -28,11 +28,17 @@ interface TrackUploaderProps {
   /** Called with the new track's id once it's saved */
   onSuccess: (trackId?: string) => void;
   onCancel?: () => void;
+  /** Words on the main button, when it does more than save to the library */
+  actionLabels?: { file: string; link: string };
+  /** More fields shown just above the buttons */
+  extraFields?: React.ReactNode;
 }
 
 export const TrackUploader: React.FC<TrackUploaderProps> = ({
   onSuccess,
   onCancel,
+  actionLabels,
+  extraFields,
 }) => {
   const [mode, setMode] = React.useState<"file" | "link">("file");
   const [artworkFile, setArtworkFile] = React.useState<File | null>(null);
@@ -738,6 +744,8 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
         </div>
       )}
 
+      {extraFields}
+
       {/* Action Buttons */}
       <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
         {onCancel && (
@@ -756,7 +764,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
           isLoading={isSubmitting}
           disabled={(mode === "file" ? !file : !linkInfo) || !songName || !artistName}
         >
-          {mode === "file" ? "Upload Track" : "Add Track"}
+          {mode === "file" ? actionLabels?.file ?? "Upload Track" : actionLabels?.link ?? "Add Track"}
         </Button>
       </div>
     </form>
