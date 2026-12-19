@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, ChevronDown, Circle, X } from "lucide-react";
 import type { HostStationDetail } from "@platform/types";
 import { api } from "@/lib/api";
+import { useShared, SHARED_KEYS } from "@/lib/shared-data";
 
 interface Step {
   id: string;
@@ -40,9 +41,6 @@ export function HostChecklist({
 }) {
   const [hidden, setHidden] = React.useState(true);
   const [open, setOpen] = React.useState(true);
-  const [payments, setPayments] = React.useState<boolean | null>(null);
-  const [tiers, setTiers] = React.useState<boolean | null>(null);
-  const [schedule, setSchedule] = React.useState<boolean | null>(null);
   const [manual, setManual] = React.useState<Record<string, boolean>>({});
 
   React.useEffect(() => {
@@ -54,12 +52,14 @@ export function HostChecklist({
     }
   }, [station.id]);
 
-  React.useEffect(() => {
-    if (hidden) return;
-    api.host.getStripeStatus().then((s) => setPayments(Boolean(s?.chargesEnabled))).catch(() => setPayments(null));
-    api.host.getPriorityTiers().then((t) => setTiers(t.some((x) => x.isActive))).catch(() => setTiers(null));
-    api.host.getSchedule().then((s) => setSchedule(s.length > 0)).catch(() => setSchedule(null));
-  }, [hidden]);
+  // Shared with the pre-show check and tier settings, so each loads once
+  const opts = { enabled: !hidden, maxAgeMs: 60_000 };
+  const stripeQ = useShared(SHARED_KEYS.stripeStatus, () => api.host.getStripeStatus(), opts);
+  const tiersQ = useShared(SHARED_KEYS.priorityTiers, () => api.host.getPriorityTiers(), opts);
+  const scheduleQ = useShared(SHARED_KEYS.schedule, () => api.host.getSchedule(), opts);
+  const payments = stripeQ.data ? Boolean(stripeQ.data.chargesEnabled) : null;
+  const tiers = tiersQ.data ? tiersQ.data.some((x) => x.isActive) : null;
+  const schedule = scheduleQ.data ? scheduleQ.data.length > 0 : null;
 
   const tick = (id: string) => {
     const next = { ...manual, [id]: true };

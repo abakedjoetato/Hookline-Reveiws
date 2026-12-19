@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useShared, SHARED_KEYS } from "@/lib/shared-data";
 import Link from "next/link";
 import { PublicLiveSessionSummary } from "@platform/types";
 import { api } from "@/lib/api";
@@ -9,26 +10,13 @@ import { TopHostPlaque } from "../badges/Badges";
 
 export function LiveDropdown() {
   const [isOpen, setIsOpen] = useState(false);
-  const [sessions, setSessions] = useState<PublicLiveSessionSummary[]>([]);
-  const [loading, setLoading] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const fetchLive = async () => {
-    try {
-      const res = await api.liveSessions.getPublic();
-      setSessions(res || []);
-    } catch (err) {
-      console.warn("Failed to fetch live sessions for dropdown:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchLive();
-    const interval = setInterval(fetchLive, 15000); // 15s refresh
-    return () => clearInterval(interval);
-  }, []);
+  // Shared with the home and hosts pages, refreshed every 15s
+  const live = useShared<PublicLiveSessionSummary[]>(SHARED_KEYS.publicLives, () => api.liveSessions.getPublic(), {
+    pollMs: 15_000,
+  });
+  const sessions = live.data ?? [];
+  const loading = live.loading;
 
   // Close dropdown on click outside
   useEffect(() => {

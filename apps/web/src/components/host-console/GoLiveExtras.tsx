@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Info, Loader2, Save, Trash2, Volume2 } from "lucide-react";
 import type { ShowPreset, StationPriorityTier, StripeConnectStatusResponse } from "@platform/types";
 import { api } from "@/lib/api";
+import { useShared, SHARED_KEYS } from "@/lib/shared-data";
 
 /** The Go Live choices a preset fills in */
 export interface GoLiveChoices {
@@ -207,13 +208,15 @@ function playTestSound() {
 
 /** Things worth fixing before going live, worked out from the form and the station */
 export function PreShowCheck({ choices }: { choices: GoLiveChoices }) {
-  const [stripe, setStripe] = React.useState<StripeConnectStatusResponse | null | undefined>(undefined);
-  const [tiers, setTiers] = React.useState<StationPriorityTier[] | null | undefined>(undefined);
-
-  React.useEffect(() => {
-    api.host.getStripeStatus().then(setStripe).catch(() => setStripe(null));
-    api.host.getPriorityTiers().then(setTiers).catch(() => setTiers(null));
-  }, []);
+  const stripeQ = useShared<StripeConnectStatusResponse>(SHARED_KEYS.stripeStatus, () => api.host.getStripeStatus(), {
+    maxAgeMs: 60_000,
+  });
+  const tiersQ = useShared<StationPriorityTier[]>(SHARED_KEYS.priorityTiers, () => api.host.getPriorityTiers(), {
+    maxAgeMs: 60_000,
+  });
+  // undefined while loading, null if it couldn't load
+  const stripe = stripeQ.data ?? (stripeQ.loading ? undefined : null);
+  const tiers = tiersQ.data ?? (tiersQ.loading ? undefined : null);
 
   const checks: Check[] = [];
   checks.push(
