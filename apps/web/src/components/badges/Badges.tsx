@@ -123,7 +123,7 @@ export function TopHostPlaque({ size = "sm", className = "" }: { size?: "xs" | "
     <span
       title="Trusted host"
       className={`inline-flex items-center gap-1 rounded-md border border-amber-300/70 bg-gradient-to-b from-amber-300 to-amber-500 font-black uppercase tracking-wider text-amber-950 shadow-[0_0_12px_rgba(251,191,36,0.35)] ${
-        size === "xs" ? "px-1.5 py-px text-[9px]" : "px-2 py-0.5 text-[10px]"
+        size === "xs" ? "px-1.5 py-px text-[11px]" : "px-2 py-0.5 text-[11px]"
       } ${className}`}
     >
       <Crown className={size === "xs" ? "h-2.5 w-2.5" : "h-3 w-3"} aria-hidden />
@@ -158,11 +158,11 @@ export function StarsDisplay({
           const half = !full && halves === i * 2 - 1;
           return half ? (
             <span key={i} className={`relative ${px}`}>
-              <Star className={`absolute inset-0 ${px} text-zinc-600`} />
+              <Star className={`absolute inset-0 ${px} text-zinc-500`} />
               <StarHalf className={`absolute inset-0 ${px} fill-amber-400 text-amber-400`} />
             </span>
           ) : (
-            <Star key={i} className={`${px} ${full ? "fill-amber-400 text-amber-400" : "text-zinc-600"}`} />
+            <Star key={i} className={`${px} ${full ? "fill-amber-400 text-amber-400" : "text-zinc-500"}`} />
           );
         })}
       </span>
@@ -223,7 +223,7 @@ export function StarPicker({
         const half = !full && shown === i * 2 - 1;
         return (
           <span key={i} className="relative h-7 w-7">
-            <Star className={`absolute inset-0 h-7 w-7 ${full ? "fill-amber-400 text-amber-400" : "text-zinc-600"}`} />
+            <Star className={`absolute inset-0 h-7 w-7 ${full ? "fill-amber-400 text-amber-400" : "text-zinc-500"}`} />
             {half && <StarHalf className="absolute inset-0 h-7 w-7 fill-amber-400 text-amber-400" />}
             {!disabled && (
               <>

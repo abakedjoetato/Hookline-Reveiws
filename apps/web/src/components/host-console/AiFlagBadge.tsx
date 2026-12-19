@@ -26,7 +26,7 @@ export function AiFlagBadge({ flag, small = false }: { flag?: HostQueueEntry["ai
   return (
     <span
       className={`shrink-0 inline-flex items-center rounded border font-semibold whitespace-nowrap ${
-        small ? "text-[9px] px-1 py-px" : "text-[10px] px-1.5 py-0.5"
+        small ? "text-[11px] px-1 py-px" : "text-[11px] px-1.5 py-0.5"
       } ${TINTS[flag]}`}
       title={
         flag === "LINK"

@@ -169,11 +169,11 @@ export function PeopleSearch({ autoFocus = false, onDone }: { autoFocus?: boolea
                   </span>
                   {r.host &&
                     (r.host.isLive ? (
-                      <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-300">
+                      <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-300">
                         Live
                       </span>
                     ) : (
-                      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">
+                      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-300">
                         <Radio className="h-3 w-3" aria-hidden /> Host
                       </span>
                     ))}

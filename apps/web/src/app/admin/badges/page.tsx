@@ -135,7 +135,7 @@ export default function AdminBadgesPage() {
               <div key={category} className="rounded-xl border glass p-4 space-y-3">
                 <h3 className="text-sm font-bold text-zinc-200">
                   {GROUP_NAME[category] ?? category}
-                  <span className="ml-2 text-[10px] font-semibold uppercase text-zinc-500">{AUDIENCE_LABEL[items[0].audience]}</span>
+                  <span className="ml-2 text-[11px] font-semibold uppercase text-zinc-500">{AUDIENCE_LABEL[items[0].audience]}</span>
                 </h3>
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {items.map((b) => (
@@ -143,7 +143,7 @@ export default function AdminBadgesPage() {
                       <BadgeIcon badge={b} size="lg" />
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-zinc-100 truncate">{b.label}</p>
-                        <p className="text-[10px] text-zinc-500 leading-tight">{b.description}</p>
+                        <p className="text-[11px] text-zinc-500 leading-tight">{b.description}</p>
                         <div className="mt-1.5 flex items-center gap-2">
                           <ImageUpload
                             compact
@@ -295,7 +295,7 @@ function CustomBadgeRow({
         <div className="min-w-0 flex-1">
           <p className="font-bold text-zinc-100">
             {badge.name}
-            {badge.archived && <span className="ml-2 text-[10px] uppercase text-zinc-500">Archived</span>}
+            {badge.archived && <span className="ml-2 text-[11px] uppercase text-zinc-500">Archived</span>}
           </p>
           <p className="text-xs text-zinc-400">{badge.description}</p>
           <p className="text-[11px] text-zinc-500 mt-0.5">
@@ -480,7 +480,7 @@ function AwardPicker({
             return (
               <React.Fragment key={p.userId}>
                 {heading && (
-                  <li aria-hidden className="sticky top-0 z-10 bg-zinc-950/95 px-3 pt-2 pb-1 text-[10px] font-black tracking-widest text-amber-400/80">
+                  <li aria-hidden className="sticky top-0 z-10 bg-zinc-950/95 px-3 pt-2 pb-1 text-[11px] font-black tracking-widest text-amber-400/80">
                     {/[A-Z]/.test(letter) ? letter : "#"}
                   </li>
                 )}
@@ -503,8 +503,8 @@ function AwardPicker({
                       <span className="block truncate text-sm text-zinc-100">{p.displayName}</span>
                       <span className="block truncate text-[11px] text-zinc-500">@{p.username}</span>
                     </span>
-                    {p.isHost && <span className="text-[10px] font-bold uppercase text-amber-300">Host</span>}
-                    {has && <span className="text-[10px] font-bold uppercase text-emerald-300">Has it</span>}
+                    {p.isHost && <span className="text-[11px] font-bold uppercase text-amber-300">Host</span>}
+                    {has && <span className="text-[11px] font-bold uppercase text-emerald-300">Has it</span>}
                   </label>
                 </li>
               </React.Fragment>

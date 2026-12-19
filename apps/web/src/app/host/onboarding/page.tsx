@@ -646,7 +646,7 @@ export default function HostOnboardingPage() {
                     value={publicHostName}
                     onChange={(e) => setPublicHostName(e.target.value)}
                     placeholder="e.g. DJ Pulse, Beats By Nova"
-                    className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 disabled:opacity-60"
+                    className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 disabled:opacity-60"
                   />
                 </div>
 
@@ -661,7 +661,7 @@ export default function HostOnboardingPage() {
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
                     placeholder="e.g. United States, United Kingdom, Canada"
-                    className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 disabled:opacity-60"
+                    className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -695,7 +695,7 @@ export default function HostOnboardingPage() {
                     value={profileUrl}
                     onChange={(e) => setProfileUrl(e.target.value)}
                     placeholder="https://twitch.tv/yourchannel"
-                    className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 disabled:opacity-60"
+                    className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -710,7 +710,7 @@ export default function HostOnboardingPage() {
                   value={biography}
                   onChange={(e) => setBiography(e.target.value)}
                   placeholder="Share a short bio, your music background, and what kind of music you review..."
-                  className="w-full p-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 disabled:opacity-60 resize-none"
+                  className="w-full p-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 disabled:opacity-60 resize-none"
                 />
               </div>
 
@@ -724,7 +724,7 @@ export default function HostOnboardingPage() {
                   value={acceptedGenres}
                   onChange={(e) => setAcceptedGenres(e.target.value)}
                   placeholder="e.g. Hip-Hop, R&B, EDM, Indie Rock"
-                  className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 disabled:opacity-60"
+                  className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 disabled:opacity-60"
                 />
               </div>
 
@@ -830,7 +830,7 @@ export default function HostOnboardingPage() {
                 <h2 className="text-lg sm:text-xl font-bold text-zinc-50 flex items-center gap-2">
                   Stripe Connect Payout Setup
                   {isStripeComplete && (
-                    <Badge variant="success" className="text-[10px]">
+                    <Badge variant="success" className="text-[11px]">
                       Connected & Ready
                     </Badge>
                   )}

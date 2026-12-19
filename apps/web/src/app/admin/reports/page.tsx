@@ -8,6 +8,7 @@ import type { AdminReportItem, ReportAction } from "@platform/types";
 import { ArrowLeft, Ban, Check, EyeOff, Flag, Loader2, Music, Radio, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 const reasonLabel = (r: AdminReportItem) =>
   REPORT_REASONS[r.targetType].find((x) => x.code === r.reason)?.label ?? r.reason;
@@ -47,9 +48,28 @@ export default function AdminReportsPage() {
     load();
   }, [isLoading, isAdmin, load, router]);
 
+  const ask = useConfirm();
   const act = async (r: AdminReportItem, action: ReportAction) => {
-    if (action === "SUSPEND_HOST" && !window.confirm(`Suspend ${r.station?.hostName}? Their station stops taking submissions.`)) return;
-    if (action === "HIDE_TRACK" && !window.confirm(`Hide "${r.song?.songName}"? It's removed from the queue and archived.`)) return;
+    if (
+      action === "SUSPEND_HOST" &&
+      !(await ask({
+        title: `Suspend ${r.station?.hostName ?? "this host"}?`,
+        body: "Their station stops taking submissions.",
+        confirmLabel: "Suspend host",
+        danger: true,
+      }))
+    )
+      return;
+    if (
+      action === "HIDE_TRACK" &&
+      !(await ask({
+        title: `Hide "${r.song?.songName ?? "this song"}"?`,
+        body: "It's removed from the queue and archived.",
+        confirmLabel: "Hide song",
+        danger: true,
+      }))
+    )
+      return;
     setBusy(`${r.id}:${action}`);
     setError(null);
     try {
@@ -123,12 +143,12 @@ export default function AdminReportsPage() {
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${STATUS_STYLE[r.status] ?? STATUS_STYLE.DISMISSED}`}>
+                    <span className={`text-[11px] font-bold uppercase px-1.5 py-0.5 rounded border ${STATUS_STYLE[r.status] ?? STATUS_STYLE.DISMISSED}`}>
                       {r.status.replace("_", " ").toLowerCase()}
                     </span>
                     <span className="text-xs font-semibold text-zinc-200">{reasonLabel(r)}</span>
                     {r.timesReported > 1 && (
-                      <span className="text-[10px] font-bold text-rose-300">reported {r.timesReported}×</span>
+                      <span className="text-[11px] font-bold text-rose-300">reported {r.timesReported}×</span>
                     )}
                   </div>
                   {r.targetType === "SONG" ? (
@@ -157,7 +177,7 @@ export default function AdminReportsPage() {
                             {r.station.stationName}
                           </Link>
                           <span className="text-zinc-500">· host {r.station.hostName}</span>
-                          {r.station.suspended && <span className="text-[10px] font-bold text-rose-300">SUSPENDED</span>}
+                          {r.station.suspended && <span className="text-[11px] font-bold text-rose-300">SUSPENDED</span>}
                         </>
                       ) : (
                         <span className="text-zinc-500">Station no longer exists</span>

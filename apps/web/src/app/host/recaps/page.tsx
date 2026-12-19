@@ -150,7 +150,7 @@ function LiveRecaps() {
                           </span>
                           {p.tierName && (
                             <span
-                              className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-950"
+                              className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase text-zinc-950"
                               style={{ background: tierHex(p.colorSlot) }}
                             >
                               {p.tierName}

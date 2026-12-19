@@ -31,6 +31,7 @@ import {
   Sliders,
   Shield,
 } from "lucide-react";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 const PRESETS: { name: string; tokens: ThemeTokens }[] = [
   {
@@ -185,8 +186,16 @@ export default function AdminCustomizationPage() {
     }
   };
 
+  const ask = useConfirm();
   const handleReset = async () => {
-    if (!confirm("Are you sure you want to reset branding and theme tokens to factory defaults?")) {
+    if (
+      !(await ask({
+        title: "Reset branding to the defaults?",
+        body: "The logo, colors and theme settings go back to TheQueue's defaults for every visitor.",
+        confirmLabel: "Reset branding",
+        danger: true,
+      }))
+    ) {
       return;
     }
     setSaving(true);
@@ -215,7 +224,7 @@ export default function AdminCustomizationPage() {
   if (!isAdmin) {
     return (
       <div className="text-center py-16 space-y-4">
-        <Shield className="h-12 w-12 text-zinc-600 mx-auto" />
+        <Shield className="h-12 w-12 text-zinc-500 mx-auto" />
         <h2 className="text-xl font-bold text-zinc-200">Administrator Access Required</h2>
         <p className="text-xs text-zinc-400">
           Only administrators may edit platform theme tokens and branding.
@@ -423,7 +432,7 @@ export default function AdminCustomizationPage() {
                     <span className="text-xs font-semibold text-zinc-200 block truncate">
                       {key.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
                     </span>
-                    <span className="text-[10px] text-zinc-500 font-mono">
+                    <span className="text-[11px] text-zinc-500 font-mono">
                       --color-brand-{key.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())}
                     </span>
                   </div>
@@ -460,7 +469,7 @@ export default function AdminCustomizationPage() {
                 <Eye className="h-4 w-4 text-violet-400" />
                 <h3 className="text-sm font-bold text-zinc-100">Live Component Preview</h3>
               </div>
-              <span className="text-[10px] font-semibold text-emerald-400 flex items-center gap-1">
+              <span className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                 Interactive
               </span>
@@ -486,7 +495,7 @@ export default function AdminCustomizationPage() {
                 </span>
               </div>
               <span
-                className="px-2 py-0.5 rounded-full text-[9px] font-bold text-white uppercase"
+                className="px-2 py-0.5 rounded-full text-[11px] font-bold text-white uppercase"
                 style={{ backgroundColor: tokens.liveColor }}
               >
                 ● 2 LIVE
@@ -525,7 +534,7 @@ export default function AdminCustomizationPage() {
               </span>
               <div className="flex flex-wrap gap-2">
                 <span
-                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold"
                   style={{
                     backgroundColor: `${tokens.successColor}20`,
                     color: tokens.successColor,
@@ -535,7 +544,7 @@ export default function AdminCustomizationPage() {
                   Approved & Ready
                 </span>
                 <span
-                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold"
                   style={{
                     backgroundColor: `${tokens.warningColor}20`,
                     color: tokens.warningColor,
@@ -545,7 +554,7 @@ export default function AdminCustomizationPage() {
                   Position #4 On Deck
                 </span>
                 <span
-                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold"
                   style={{
                     backgroundColor: `${tokens.liveColor}20`,
                     color: tokens.liveColor,

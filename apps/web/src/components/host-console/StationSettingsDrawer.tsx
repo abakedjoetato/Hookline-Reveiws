@@ -110,7 +110,7 @@ export function StationSettingsDrawer({ open, initialTab = "general", station, o
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
               className={`px-3 py-3 text-xs font-bold uppercase tracking-wider whitespace-nowrap border-b-2 -mb-px transition-colors ${
-                tab === t.id ? "border-violet-500 text-violet-300" : "border-transparent text-zinc-500 hover:text-zinc-300"
+                tab === t.id ? "border-violet-500 text-violet-300" : "border-transparent text-zinc-400 hover:text-zinc-300"
               }`}
             >
               {t.label}
@@ -420,7 +420,7 @@ function SettingsForm({
               className={`${inputClass} h-auto py-2.5 resize-y`}
             />
           </Field>
-          <p className="text-[11px] text-zinc-500 text-right">{form.acceptedContentRules.length}/2000</p>
+          <p className="text-[11px] text-zinc-400 text-right">{form.acceptedContentRules.length}/2000</p>
         </>
       )}
 
@@ -433,7 +433,7 @@ function SettingsForm({
           <section className="space-y-5 rounded-xl border border-zinc-800 p-4" aria-labelledby="limits-person">
             <div>
               <h3 id="limits-person" className="text-sm font-bold text-zinc-100">Each person</h3>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-zinc-400">
                 Counts everything one account sends, under any of their artists, so a second artist doesn&apos;t get
                 around it.
               </p>
@@ -460,7 +460,7 @@ function SettingsForm({
           <section className="space-y-5 rounded-xl border border-zinc-800 p-4" aria-labelledby="limits-artist">
             <div>
               <h3 id="limits-artist" className="text-sm font-bold text-zinc-100">Each artist</h3>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-zinc-400">
                 Counts songs under one artist profile. Useful when one person sends for several artists. Two
                 people with the same artist name are separate artists.
               </p>
@@ -496,7 +496,7 @@ function SettingsForm({
               }
             />
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-400">
             Example: 3 at once, unlimited per broadcast. Someone can keep sending songs all stream,
             but never have more than 3 waiting.
           </p>
@@ -550,7 +550,7 @@ function SettingsForm({
 }
 
 const inputClass =
-  "w-full h-10 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500";
+  "w-full h-10 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-violet-500";
 
 /** A per-person limit: a number, or unlimited (null). */
 function LimitField({
@@ -605,7 +605,7 @@ function LimitField({
           Unlimited
         </label>
       </div>
-      <p className="text-[11px] text-zinc-500">{hint}</p>
+      <p className="text-[11px] text-zinc-400">{hint}</p>
     </div>
   );
 }
@@ -615,7 +615,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div className="space-y-1.5">
       <span className="block text-xs font-semibold text-zinc-300">{label}</span>
       {children}
-      {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
+      {hint && <p className="text-[11px] text-zinc-400">{hint}</p>}
     </div>
   );
 }
@@ -635,7 +635,7 @@ export function Toggle({
     <label className="flex items-start justify-between gap-4 cursor-pointer">
       <span>
         <span className="block text-sm font-medium text-zinc-100">{label}</span>
-        {hint && <span className="block text-xs text-zinc-500">{hint}</span>}
+        {hint && <span className="block text-xs text-zinc-400">{hint}</span>}
       </span>
       <button
         type="button"
@@ -673,7 +673,7 @@ function BlockedList() {
   };
 
   if (error) return <p className="text-sm text-rose-400">{error}</p>;
-  if (!rows) return <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />;
+  if (!rows) return <Loader2 className="h-5 w-5 animate-spin text-zinc-400" />;
 
   return (
     <div className="space-y-4">
@@ -682,7 +682,7 @@ function BlockedList() {
         track and press the block button.
       </p>
       {rows.length === 0 ? (
-        <p className="text-sm text-zinc-500 py-6 text-center border border-dashed border-zinc-800 rounded-lg">
+        <p className="text-sm text-zinc-400 py-6 text-center border border-dashed border-zinc-800 rounded-lg">
           You haven't blocked anyone.
         </p>
       ) : (
@@ -691,9 +691,9 @@ function BlockedList() {
             <li key={r.userId} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-zinc-100 truncate">
-                  {r.displayName} {r.username && <span className="text-zinc-500 font-normal">@{r.username}</span>}
+                  {r.displayName} {r.username && <span className="text-zinc-400 font-normal">@{r.username}</span>}
                 </p>
-                <p className="text-xs text-zinc-500 truncate">
+                <p className="text-xs text-zinc-400 truncate">
                   Blocked {new Date(r.blockedAt).toLocaleDateString()}
                   {r.reason ? ` · ${r.reason}` : ""}
                 </p>
@@ -752,12 +752,12 @@ export function FreeSkipTierPicker({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-zinc-100">Free skip</h3>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-400">
             The Free skip button in your console picks a random song from the free line and moves it up to this tier.
             Nobody is charged.
           </p>
         </div>
-        {state === "saving" && <Loader2 className="h-4 w-4 animate-spin text-zinc-500" />}
+        {state === "saving" && <Loader2 className="h-4 w-4 animate-spin text-zinc-400" />}
         {state === "saved" && <Check className="h-4 w-4 text-emerald-400" />}
       </div>
       <label htmlFor="free-skip-tier" className="sr-only">

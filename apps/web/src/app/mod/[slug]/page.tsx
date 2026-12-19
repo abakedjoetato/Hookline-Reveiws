@@ -8,6 +8,7 @@ import type { ModQueueEntry, ModQueueResponse } from "@platform/types";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
 import { tierHex } from "@/lib/overlay-styles";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 const POLL_MS = 5000;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -43,8 +44,18 @@ export default function ModQueuePage() {
     return () => clearInterval(t);
   }, [isLoading, isAuthenticated, load, router, slug]);
 
+  const ask = useConfirm();
   const act = async (e: ModQueueEntry, kind: "remove" | "next") => {
-    if (kind === "remove" && !window.confirm(`Remove "${e.songName}" by ${e.artistName} from the queue?`)) return;
+    if (
+      kind === "remove" &&
+      !(await ask({
+        title: `Remove "${e.songName}"?`,
+        body: `${e.artistName}'s song leaves the queue.`,
+        confirmLabel: "Remove song",
+        danger: true,
+      }))
+    )
+      return;
     setBusy(`${e.id}:${kind}`);
     setNotice(null);
     try {
@@ -66,7 +77,7 @@ export default function ModQueuePage() {
         <span className="flex items-center gap-2">
           <span className="truncate text-sm font-semibold text-zinc-100">{e.songName}</span>
           {e.isPriority && (
-            <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-950" style={{ background: tierHex(e.colorSlot) }}>
+            <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase text-zinc-950" style={{ background: tierHex(e.colorSlot) }}>
               {e.tierName}
             </span>
           )}

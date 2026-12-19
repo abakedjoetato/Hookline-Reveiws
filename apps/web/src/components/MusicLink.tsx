@@ -77,7 +77,7 @@ export function ArtistLinkChip({
   const platform: ArtistLinkPlatform | null = detectArtistLinkPlatform(url);
   const label = artistLinkLabel(url);
   const tint = (platform && PLATFORM_TINT[platform]) || DEFAULT_TINT;
-  const pad = size === "xs" ? "px-1.5 py-0.5 text-[10px] gap-1" : "px-2.5 py-1 text-xs gap-1.5";
+  const pad = size === "xs" ? "px-1.5 py-0.5 text-[11px] gap-1" : "px-2.5 py-1 text-xs gap-1.5";
   const icon = size === "xs" ? "h-2.5 w-2.5" : "h-3.5 w-3.5";
   return (
     <a
@@ -106,7 +106,7 @@ export function TrackLinkChip({
   if (!url) return null;
   const info = detectTrackLink(url);
   const tint = (info && PLATFORM_TINT[info.platform]) || DEFAULT_TINT;
-  const pad = size === "xs" ? "px-1.5 py-0.5 text-[10px] gap-1" : "px-2.5 py-1 text-xs gap-1.5";
+  const pad = size === "xs" ? "px-1.5 py-0.5 text-[11px] gap-1" : "px-2.5 py-1 text-xs gap-1.5";
   const icon = size === "xs" ? "h-2.5 w-2.5" : "h-3.5 w-3.5";
   return (
     <a

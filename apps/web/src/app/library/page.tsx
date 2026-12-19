@@ -70,7 +70,7 @@ export default function MusicLibraryPage() {
         {!isLoading && tracks.length > 0 && (
           <div className="rounded-2xl border glass px-4 py-2.5 text-center self-start sm:self-auto">
             <p className="font-display text-2xl font-bold tabular-nums text-zinc-50">{tracks.length}</p>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
               {tracks.length === 1 ? "Track" : "Tracks"}
             </p>
           </div>

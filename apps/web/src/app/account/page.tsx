@@ -35,7 +35,7 @@ export default function AccountOverviewPage() {
   if (!user) {
     return (
       <div className="text-center py-16 space-y-4">
-        <User className="h-12 w-12 text-zinc-600 mx-auto" />
+        <User className="h-12 w-12 text-zinc-500 mx-auto" />
         <h2 className="text-xl font-bold text-zinc-200">Account Access Required</h2>
         <p className="text-xs text-zinc-400 max-w-sm mx-auto">
           Please sign in to view your profile, manage submissions, and adjust settings.

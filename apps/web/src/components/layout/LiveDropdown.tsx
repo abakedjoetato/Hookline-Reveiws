@@ -58,7 +58,7 @@ export function LiveDropdown() {
         </span>
         <span className="font-bold">LIVE</span>
         {liveCount > 0 && (
-          <span className="bg-red-500/30 text-red-200 text-[10px] font-mono px-1.5 py-0.2 rounded-full font-bold">
+          <span className="bg-red-500/30 text-red-200 text-[11px] font-mono px-1.5 py-0.2 rounded-full font-bold">
             {liveCount}
           </span>
         )}
@@ -98,11 +98,11 @@ export function LiveDropdown() {
               </div>
             ) : sessions.length === 0 ? (
               <div className="p-6 text-center">
-                <Radio className="h-8 w-8 text-zinc-600 mx-auto mb-2 opacity-50" />
+                <Radio className="h-8 w-8 text-zinc-500 mx-auto mb-2 opacity-50" />
                 <p className="text-xs font-medium text-zinc-400">
                   No active host streams right now
                 </p>
-                <p className="text-[11px] text-zinc-600 mt-1">
+                <p className="text-[11px] text-zinc-500 mt-1">
                   Hosts broadcast regularly. Explore stations to see past streams.
                 </p>
               </div>
@@ -122,7 +122,7 @@ export function LiveDropdown() {
                         <span className="font-semibold text-xs text-zinc-200 group-hover:text-violet-400 transition-colors truncate">
                           {session.stationName}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-zinc-800 text-zinc-400 uppercase tracking-wider">
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-zinc-800 text-zinc-400 uppercase tracking-wider">
                           {session.primaryStreamingPlatform}
                         </span>
                         {session.trusted && <TopHostPlaque size="xs" />}
@@ -133,7 +133,7 @@ export function LiveDropdown() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-zinc-800/40 text-[10px]">
+                  <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-zinc-800/40 text-[11px]">
                     <span className="text-zinc-500 font-medium flex items-center gap-1 min-w-0 truncate">
                       Host: <span className="text-zinc-400 truncate">{session.hostName}</span>
                     </span>

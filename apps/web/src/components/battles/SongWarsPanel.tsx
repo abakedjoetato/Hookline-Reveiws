@@ -10,6 +10,7 @@ import { Toggle } from "@/components/host-console/StationSettingsDrawer";
 import { useTheme } from "@/providers/ThemeProvider";
 import { SongWarsArt } from "./SongWarsCard";
 import { formatSeconds, useHostBattle, useVoteCountdown } from "./useBattle";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 const VOTE_TIMES = [15, 30, 45, 60, 90, 120, 180, 300];
 
@@ -53,7 +54,7 @@ function NumberField({
     <label className="flex items-start justify-between gap-4">
       <span>
         <span className="block text-sm font-medium text-zinc-100">{label}</span>
-        {hint && <span className="block text-xs text-zinc-500">{hint}</span>}
+        {hint && <span className="block text-xs text-zinc-400">{hint}</span>}
       </span>
       <input
         type="number"
@@ -141,7 +142,7 @@ function RulesForm({
                 </option>
               ))}
           </select>
-          <span className="block text-xs text-zinc-500">The timer starts when you open voting.</span>
+          <span className="block text-xs text-zinc-400">The timer starts when you open voting.</span>
         </label>
         <Toggle
           checked={s.showLiveCounts}
@@ -245,7 +246,7 @@ function RulesForm({
 
       <section className="space-y-2">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-400">Song Wars picture</p>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-zinc-400">
           Shown on your station while Song Wars is on. Wide images work best.
           {defaultImageUrl ? " With no picture, the site's default shows." : " With no picture, a built-in design shows."}
         </p>
@@ -308,7 +309,7 @@ function SideControl({
       <div className="flex items-center justify-between gap-2">
         <span className="font-display text-xs font-black text-violet-200">{label}</span>
         {side.isChampion && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-zinc-950">
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-black text-zinc-950">
             <Crown className="h-3 w-3" /> {side.reign}
           </span>
         )}
@@ -316,7 +317,7 @@ function SideControl({
       <div className="min-w-0">
         <p className="truncate text-sm font-bold text-zinc-50" title={side.songName}>{side.songName}</p>
         <p className="truncate text-xs text-zinc-400">{side.artistName}</p>
-        {status && <p className="text-[11px] text-zinc-500">{ENTRY_STATUS[status] ?? status}</p>}
+        {status && <p className="text-[11px] text-zinc-400">{ENTRY_STATUS[status] ?? status}</p>}
       </div>
       {side.votes !== null && (
         <p className="font-mono text-xs text-zinc-300">
@@ -380,6 +381,7 @@ function PlayControls({
   onQueueChanged: () => void;
   notify: Notify;
 }) {
+  const ask = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [needsVacate, setNeedsVacate] = React.useState(false);
   const battle = state.battle;
@@ -444,7 +446,7 @@ function PlayControls({
             {busy === "start" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Swords className="h-4 w-4" />}
             Start a {modeName.toLowerCase()} game
           </button>
-          <p className="text-xs text-zinc-500">Battles use songs from the front of your line.</p>
+          <p className="text-xs text-zinc-400">Battles use songs from the front of your line.</p>
         </div>
       ) : (
         <>
@@ -455,8 +457,15 @@ function PlayControls({
             </p>
             <button
               type="button"
-              onClick={() => {
-                if (confirm("End this Song Wars game? The artist with the most points wins.")) {
+              onClick={async () => {
+                if (
+                  await ask({
+                    title: "End this Song Wars game?",
+                    body: "The artist with the most points wins.",
+                    confirmLabel: "End game",
+                    danger: true,
+                  })
+                ) {
                   run("end", () => api.battles.endGame(sessionId), "Couldn't end the game", "Song Wars game ended");
                 }
               }}
@@ -523,14 +532,14 @@ function PlayControls({
               )}
               {battle.status === "TIED" && <p className="text-xs text-zinc-400">It's a tie. Pick the winner above.</p>}
               {battle.status === "READY" && (
-                <p className="text-xs text-zinc-500">Play both songs, then start voting. Viewers vote on your station page.</p>
+                <p className="text-xs text-zinc-400">Play both songs, then start voting. Viewers vote on your station page.</p>
               )}
               {battle.status !== "VOTING" && (
                 <button
                   type="button"
                   onClick={() => run("cancel", () => api.battles.cancel(sessionId, battle.id), "Couldn't call off the battle")}
                   disabled={busy !== null}
-                  className="text-xs font-semibold text-zinc-500 hover:text-zinc-300"
+                  className="text-xs font-semibold text-zinc-400 hover:text-zinc-300"
                 >
                   Call off this battle
                 </button>
@@ -566,7 +575,7 @@ function PlayControls({
                 </button>
               )}
               {state.upNext.length > 0 && (
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-zinc-400">
                   Next up: {state.upNext.map((u) => u.songName).join(" vs ")}
                 </p>
               )}
@@ -701,7 +710,7 @@ export function SongWarsPanel({
 
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
           {!settings ? (
-            <div className="flex justify-center py-10 text-zinc-500">
+            <div className="flex justify-center py-10 text-zinc-400">
               <Loader2 className="h-5 w-5 animate-spin" />
             </div>
           ) : (

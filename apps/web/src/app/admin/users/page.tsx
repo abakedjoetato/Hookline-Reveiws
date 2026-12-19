@@ -364,7 +364,7 @@ function UserDrawer({
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold text-zinc-100 truncate">
                             {a.artistName}
-                            {a.isDefault && <span className="ml-2 text-[10px] text-zinc-500 uppercase">default</span>}
+                            {a.isDefault && <span className="ml-2 text-[11px] text-zinc-500 uppercase">default</span>}
                           </p>
                           <ArtistLinkChip url={a.spotifyUrl} artistName={a.artistName} size="xs" />
                         </div>
@@ -563,7 +563,7 @@ function ConfirmDialog({
               onChange={(e) => setUserMessage(e.target.value)}
               maxLength={500}
               placeholder="Your account has been banned for breaking the platform rules."
-              className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+              className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500"
             />
           </label>
         )}

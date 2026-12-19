@@ -1248,7 +1248,12 @@ export class LiveSessionsService {
    * of its group (its tier, or the free line). Played, skipped and removed
    * songs can come back; rejected ones (failed payments) can't.
    */
-  async requeueFromHistory(userId: string, id: string, entryId: string) {
+  /**
+   * `undo`: the host pressed Undo right after skipping or removing this song,
+   * so it goes back to the spot it left (within 10 minutes, same live, same
+   * tier) instead of the end of its tier.
+   */
+  async requeueFromHistory(userId: string, id: string, entryId: string, opts: { undo?: boolean } = {}) {
     return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<any[]>`
         SELECT id, status, "hostId", "stationId" FROM "live_sessions" WHERE id = ${id}::uuid FOR UPDATE
@@ -1291,10 +1296,17 @@ export class LiveSessionsService {
         },
         orderBy: { sortOrder: "asc" },
       });
-      const { midpoint } = this.queueOrderingService.calculateNewSortOrder(
-        ReorderIntent.BOTTOM,
-        group as any,
-      );
+      const leftAt = entry.skippedAt ?? entry.removedAt ?? null;
+      const undoInPlace =
+        opts.undo === true &&
+        entry.liveSessionId === id &&
+        (entry.status === QueueStatus.SKIPPED || entry.status === QueueStatus.REMOVED) &&
+        leftAt !== null &&
+        Date.now() - new Date(leftAt).getTime() < 10 * 60 * 1000 &&
+        !group.some((g: any) => Number(g.sortOrder) === Number(entry.sortOrder));
+      const { midpoint } = undoInPlace
+        ? { midpoint: entry.sortOrder }
+        : this.queueOrderingService.calculateNewSortOrder(ReorderIntent.BOTTOM, group as any);
 
       await tx.queueEntry.update({
         where: { id: entryId },
@@ -1320,7 +1332,7 @@ export class LiveSessionsService {
         eventType: "REQUEUED",
         previousState: entry.status,
         newState: QueueStatus.QUEUED,
-        reason: "Put back in the queue from history",
+        reason: undoInPlace ? "Undone: back in its place" : "Put back in the queue from history",
       });
       const updated = await tx.liveSession.update({
         where: { id },
@@ -2044,6 +2056,7 @@ export class LiveSessionsService {
         where: { id: entryId },
         data: {
           status: QueueStatus.REMOVED,
+          removedAt: new Date(),
           loadedIntoPlayerAt: null,
         },
       });

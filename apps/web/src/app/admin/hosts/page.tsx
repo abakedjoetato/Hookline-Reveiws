@@ -31,6 +31,7 @@ import {
   Trash2,
   Pencil,
 } from "lucide-react";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 const PENDING_STATES: string[] = [
   HostApplicationStatus.SUBMITTED,
@@ -152,8 +153,16 @@ export default function AdminHostsPage() {
     }
   };
 
+  const ask = useConfirm();
   const handleSuspend = async (applicationId: string) => {
-    if (!confirm("Are you sure you want to suspend this host broadcaster and disable their public station?")) {
+    if (
+      !(await ask({
+        title: "Suspend this host?",
+        body: "Their public station is turned off.",
+        confirmLabel: "Suspend host",
+        danger: true,
+      }))
+    ) {
       return;
     }
 
@@ -326,7 +335,7 @@ export default function AdminHostsPage() {
       {/* Applications List */}
       {applications.length === 0 ? (
         <Card className="border-dashed border-zinc-800 p-12 text-center space-y-3 bg-zinc-900/30">
-          <Radio className="h-8 w-8 text-zinc-600 mx-auto" />
+          <Radio className="h-8 w-8 text-zinc-500 mx-auto" />
           <h3 className="text-base font-bold text-zinc-200">
             No Broadcaster Applications Found
           </h3>
@@ -367,7 +376,7 @@ export default function AdminHostsPage() {
                                 ? "danger"
                                 : "warning"
                         }
-                        className="text-[10px] font-bold"
+                        className="text-[11px] font-bold"
                       >
                         {app.status}
                       </Badge>
@@ -568,7 +577,7 @@ export default function AdminHostsPage() {
                   value={removeReason}
                   onChange={(e) => setRemoveReason(e.target.value)}
                   placeholder="e.g. Duplicate application, spam, asked to be removed..."
-                  className="w-full p-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-red-500 resize-none"
+                  className="w-full p-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-red-500 resize-none"
                 />
               </div>
 
@@ -624,7 +633,7 @@ export default function AdminHostsPage() {
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   placeholder="Explain why the application is being rejected or what details need correction..."
-                  className="w-full p-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-red-500 resize-none"
+                  className="w-full p-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-red-500 resize-none"
                 />
               </div>
 

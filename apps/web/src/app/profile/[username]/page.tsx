@@ -190,7 +190,7 @@ export default function PublicUserProfilePage() {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <User className="h-12 w-12 text-zinc-600" />
+                  <User className="h-12 w-12 text-zinc-500" />
                 )}
               </div>
               <div className="space-y-1 mb-2">
@@ -355,7 +355,7 @@ export default function PublicUserProfilePage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="text-sm font-bold text-zinc-100 truncate">{track.songName}</p>
                           {track.explicitContent && (
-                            <Badge variant="warning" className="text-[10px] py-0 px-1 font-bold">
+                            <Badge variant="warning" className="text-[11px] py-0 px-1 font-bold">
                               EXPLICIT
                             </Badge>
                           )}

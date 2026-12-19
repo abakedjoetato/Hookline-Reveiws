@@ -67,9 +67,9 @@ export function QueueCapsEditor({ station, onSaved }: { station: HostStationDeta
             setState("idle");
             onChange(e.target.value);
           }}
-          className="h-9 w-24 rounded-md border border-zinc-700 bg-zinc-950 px-2 text-right text-sm text-zinc-100 placeholder:text-zinc-600"
+          className="h-9 w-24 rounded-md border border-zinc-700 bg-zinc-950 px-2 text-right text-sm text-zinc-100 placeholder:text-zinc-400"
         />
-        <span className="w-10 text-xs text-zinc-500">songs</span>
+        <span className="w-10 text-xs text-zinc-400">songs</span>
       </div>
     </div>
   );
@@ -80,7 +80,7 @@ export function QueueCapsEditor({ station, onSaved }: { station: HostStationDeta
         <h3 id="queue-caps-heading" className="text-sm font-bold text-zinc-100">
           Queue caps
         </h3>
-        <p className="text-xs text-zinc-500 leading-relaxed">
+        <p className="text-xs text-zinc-400 leading-relaxed">
           The most songs that can wait at once in each line. When a line is full it closes by itself and opens again as
           songs play. Leave empty for no cap. Applies straight away.
         </p>
@@ -88,7 +88,7 @@ export function QueueCapsEditor({ station, onSaved }: { station: HostStationDeta
       <div className="divide-y divide-zinc-800">
         {row({ id: "cap-free", label: "Free line", value: free, onChange: setFree })}
         {tiers === null ? (
-          <Loader2 className="my-2 h-4 w-4 animate-spin text-zinc-500" />
+          <Loader2 className="my-2 h-4 w-4 animate-spin text-zinc-400" />
         ) : (
           tiers.map((t) =>
             row({

@@ -52,7 +52,7 @@ export function TopSupportersCard({ data, hostName }: { data: TopSupportersRespo
                     {s.rank === 1 && <Crown className="absolute -top-2.5 -right-1 h-4 w-4 text-amber-300 fill-amber-300/40" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <span className={`inline-block rounded px-1.5 py-px text-[10px] font-black ${look.chip}`}>#{s.rank}</span>
+                    <span className={`inline-block rounded px-1.5 py-px text-[11px] font-black ${look.chip}`}>#{s.rank}</span>
                     <p className="mt-1 text-sm font-bold text-zinc-100 truncate">{s.artistName}</p>
                     <p className="text-[11px] text-zinc-500">
                       {s.prioritySongs} priority song{s.prioritySongs === 1 ? "" : "s"}

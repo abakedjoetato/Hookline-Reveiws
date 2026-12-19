@@ -16,6 +16,7 @@ import {
   Activity,
   History,
 } from "lucide-react";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 export default function AccountSecurityPage() {
   const { changePassword, logout } = useAuth();
@@ -110,8 +111,16 @@ export default function AccountSecurityPage() {
     }
   };
 
+  const ask = useConfirm();
   const handleLogoutAll = async () => {
-    if (!confirm("Are you sure you want to sign out of all sessions? You will need to log in again.")) {
+    if (
+      !(await ask({
+        title: "Sign out everywhere?",
+        body: "Every device signed in to your account is signed out, this one too. You'll need to sign in again.",
+        confirmLabel: "Sign out everywhere",
+        danger: true,
+      }))
+    ) {
       return;
     }
     try {
@@ -274,7 +283,7 @@ export default function AccountSecurityPage() {
                         {session.userAgent || "Web Browser"}
                       </span>
                       {session.isCurrent && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                           Current Device
                         </span>
                       )}

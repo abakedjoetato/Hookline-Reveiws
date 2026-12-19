@@ -159,7 +159,7 @@ function RunningSale({
             <span className="tabular-nums">
               {t.salePriceCents < t.priceCents ? (
                 <>
-                  <s className="text-zinc-500 mr-2">{usd(t.priceCents)}</s>
+                  <s className="text-zinc-400 mr-2">{usd(t.priceCents)}</s>
                   <span className="font-bold text-emerald-300">{usd(t.salePriceCents)}</span>
                 </>
               ) : (
@@ -261,7 +261,7 @@ function SaleForm({
         <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-100">
           <BadgePercent className="h-4 w-4 text-violet-300" /> Skip sale
         </h3>
-        <p className="text-xs text-zinc-500 mt-0.5">
+        <p className="text-xs text-zinc-400 mt-0.5">
           Take money off the tiers you tick for a set time. No skip goes below $5, and prices go back to normal on their own.
         </p>
       </div>
@@ -357,10 +357,10 @@ function SaleForm({
                   <span className="flex-1 text-sm text-zinc-200">{t.name}</span>
                   <span className="text-sm tabular-nums">
                     {floorOnly ? (
-                      <span className="text-zinc-500">{usd(t.priceCents)} · can't go lower</span>
+                      <span className="text-zinc-400">{usd(t.priceCents)} · can't go lower</span>
                     ) : picked.has(t.id) && next < t.priceCents ? (
                       <>
-                        <s className="text-zinc-500 mr-2">{usd(t.priceCents)}</s>
+                        <s className="text-zinc-400 mr-2">{usd(t.priceCents)}</s>
                         <span className="font-bold text-emerald-300">{usd(next)}</span>
                       </>
                     ) : (

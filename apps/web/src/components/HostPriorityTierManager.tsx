@@ -18,6 +18,7 @@ import {
   EyeOff,
   Music,
 } from "lucide-react";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 const COLOR_SLOT_OPTIONS = [
   { id: "TIER_COLOR_1", label: "Violet Glow", bg: "bg-violet-950/80 text-violet-300 border-violet-700/80" },
@@ -143,8 +144,16 @@ export function HostPriorityTierManager() {
     }
   };
 
+  const ask = useConfirm();
   const handleDeleteTier = async (tier: StationPriorityTier) => {
-    if (!confirm(`Are you sure you want to delete tier "${tier.name}"?`)) return;
+    if (
+      !(await ask({
+        title: `Delete the ${tier.name} tier?`,
+        confirmLabel: "Delete tier",
+        danger: true,
+      }))
+    )
+      return;
 
     setError(null);
     try {
@@ -249,7 +258,7 @@ export function HostPriorityTierManager() {
         </div>
       ) : tiers.length === 0 ? (
         <div className="text-center py-10 border border-dashed border-zinc-800 rounded-xl p-6 space-y-3 bg-zinc-900/30">
-          <Sparkles className="h-8 w-8 text-zinc-600 mx-auto" />
+          <Sparkles className="h-8 w-8 text-zinc-500 mx-auto" />
           <div>
             <p className="text-sm font-semibold text-zinc-200">No Priority Tiers Configured</p>
             <p className="text-xs text-zinc-400 mt-1 max-w-md mx-auto">
@@ -321,7 +330,7 @@ export function HostPriorityTierManager() {
                       {(tier.trackCount ?? 1) === 1 ? "1 song" : `${tier.trackCount} songs`}
                     </span>
 
-                    <Badge variant="secondary" className="text-[10px] font-semibold">
+                    <Badge variant="secondary" className="text-[11px] font-semibold">
                       Rank #{tier.priorityRank}
                     </Badge>
 
@@ -417,7 +426,7 @@ export function HostPriorityTierManager() {
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="e.g. VIP Fast-Track, Diamond Queue, Gold Review"
-                  className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+                  className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500"
                 />
               </div>
 
@@ -506,7 +515,7 @@ export function HostPriorityTierManager() {
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="Describe perks included with this tier (e.g. Guaranteed stream critique and playlist consideration)"
-                  className="w-full p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 resize-none"
+                  className="w-full p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none"
                 />
               </div>
 

@@ -402,7 +402,7 @@ export default function HostPaymentsPage() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         {l.status === "LIVE" || l.status === "PAUSED" ? (
-                          <Badge variant="danger" className="gap-1 text-[10px]">
+                          <Badge variant="danger" className="gap-1 text-[11px]">
                             <Radio className="h-3 w-3" /> LIVE
                           </Badge>
                         ) : null}

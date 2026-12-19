@@ -213,13 +213,13 @@ export function Navbar() {
                     </p>
                     <div className="flex items-center gap-1.5 mt-2">
                       {isAdmin && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30 flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30 flex items-center gap-1">
                           <Shield className="h-3 w-3" />
                           Admin
                         </span>
                       )}
                       {!["ACTIVE", "PENDING_EMAIL_VERIFICATION"].includes(String(user.accountStatus)) && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-400">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-800 text-zinc-400">
                           {String(user.accountStatus).replace(/_/g, " ").toLowerCase()}
                         </span>
                       )}

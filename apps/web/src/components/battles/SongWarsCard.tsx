@@ -94,7 +94,7 @@ function Side({
       }`}
     >
       {side.isChampion && (
-        <span className="absolute -top-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-zinc-950">
+        <span className="absolute -top-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-zinc-950">
           <Crown className="h-3 w-3" /> Champion{side.reign > 0 ? ` · ${side.reign} win${side.reign === 1 ? "" : "s"}` : ""}
         </span>
       )}
@@ -233,7 +233,7 @@ function BattleBoard({
         </p>
       )}
       {voting && viewerId && (ownSide(battle.sideA) || ownSide(battle.sideB)) && (
-        <p className="text-xs text-zinc-500">You can&apos;t vote in a battle with your own song in it.</p>
+        <p className="text-xs text-zinc-400">You can&apos;t vote in a battle with your own song in it.</p>
       )}
       {decided && battle.pointsAwarded > 0 && battle.winnerSide && (
         <p className="text-xs text-zinc-400">
@@ -347,7 +347,7 @@ export function SongWarsCard({
             <ol className="space-y-1.5">
               {game.scoreboard.slice(0, 5).map((s, i) => (
                 <li key={s.userId} className="flex items-center gap-3 text-sm">
-                  <span className="w-5 text-right font-mono text-xs text-zinc-500">{i + 1}</span>
+                  <span className="w-5 text-right font-mono text-xs text-zinc-400">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-zinc-100">{s.name}</span>
                   <span className="font-mono text-xs text-violet-200">
                     {s.points}
@@ -365,7 +365,7 @@ export function SongWarsCard({
             <div className="flex gap-3 overflow-x-auto pb-1">
               {game.bracket.map((round, r) => (
                 <div key={r} className="min-w-[9.5rem] space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                     {r === game.bracket!.length - 1 ? "Final" : r === game.bracket!.length - 2 ? "Semifinal" : `Round ${r + 1}`}
                   </p>
                   {round.map((m) => (
@@ -376,7 +376,7 @@ export function SongWarsCard({
                         return (
                           <p
                             key={label}
-                            className={`truncate px-2 py-1 ${won ? "font-bold text-violet-100" : m.winnerSide ? "text-zinc-600" : "text-zinc-300"}`}
+                            className={`truncate px-2 py-1 ${won ? "font-bold text-violet-100" : m.winnerSide ? "text-zinc-400" : "text-zinc-300"}`}
                             title={s ? `${s.name} · ${s.songName}` : undefined}
                           >
                             {s ? s.name : "To be decided"}
@@ -397,7 +397,7 @@ export function SongWarsCard({
             <ul className="space-y-1">
               {data.upNext.map((u, i) => (
                 <li key={i} className="truncate text-sm text-zinc-300">
-                  <span className="text-zinc-100">{u.songName}</span> <span className="text-zinc-500">by {u.artistName}</span>
+                  <span className="text-zinc-100">{u.songName}</span> <span className="text-zinc-400">by {u.artistName}</span>
                 </li>
               ))}
             </ul>

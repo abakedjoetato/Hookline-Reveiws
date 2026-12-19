@@ -22,7 +22,7 @@ export default function AdminDashboardPage() {
   if (!user || !isAdmin) {
     return (
       <div className="text-center py-16 space-y-4">
-        <Shield className="h-12 w-12 text-zinc-600 mx-auto" />
+        <Shield className="h-12 w-12 text-zinc-500 mx-auto" />
         <h2 className="text-xl font-bold text-zinc-200">Administrator Access Required</h2>
         <p className="text-xs text-zinc-400 max-w-md mx-auto">
           You need an account with OWNER_ADMIN or MODERATOR roles to access the System Administration Headquarters.
@@ -120,7 +120,7 @@ export default function AdminDashboardPage() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30 flex items-center gap-1">
                 <Shield className="h-3 w-3" />
                 OWNER_ADMIN HQ
               </span>
@@ -170,7 +170,7 @@ export default function AdminDashboardPage() {
                 >
                   <Icon className="h-5.5 w-5.5" />
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-zinc-800 text-zinc-300 border border-zinc-700/50">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-zinc-800 text-zinc-300 border border-zinc-700/50">
                   {module.badge}
                 </span>
               </div>

@@ -201,8 +201,9 @@ export class LiveSessionsController {
     @Req() req: RequestWithUser,
     @Param("id", ParseUUIDPipe) id: string,
     @Param("entryId", ParseUUIDPipe) entryId: string,
+    @Body() body: { undo?: boolean } = {},
   ) {
-    return this.liveSessionsService.requeueFromHistory(req.user.id, id, entryId);
+    return this.liveSessionsService.requeueFromHistory(req.user.id, id, entryId, { undo: body?.undo === true });
   }
 
   /** Drag a waiting song to a new spot within its tier. */

@@ -34,6 +34,7 @@ import { MIN_PLAYER_WIDTH, MIN_QUEUE_WIDTH, MIN_SIDE_WIDTH, useConsoleLayout } f
 import { ReportDialog } from "@/components/ReportDialog";
 import { shareLink } from "@/lib/share";
 import { SongWarsPanel } from "@/components/battles/SongWarsPanel";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -160,12 +161,15 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     return () => ro.disconnect();
   }, [queueWidth, sideWidth, setWidths]);
 
+  const ask = useConfirm();
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<{
     tone: "error" | "info";
     text: string;
     sticky?: boolean;
     link?: { href: string; label: string };
+    /** A button in the notice, like Undo */
+    action?: { label: string; run: () => void };
   } | null>(null);
   const [settingsTab, setSettingsTab] = React.useState<SettingsTab | null>(null);
   const [songWarsOpen, setSongWarsOpen] = React.useState(false);
@@ -208,23 +212,25 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
 
   React.useEffect(() => {
     if (!notice || notice.sticky) return;
-    const t = setTimeout(() => setNotice(null), 5000);
+    const t = setTimeout(() => setNotice(null), notice.action ? 8000 : 5000);
     return () => clearTimeout(t);
   }, [notice]);
 
   const revision = queue.data?.queueRevision ?? nowPlaying.data?.queueRevision;
   const closeSongWars = React.useCallback(() => setSongWarsOpen(false), []);
 
-  const run = async (key: string, fn: () => Promise<unknown>, failMessage: string) => {
+  const run = async (key: string, fn: () => Promise<unknown>, failMessage: string): Promise<boolean> => {
     setBusyKey(key);
     try {
       await fn();
+      return true;
     } catch (err: any) {
       if (err?.status === 409 || err?.code === "CONFLICT") {
         setNotice({ tone: "info", text: "The queue changed in another window, so it's been refreshed." });
       } else {
         setNotice({ tone: "error", text: err?.message || failMessage });
       }
+      return false;
     } finally {
       setBusyKey(null);
       bump();
@@ -278,7 +284,19 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       remove: () => api.liveSessions.removeQueueEntry(actSessionId, entry.id, revision),
       requeue: () => api.liveSessions.requeueEntry(actSessionId, entry.id),
     };
-    run(key, calls[action], "That didn't work. Try again.");
+    const undoable = isLive && (action === "skip" || action === "remove") && entry.status !== "PLAYING";
+    run(key, calls[action], "That didn't work. Try again.").then((ok) => {
+      if (!ok || !undoable) return;
+      setNotice({
+        tone: "info",
+        text: `${action === "skip" ? "Skipped" : "Removed"} "${entry.songName}".`,
+        action: {
+          label: "Undo",
+          run: () =>
+            run(`undo:${entry.id}`, () => api.liveSessions.requeueEntry(sessionId, entry.id, { undo: true }), "Couldn't undo that"),
+        },
+      });
+    });
   };
 
   const freeSkip = async () => {
@@ -298,9 +316,17 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     }
   };
 
-  const clearHistory = () => {
+  const clearHistory = async () => {
     if (!sessionId) return;
-    if (!window.confirm("Clear your history? Played and skipped songs will no longer be listed.")) return;
+    if (
+      !(await ask({
+        title: "Clear your history?",
+        body: "Played and skipped songs will no longer be listed.",
+        confirmLabel: "Clear history",
+        danger: true,
+      }))
+    )
+      return;
     run("clear-history", () => api.liveSessions.clearHistory(sessionId), "Couldn't clear history");
   };
 
@@ -339,7 +365,15 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   };
 
   const endBroadcast = async () => {
-    if (!window.confirm("End your broadcast? Submissions close. Songs still waiting and your history carry over to your next broadcast.")) return;
+    if (
+      !(await ask({
+        title: "End your broadcast?",
+        body: "Submissions close. Songs still waiting and your history stay on screen and carry over to your next broadcast.",
+        confirmLabel: "End broadcast",
+        danger: true,
+      }))
+    )
+      return;
     setEnding(true);
     const endedId = sessionId;
     try {
@@ -373,7 +407,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 truncate">
             {station.stationName}
           </p>
           <p className="text-sm font-bold text-zinc-100 truncate">
@@ -381,7 +415,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           </p>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-zinc-500">
+        <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-zinc-400">
           {isLive && (
             <>
               <span className={`h-2 w-2 rounded-full ${isConnected ? "bg-emerald-400" : "bg-zinc-600"}`} />
@@ -422,6 +456,19 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
               </Link>
             )}
           </span>
+          {notice.action && (
+            <button
+              type="button"
+              onClick={() => {
+                const act = notice.action!;
+                setNotice(null);
+                act.run();
+              }}
+              className="inline-flex items-center h-7 px-3 rounded-md bg-white/10 hover:bg-white/20 text-xs font-bold text-white"
+            >
+              {notice.action.label}
+            </button>
+          )}
           <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss">
             <X className="h-3.5 w-3.5" />
           </button>
@@ -561,7 +608,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
 
         <div className="flex-1" />
 
-        <span className="hidden xl:inline text-[11px] text-zinc-500 mr-1">
+        <span className="hidden xl:inline text-[11px] text-zinc-400 mr-1">
           {isLive ? "This broadcast:" : "When you go live:"}
         </span>
         <StatusToggle label="Submissions" on={toggles.submissionsOpen} busy={busyKey === "toggle:submissionsOpen"} onClick={() => flip("submissionsOpen")} />
@@ -674,7 +721,7 @@ function SaleBadge({ sale, onEnded }: { sale: NonNullable<HostSkipSaleStatus["sa
     if (left === 0) onEnded();
   }, [left, onEnded]);
   return (
-    <span className="ml-1 inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-black text-zinc-950 tabular-nums">
+    <span className="ml-1 inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[11px] font-black text-zinc-950 tabular-nums">
       {saleLabel(sale.kind, sale.amount)} · {formatLeft(left)}
     </span>
   );
@@ -855,7 +902,7 @@ function GoLiveDialog({
             value={streamUrl}
             onChange={(e) => setStreamUrl(e.target.value)}
             placeholder="https://www.tiktok.com/@you/live"
-            className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+            className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-violet-500"
           />
         </label>
         <div className="space-y-3 pt-1 border-t border-zinc-800">
@@ -944,7 +991,7 @@ function BlockDialog({
             onChange={(e) => setReason(e.target.value)}
             maxLength={500}
             placeholder="e.g. Spamming the queue"
-            className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+            className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-violet-500"
           />
         </label>
         <Toggle
@@ -1036,7 +1083,7 @@ function PriorityDialog({
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-zinc-100">
           {title}
-          {value === current && <span className="ml-2 text-[10px] uppercase tracking-wider text-zinc-500">Now</span>}
+          {value === current && <span className="ml-2 text-[11px] uppercase tracking-wider text-zinc-400">Now</span>}
         </span>
         <span className="block text-[11px] text-zinc-400">{detail}</span>
       </span>
@@ -1065,7 +1112,7 @@ function PriorityDialog({
             ),
           )}
           {tiers.length === 0 && (
-            <p className="text-xs text-zinc-500">This broadcast has no priority tiers. Add some in Station settings; they start with your next broadcast.</p>
+            <p className="text-xs text-zinc-400">This broadcast has no priority tiers. Add some in Station settings; they start with your next broadcast.</p>
           )}
         </fieldset>
 
@@ -1085,7 +1132,7 @@ function PriorityDialog({
                   onChange={(e) => setNote(e.target.value)}
                   maxLength={200}
                   placeholder="e.g. PayPal $15, TikTok gift"
-                  className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+                  className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-violet-500"
                 />
               </label>
             )}
@@ -1097,7 +1144,7 @@ function PriorityDialog({
             They paid through TheQueue for this song. Moving it doesn't refund or charge anything.
           </p>
         )}
-        <p className="text-[11px] text-zinc-500">It goes to the end of its new group in the queue.</p>
+        <p className="text-[11px] text-zinc-400">It goes to the end of its new group in the queue.</p>
 
         {error && <p className="text-sm text-rose-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">

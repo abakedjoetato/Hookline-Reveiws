@@ -357,14 +357,14 @@ export default function UserSubmissionsPage() {
                             {sub.tierName || "Priority"}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded-full bg-zinc-800/80 text-zinc-400 border border-white/5">
+                          <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full bg-zinc-800/80 text-zinc-400 border border-white/5">
                             Free Line
                           </span>
                         )}
 
                         {getStatusBadge(sub.currentQueueStatus)}
                         {sub.songChangedAt && sub.canChangeSong && (
-                          <span className="text-[10px] font-semibold text-sky-300">Changed</span>
+                          <span className="text-[11px] font-semibold text-sky-300">Changed</span>
                         )}
                       </div>
 
@@ -489,8 +489,8 @@ function QueueProgress({ status }: { status?: string | null }) {
               }`}
             />
             <p
-              className={`text-[10px] sm:text-[11px] font-semibold truncate ${
-                current ? "text-zinc-50" : done ? "text-zinc-400" : "text-zinc-600"
+              className={`text-[11px] sm:text-[11px] font-semibold truncate ${
+                current ? "text-zinc-50" : done ? "text-zinc-400" : "text-zinc-500"
               }`}
               aria-current={current ? "step" : undefined}
             >
