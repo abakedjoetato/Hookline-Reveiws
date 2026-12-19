@@ -891,6 +891,13 @@ export const updateStationSchema = z.object({
   showAiFlags: z.boolean().optional(),
   // Artists get bell alerts when their song is up next, playing, played or skipped
   songAlerts: z.boolean().optional(),
+  // Which song plays when the host presses Next
+  queueRules: z
+    .object({
+      freeTurnEvery: z.number().int().min(1).max(20).nullable().optional(),
+      noSameArtistTwice: z.boolean().optional(),
+    })
+    .optional(),
   // Most songs waiting at once: free line and per tier (null / 0 = no cap)
   queueCaps: z
     .object({

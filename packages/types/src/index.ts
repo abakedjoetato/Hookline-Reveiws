@@ -434,9 +434,19 @@ export interface LiveTierOption {
   trackCount: number;
 }
 
+/** The host's queue rules: they change which song plays when the host presses Next */
+export interface QueueRules {
+  /** After this many paid songs in a row, the first free-line song plays (null = off) */
+  freeTurnEvery: number | null;
+  /** Don't play the same artist twice in a row (only swaps within the same tier) */
+  noSameArtistTwice: boolean;
+}
+
 export interface HostQueueResponse {
   /** How many picks of the night the host has used this live (up to 3) */
   picksUsed?: number;
+  /** When a queue rule changes which song plays next: that song, and which rule */
+  ruleNext?: { entryId: string; reason: "free-turn" | "no-repeat-artist" } | null;
   queueRevision: number;
   currentQueueEntryId: string | null;
   /** Last time the host played a song from the queue (Load next / Play now) */
@@ -1111,6 +1121,8 @@ export interface HostStationSettings {
   showAiFlags: boolean;
   /** Send artists bell alerts when their song is up next, playing, played or skipped (on by default) */
   songAlerts: boolean;
+  /** Rules for which song plays when the host presses Next (both off by default) */
+  queueRules: QueueRules;
   /** Most songs waiting at once, per line (null = no cap) */
   queueCaps: QueueCaps;
 }

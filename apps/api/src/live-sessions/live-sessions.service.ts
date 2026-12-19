@@ -38,6 +38,7 @@ import { SHOW_AI_FLAGS_KEY, type AiMusicFlagName } from "@platform/validation";
 import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
 import { appendQueueEvent } from "./queue-events";
 import { liveActivity } from "./live-activity";
+import { loadQueueRules, NO_QUEUE_RULES, pickNextEntry } from "./queue-rules";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
 import { waitingCountsByStation } from "./queue-counts";
 import { autoEndsAt } from "./idle-end";
@@ -653,8 +654,12 @@ export class LiveSessionsService {
     };
 
     const picksUsed = await this.prisma.queueEntry.count({ where: { liveSessionId: id, hostPickedAt: { not: null } } });
+    // Show the host which song their rules will play next, when it isn't the top one
+    const rules = session.stationId ? await loadQueueRules(this.prisma, session.stationId) : NO_QUEUE_RULES;
+    const rulePick = rules.freeTurnEvery || rules.noSameArtistTwice ? await pickNextEntry(this.prisma, id, rules) : null;
     return {
       picksUsed,
+      ruleNext: rulePick?.reason ? { entryId: rulePick.id, reason: rulePick.reason } : null,
       queueRevision: session.queueRevision,
       currentQueueEntryId: session.currentQueueEntryId,
       lastPlayedAt: session.lastPlaybackActivityAt?.toISOString() ?? null,
@@ -1236,7 +1241,7 @@ export class LiveSessionsService {
   async playNext(userId: string, id: string, expectedQueueRevision: number) {
     return this.prisma.$transaction(async (tx) => {
       const lockedSessions = await tx.$queryRaw<any[]>`
-        SELECT id, status, "hostId", "queueRevision", "currentQueueEntryId" FROM "live_sessions" WHERE id = ${id}::uuid FOR UPDATE
+        SELECT id, status, "hostId", "stationId", "queueRevision", "currentQueueEntryId" FROM "live_sessions" WHERE id = ${id}::uuid FOR UPDATE
       `;
 
       if (!lockedSessions.length)
@@ -1257,11 +1262,15 @@ export class LiveSessionsService {
         );
       }
 
-      // Find next entry (NEXT first, or highest priority QUEUED)
+      // Next song: the host's Up next, else queue order with the host's rules
+      const rules = session.stationId ? await loadQueueRules(tx, session.stationId) : NO_QUEUE_RULES;
       let nextEntry = await tx.queueEntry.findFirst({
         where: { liveSessionId: id, status: QueueStatus.NEXT },
       });
-      if (!nextEntry) {
+      if (!nextEntry && (rules.freeTurnEvery || rules.noSameArtistTwice)) {
+        const pick = await pickNextEntry(tx, id, rules);
+        nextEntry = pick ? await tx.queueEntry.findUnique({ where: { id: pick.id } }) : null;
+      } else if (!nextEntry) {
         nextEntry = await tx.queueEntry.findFirst({
           where: { liveSessionId: id, status: QueueStatus.QUEUED },
           orderBy: [{ priorityRank: "desc" }, { sortOrder: "asc" }],

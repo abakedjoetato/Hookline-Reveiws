@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
 import { LiveSessionStatus, QueueStatus } from "@platform/types";
 import { SONG_ALERTS_KEY } from "@platform/validation";
+import { loadQueueRules, pickNextEntry } from "./queue-rules";
 
 export type SongAlertKind = "SONG_UP_NEXT" | "SONG_PLAYING" | "SONG_PLAYED" | "SONG_SKIPPED";
 
@@ -77,16 +78,8 @@ export class SongAlertsService {
     const onAir = session.status === LiveSessionStatus.LIVE || session.status === LiveSessionStatus.PAUSED;
     if (onAir) {
       if (session.currentQueueEntryId) wanted.push({ entryId: session.currentQueueEntryId, kind: "SONG_PLAYING" });
-      const next =
-        (await this.prisma.queueEntry.findFirst({
-          where: { liveSessionId: sessionId, status: QueueStatus.NEXT },
-          select: { id: true },
-        })) ??
-        (await this.prisma.queueEntry.findFirst({
-          where: { liveSessionId: sessionId, status: QueueStatus.QUEUED },
-          orderBy: [{ priorityRank: "desc" }, { sortOrder: "asc" }],
-          select: { id: true },
-        }));
+      // The same pick the Next button makes, rules included
+      const next = await pickNextEntry(this.prisma, sessionId, await loadQueueRules(this.prisma, session.stationId));
       // "Up next" only means something while a song is on
       if (next && session.currentQueueEntryId) wanted.push({ entryId: next.id, kind: "SONG_UP_NEXT" });
     }
