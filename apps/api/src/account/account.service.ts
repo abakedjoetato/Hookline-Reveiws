@@ -31,6 +31,7 @@ const DEFAULT_PREFERENCES: UserPreferencesDto = {
   soundEffects: true,
   themeMode: "dark",
   showInSupporterLists: true,
+  songAlerts: true,
 };
 
 const emptyToNull = (v: string | null | undefined) =>
@@ -195,6 +196,7 @@ export class AccountService {
       "soundEffects",
       "themeMode",
       "showInSupporterLists",
+      "songAlerts",
     ];
     await this.prisma.$transaction(
       allowed

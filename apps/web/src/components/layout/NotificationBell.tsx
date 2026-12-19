@@ -3,11 +3,21 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, CalendarClock, Radio } from "lucide-react";
+import { Bell, CalendarClock, Radio, ListMusic, Play, CheckCircle2, SkipForward } from "lucide-react";
 import type { NotificationsResponse } from "@platform/types";
 import { api } from "@/lib/api";
 
-const POLL_MS = 60_000;
+// Song alerts (up next, playing) are only useful within a song or two
+const POLL_MS = 20_000;
+
+const KIND_LOOK: Record<string, { icon: React.ElementType; tone: string }> = {
+  WENT_LIVE: { icon: Radio, tone: "bg-rose-500/15 text-rose-300" },
+  SCHEDULE_REMINDER: { icon: CalendarClock, tone: "bg-violet-500/15 text-violet-300" },
+  SONG_UP_NEXT: { icon: ListMusic, tone: "bg-amber-500/15 text-amber-300" },
+  SONG_PLAYING: { icon: Play, tone: "bg-emerald-500/15 text-emerald-300" },
+  SONG_PLAYED: { icon: CheckCircle2, tone: "bg-sky-500/15 text-sky-300" },
+  SONG_SKIPPED: { icon: SkipForward, tone: "bg-zinc-500/15 text-zinc-300" },
+};
 
 function ago(iso: string) {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -19,7 +29,7 @@ function ago(iso: string) {
   return `${d} day${d === 1 ? "" : "s"} ago`;
 }
 
-/** Bell in the top bar: hosts you follow going live, and schedule reminders */
+/** Bell in the top bar: hosts you follow going live, schedule reminders, and alerts about your songs */
 export function NotificationBell() {
   const router = useRouter();
   const [data, setData] = React.useState<NotificationsResponse | null>(null);
@@ -89,12 +99,13 @@ export function NotificationBell() {
           </div>
           {!data || data.items.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-zinc-500">
-              Nothing yet. Follow a host to hear when they go live.
+              Nothing yet. Follow a host to hear when they go live, and you'll hear here when your song is up next.
             </p>
           ) : (
             <ul className="max-h-96 overflow-y-auto divide-y divide-zinc-800/60">
               {data.items.map((n) => {
-                const Icon = n.kind === "WENT_LIVE" ? Radio : CalendarClock;
+                const look = KIND_LOOK[n.kind] ?? KIND_LOOK.SCHEDULE_REMINDER!;
+                const Icon = look.icon;
                 return (
                   <li key={n.id}>
                     <button
@@ -103,9 +114,7 @@ export function NotificationBell() {
                       className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-zinc-800/60 ${n.read ? "" : "bg-violet-500/[0.06]"}`}
                     >
                       <span
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                          n.kind === "WENT_LIVE" ? "bg-rose-500/15 text-rose-300" : "bg-violet-500/15 text-violet-300"
-                        }`}
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${look.tone}`}
                       >
                         <Icon className="h-4 w-4" />
                       </span>

@@ -889,6 +889,8 @@ export const updateStationSchema = z.object({
   showTopSupporters: z.boolean().optional(),
   // Host only: show the private AI music flags in the console (off unless turned on)
   showAiFlags: z.boolean().optional(),
+  // Artists get bell alerts when their song is up next, playing, played or skipped
+  songAlerts: z.boolean().optional(),
   // Most songs waiting at once: free line and per tier (null / 0 = no cap)
   queueCaps: z
     .object({

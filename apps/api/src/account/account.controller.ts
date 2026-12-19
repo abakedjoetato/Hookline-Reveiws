@@ -37,6 +37,7 @@ const preferencesSchema = z.object({
   soundEffects: z.boolean().optional(),
   themeMode: z.enum(["dark", "system"]).optional(),
   showInSupporterLists: z.boolean().optional(),
+  songAlerts: z.boolean().optional(),
 });
 
 @Controller("account")

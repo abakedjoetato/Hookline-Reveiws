@@ -14,7 +14,9 @@ import {
   UseGuards,
   Req,
   ParseUUIDPipe,
+  Optional,
 } from "@nestjs/common";
+import { SongAlertsService } from "./song-alerts.service";
 import { LiveSessionsService } from "./live-sessions.service";
 import {
   CreateLiveSessionDto,
@@ -34,7 +36,20 @@ import { OptionalSession, PublicRoute } from "../auth/decorators/auth.decorators
 @Controller("live-sessions")
 @UseGuards(SessionGuard)
 export class LiveSessionsController {
-  constructor(private readonly liveSessionsService: LiveSessionsService) {}
+  constructor(
+    private readonly liveSessionsService: LiveSessionsService,
+    @Optional() private readonly songAlerts?: SongAlertsService,
+  ) {}
+
+  /** Artists' bell alerts after a host action; runs after the reply, never blocks it */
+  private alert(sessionId: string, leftEntryId?: string | null) {
+    if (this.songAlerts) void this.songAlerts.afterChange(sessionId, leftEntryId);
+  }
+
+  /** The song in the player before an action that replaces it */
+  private async playing(sessionId: string) {
+    return this.liveSessionsService.currentEntryId(sessionId).catch(() => null);
+  }
 
   @PublicRoute()
   @Get("public")
@@ -186,11 +201,14 @@ export class LiveSessionsController {
     @Param("id") id: string,
     @Body() dto: PlayNextDto,
   ) {
-    return this.liveSessionsService.playNext(
+    const before = await this.playing(id);
+    const res = await this.liveSessionsService.playNext(
       req.user.id,
       id,
       dto.expectedQueueRevision,
     );
+    this.alert(id, before);
+    return res;
   }
 
   @Post(":id/queue/entries/:entryId/move-to-next")
@@ -200,12 +218,14 @@ export class LiveSessionsController {
     @Param("entryId") entryId: string,
     @Body() dto: MoveToNextDto,
   ) {
-    return this.liveSessionsService.moveToNext(
+    const res = await this.liveSessionsService.moveToNext(
       req.user.id,
       id,
       entryId,
       dto.expectedQueueRevision,
     );
+    this.alert(id);
+    return res;
   }
 
   @Post(":id/queue/entries/:entryId/load")
@@ -215,12 +235,15 @@ export class LiveSessionsController {
     @Param("entryId") entryId: string,
     @Body() dto: LoadQueueEntryDto,
   ) {
-    return this.liveSessionsService.loadQueueEntry(
+    const before = await this.playing(id);
+    const res = await this.liveSessionsService.loadQueueEntry(
       req.user.id,
       id,
       entryId,
       dto.expectedQueueRevision,
     );
+    this.alert(id, before);
+    return res;
   }
 
   /** Put a song from history back in the queue. */
@@ -301,20 +324,12 @@ export class LiveSessionsController {
     @Param("entryId") entryId: string,
     @Body() dto: QueueEntryActionDto,
   ) {
-    if (dto.action === "COMPLETE") {
-      return this.liveSessionsService.completeQueueEntry(
-        req.user.id,
-        id,
-        entryId,
-        dto.expectedQueueRevision,
-      );
-    }
-    return this.liveSessionsService.skipQueueEntry(
-      req.user.id,
-      id,
-      entryId,
-      dto.expectedQueueRevision,
-    );
+    const res =
+      dto.action === "COMPLETE"
+        ? await this.liveSessionsService.completeQueueEntry(req.user.id, id, entryId, dto.expectedQueueRevision)
+        : await this.liveSessionsService.skipQueueEntry(req.user.id, id, entryId, dto.expectedQueueRevision);
+    this.alert(id, entryId);
+    return res;
   }
 
   @Delete(":id/queue/entries/:entryId")
