@@ -4,6 +4,7 @@ import * as React from "react";
 import { CalendarClock, Check, Loader2, Plus, Trash2 } from "lucide-react";
 import type { ScheduleSlotInput } from "@platform/types";
 import { api } from "@/lib/api";
+import { invalidateShared, SHARED_KEYS } from "@/lib/shared-data";
 import { allTimeZones, deviceTimeZone } from "@/lib/viewer-time-zone";
 import {
   ImageUpload,
@@ -113,6 +114,7 @@ export function ScheduleEditor({
     setError(null);
     try {
       await api.host.setSchedule(timeZone, slots);
+      invalidateShared(SHARED_KEYS.schedule);
       setSavedZone(timeZone);
       setState("saved");
     } catch (e: any) {

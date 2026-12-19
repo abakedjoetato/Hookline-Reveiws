@@ -3,6 +3,7 @@
 import * as React from "react";
 import { StationPriorityTier } from "@platform/types";
 import { api } from "@/lib/api";
+import { setShared, SHARED_KEYS } from "@/lib/shared-data";
 import { Button, Card, Badge } from "@platform/ui";
 import {
   Sparkles,
@@ -51,6 +52,8 @@ export function HostPriorityTierManager() {
     try {
       const data = await api.host.getPriorityTiers();
       setTiers(data || []);
+      // Keep the shared copy (checklist, pre-show check) in step with edits here
+      setShared(SHARED_KEYS.priorityTiers, data || []);
     } catch (err: any) {
       setError(err?.message || "Failed to load priority tiers");
     } finally {

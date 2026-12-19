@@ -5,14 +5,19 @@ import { Card, Button } from "@platform/ui";
 import { Music, Radio, ArrowRight, Upload, ListOrdered, Headphones } from "lucide-react";
 import Link from "next/link";
 import { api } from "../lib/api";
+import { useShared, SHARED_KEYS } from "../lib/shared-data";
 import { PublicLiveSessionSummary, WeeklyTop3Response } from "@platform/types";
 import { LiveStationCard } from "../components/LiveStationCard";
 import { WeeklyTop3Card } from "../components/WeeklyTop3Card";
 import { LiveSky } from "../components/LiveSky";
 
 export default function HomePage() {
-  const [liveSessions, setLiveSessions] = React.useState<PublicLiveSessionSummary[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true);
+  // Shared with the LIVE menu in the top bar: one request, kept fresh every 15s
+  const live = useShared<PublicLiveSessionSummary[]>(SHARED_KEYS.publicLives, () => api.liveSessions.getPublic(), {
+    pollMs: 15_000,
+  });
+  const liveSessions = React.useMemo(() => live.data ?? [], [live.data]);
+  const isLoading = live.loading;
   const [top3, setTop3] = React.useState<WeeklyTop3Response | null>(null);
 
   // Site-wide weekly Top 3
@@ -21,19 +26,6 @@ export default function HomePage() {
   }, []);
   React.useEffect(loadTop3, [loadTop3]);
 
-  React.useEffect(() => {
-    const fetchLive = async () => {
-      try {
-        const data = await api.liveSessions.getPublic();
-        setLiveSessions(data);
-      } catch (err) {
-        console.error("Failed to load live sessions", err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchLive();
-  }, []);
 
   const songsWaiting = liveSessions.reduce((n, s) => n + (s.queueCount ?? 0), 0);
 
