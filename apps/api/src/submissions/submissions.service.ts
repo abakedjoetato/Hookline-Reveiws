@@ -489,6 +489,7 @@ export class SubmissionsService {
 
           return { submission, queueEntry };
         });
+        this.events?.queueChanged(liveSessionId, "submitted", responseData?.queueEntry?.id);
 
         await this.idempotencyService.releaseLock(
           lock.record!.id,

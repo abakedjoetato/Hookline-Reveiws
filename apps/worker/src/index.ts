@@ -10,6 +10,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 import Redis from "ioredis";
+import { LiveNotifier } from "./live-notify";
 import { Worker, Queue, Job } from "bullmq";
 import express from "express";
 import { createLogger } from "@platform/logger";
@@ -79,6 +80,10 @@ aiMusicBackCheck.start();
 // Fix flags stored by the earlier mapping (no Modulate calls)
 void aiMusicChecker.remapStoredFlags();
 const artworkProcessor = new ArtworkProcessor(storageService, prisma, logger);
+// Live messages to the API when a waiting song's artwork, file or AI flag is ready
+const liveNotifyRedis = new Redis(redisUrl, { ...connectionConfig, lazyConnect: true });
+const liveNotifier = new LiveNotifier(prisma, liveNotifyRedis, logger);
+aiMusicChecker.onSaved = (trackId) => void liveNotifier.trackChanged(trackId, "ai-flag");
 const mediaDeletionProcessor = new MediaDeletionProcessor(
   storageService,
   prisma,
@@ -96,11 +101,15 @@ try {
       });
 
       if (job.name === MediaJobName.EXTRACT_AUDIO_METADATA) {
-        return await audioProcessor.process(job);
+        const result = await audioProcessor.process(job);
+        void liveNotifier.trackChanged((job.data as any)?.trackId, "song-ready");
+        return result;
       }
 
       if (job.name === MediaJobName.PROCESS_ARTWORK) {
-        return await artworkProcessor.process(job);
+        const result = await artworkProcessor.process(job);
+        void liveNotifier.trackChanged((job.data as any)?.trackId, "artwork-ready");
+        return result;
       }
 
       if (job.name === MediaJobName.DELETE_MEDIA_OBJECTS) {
@@ -246,6 +255,7 @@ async function gracefulShutdown(signal: string) {
 
   logger.info("Disconnecting Redis connections...");
   workerRedisConnection.disconnect();
+  liveNotifyRedis.disconnect();
   testQueueRedisConnection.disconnect();
   logger.info("Redis connections disconnected");
 

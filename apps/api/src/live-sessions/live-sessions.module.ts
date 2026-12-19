@@ -3,6 +3,7 @@ import { LiveSessionsController } from "./live-sessions.controller";
 import { LiveSessionsService } from "./live-sessions.service";
 import { LiveSessionsGateway } from "./live-sessions.gateway";
 import { LiveSessionsEventService } from "./live-sessions-event.service";
+import { LiveEventsBridge } from "./live-events-bridge";
 import { LiveSessionsCronService } from "./live-sessions-cron.service";
 import { QueueOrderingService } from "./queue-ordering/queue-ordering.service";
 import { AuthProtectionModule } from "../auth/protection/auth-protection.module";
@@ -15,6 +16,7 @@ import { StorageModule } from "../storage/storage.module";
   providers: [
     LiveSessionsGateway,
     LiveSessionsEventService,
+    LiveEventsBridge,
     LiveSessionsCronService,
     LiveSessionsService,
     QueueOrderingService,

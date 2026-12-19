@@ -6,6 +6,7 @@ import { ModuleRef } from "@nestjs/core";
 import { splitPayment } from "@platform/config";
 import { postLedgerTransaction } from "./ledger";
 import { StripeFeesService } from "./stripe-fees.service";
+import { LiveSessionsEventService, type QueueChangeReason } from "../live-sessions/live-sessions-event.service";
 import {
   PrismaClient,
   PaymentStatus,
@@ -113,6 +114,30 @@ export class WebhooksService {
         data: { processingState: "FAILED", errorState: error.message },
       });
       throw error;
+    }
+  }
+
+  private moduleRefEvents(): LiveSessionsEventService | null {
+    try {
+      return this.moduleRef.get(LiveSessionsEventService, { strict: false }) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Tells the live's watchers its queue changed after a payment event (see queueChanged) */
+  private async announceQueueChange(providerPaymentId: string | null | undefined, reason: QueueChangeReason) {
+    if (!providerPaymentId) return;
+    try {
+      const events = this.moduleRefEvents();
+      if (!events) return;
+      const payment = await this.prisma.payment.findUnique({
+        where: { providerPaymentId },
+        select: { submission: { select: { liveSessionId: true, queueEntry: { select: { id: true } } } } },
+      });
+      events.queueChanged(payment?.submission?.liveSessionId, reason, payment?.submission?.queueEntry?.id);
+    } catch {
+      // Live messages are a convenience; pages still refresh on their own
     }
   }
 
@@ -446,6 +471,7 @@ export class WebhooksService {
         });
       }
     });
+    await this.announceQueueChange(paymentIntent.id, "paid");
   }
 
   /** A tip was paid, or its checkout page expired unpaid. */
@@ -569,11 +595,12 @@ export class WebhooksService {
         },
       });
       await this.failPayment(tx, payment, paymentIntent.metadata ?? {});
-    });
+    });    await this.announceQueueChange(paymentIntent.id, "payment-failed");
   }
 
   /** The person left Stripe's checkout page without paying and it expired. */
   private async handleCheckoutExpired(session: Stripe.Checkout.Session) {
+    let sessionLive: string | null = null;
     await this.prisma.$transaction(async (tx) => {
       const include = { submission: { include: { queueEntry: true } } } as const;
       const payment =
@@ -582,7 +609,9 @@ export class WebhooksService {
           ? await tx.payment.findUnique({ where: { id: session.metadata.paymentId }, include })
           : null);
       await this.failPayment(tx, payment, session.metadata ?? {});
+      sessionLive = payment?.submission?.liveSessionId ?? null;
     });
+    this.moduleRefEvents()?.queueChanged(sessionLive, "payment-failed");
   }
 
   /** Marks an unpaid payment failed and takes its songs out of the queue. */
