@@ -5,7 +5,8 @@ import { detectTrackLink, trackLinkLabel } from "@platform/validation";
 import { PlatformIcon, TrackLinkChip } from "@/components/MusicLink";
 import { ImageUpload, trackArtworkTarget } from "@/components/ImageUpload";
 import { Badge, Button } from "@platform/ui";
-import { Play, Pause, Trash2, Clock, Activity, Globe, Lock, Loader2 } from "lucide-react";
+import { Play, Pause, Trash2, Clock, Activity, Globe, Lock, Loader2, ListChecks } from "lucide-react";
+import { SongDetailsDialog } from "@/components/SongDetailsDialog";
 import { TrackSummary } from "@platform/types";
 import { api } from "../lib/api";
 import { useConfirm } from "@/providers/ConfirmProvider";
@@ -34,6 +35,7 @@ export const TrackItem: React.FC<TrackItemProps> = ({
   const [isLoadingAudio, setIsLoadingAudio] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [isTogglingVisibility, setIsTogglingVisibility] = React.useState(false);
+  const [detailsOpen, setDetailsOpen] = React.useState(false);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const formatDuration = (seconds: number) => {
@@ -283,6 +285,28 @@ export const TrackItem: React.FC<TrackItemProps> = ({
             <Lock className="h-4 w-4 text-zinc-400" />
           )}
         </button>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setDetailsOpen(true);
+          }}
+          aria-label={`Start point and credits for ${track.songName}`}
+          title="Start point and credits"
+          className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-white/5 rounded-lg transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+        >
+          <ListChecks className="h-4 w-4" />
+        </button>
+        {/* Clicks inside the dialog shouldn't select the row behind it */}
+        <span className="contents" onClick={(e) => e.stopPropagation()}>
+          <SongDetailsDialog
+            track={track}
+            open={detailsOpen}
+            onClose={() => setDetailsOpen(false)}
+            onSaved={(t) => onUpdated?.(t)}
+          />
+        </span>
 
         {onDeleted && (
           <button

@@ -8,6 +8,10 @@ import {
   Min,
   Max,
   Matches,
+  ValidateIf,
+  IsInt,
+  IsArray,
+  ArrayMaxSize,
 } from "class-validator";
 import { Type } from "class-transformer";
 
@@ -137,6 +141,20 @@ export class UpdateTrackDto {
   @IsOptional()
   @IsBoolean()
   isArchived?: boolean;
+
+  /** "Start here", in seconds; null clears it */
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(3600)
+  startAtSeconds?: number | null;
+
+  /** Who made the song; replaces the whole list (checked in the service) */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  credits?: Array<{ name: string; role: string }>;
 }
 
 /** Adds a track by link (YouTube, Spotify, Apple Music, SoundCloud, Suno, ...). */

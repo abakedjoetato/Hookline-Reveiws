@@ -485,6 +485,8 @@ model Track {
   durationSeconds       Int                 @default(0) // Integer seconds
   bpm                   Int?
   musicalKey            String?
+  /// "Start here": where the best part begins, in seconds (the host can jump to it)
+  startAtSeconds        Int?
   isArchived            Boolean             @default(false)
   isPublic              Boolean             @default(false) // Shown on the artist's public profile
   lastPlayedAt          DateTime?

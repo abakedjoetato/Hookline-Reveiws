@@ -91,6 +91,7 @@ export class TrackRepository {
         },
         artworks: { orderBy: { createdAt: "desc" } },
         externalSources: { orderBy: { createdAt: "asc" }, take: 1 },
+        credits: true,
       },
     });
   }
@@ -105,6 +106,7 @@ export class TrackRepository {
         },
         artworks: { orderBy: { createdAt: "desc" } },
         externalSources: { orderBy: { createdAt: "asc" }, take: 1 },
+        credits: true,
       },
       orderBy: { createdAt: "desc" },
     });
@@ -132,6 +134,7 @@ export class TrackRepository {
         },
         artworks: { orderBy: { createdAt: "desc" } },
         externalSources: { orderBy: { createdAt: "asc" }, take: 1 },
+        credits: true,
       },
       orderBy: { createdAt: "desc" },
     });
