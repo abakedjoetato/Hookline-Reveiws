@@ -20,6 +20,7 @@ import {
   Swords,
   X,
   AlertTriangle,
+  ArrowRightLeft,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useLiveSocket, type ReconcileKind } from "@/hooks/useLiveSocket";
@@ -39,6 +40,7 @@ import { useConfirm } from "@/providers/ConfirmProvider";
 import { StatusStrip } from "./StatusStrip";
 import { CommandPalette, playerCommand, useHostShortcuts, type Command } from "./CommandPalette";
 import { PreShowCheck, ShowPresetPicker, type GoLiveChoices } from "./GoLiveExtras";
+import { IncomingPasses, PassQueueDialog, usePassState } from "./PassQueue";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -218,6 +220,8 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     api.host.getSkipSale().then((s) => setSkipSale(s?.sale ?? null)).catch(() => {});
   }, []);
   const [showGoLive, setShowGoLive] = React.useState(false);
+  const [showPass, setShowPass] = React.useState(false);
+  const passes = usePassState();
   const [ending, setEnding] = React.useState(false);
   const [supporters, setSupporters] = React.useState<HostTopSupportersResponse | null>(null);
   const loadSupporters = React.useCallback(() => {
@@ -584,6 +588,16 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         </button>
       </header>
 
+      <IncomingPasses
+        state={passes.state}
+        isLive={isLive}
+        onChanged={(text) => {
+          passes.reload();
+          bump();
+          setNotice({ tone: "info", text });
+        }}
+      />
+
       {notice && (
         <div
           role="status"
@@ -740,6 +754,9 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         <BarButton onClick={() => setSongWarsOpen(true)} icon={<Swords className="h-4 w-4" />} tone="violet">
           Song Wars
         </BarButton>
+        <BarButton onClick={() => setShowPass(true)} icon={<ArrowRightLeft className="h-4 w-4" />}>
+          Pass queue
+        </BarButton>
         <BarButton onClick={() => setSettingsTab("schedule")} icon={<CalendarClock className="h-4 w-4" />}>
           Schedule
         </BarButton>
@@ -854,6 +871,16 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         />
       )}
 
+      {showPass && (
+        <PassQueueDialog
+          state={passes.state}
+          onClose={() => setShowPass(false)}
+          onChanged={() => {
+            passes.reload();
+            bump();
+          }}
+        />
+      )}
       {showGoLive && (
         <GoLiveDialog
           station={station}

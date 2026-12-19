@@ -2643,3 +2643,21 @@ model TrackAiMusicCheck {
   @@index([sha256Hash])
   @@map("track_ai_music_checks")
 }
+
+/// Pass the queue: a host offers their waiting free-line songs to another live host
+model QueuePass {
+  id            String    @id @db.Uuid
+  fromSessionId String    @db.Uuid
+  fromStationId String    @db.Uuid
+  toStationId   String    @db.Uuid
+  toSessionId   String?   @db.Uuid // The live that took the songs
+  status        String    @default("PENDING") @db.VarChar(16) // PENDING, ACCEPTED, DECLINED, CANCELLED
+  songCount     Int       @default(0)
+  movedCount    Int       @default(0)
+  createdAt     DateTime  @default(now())
+  respondedAt   DateTime?
+
+  @@index([toStationId, status])
+  @@index([fromStationId, status])
+  @@map("queue_passes")
+}

@@ -731,6 +731,15 @@ export class ApiClient {
     getStation: () =>
       this.get<import("@platform/types").HostStationDetail>("/host/station"),
 
+    /** Pass the queue: hosts live now who could take your free-line songs */
+    passTargets: () => this.get<import("@platform/types").QueuePassTarget[]>("/host/pass/targets"),
+    passState: () => this.get<import("@platform/types").QueuePassState>("/host/pass"),
+    offerPass: (toStationId: string) =>
+      this.post<import("@platform/types").QueuePassSummary>("/host/pass", { toStationId }),
+    acceptPass: (id: string) => this.post<import("@platform/types").QueuePassSummary>(`/host/pass/${id}/accept`, {}),
+    declinePass: (id: string) => this.post<{ success: boolean }>(`/host/pass/${id}/decline`, {}),
+    cancelPass: (id: string) => this.post<{ success: boolean }>(`/host/pass/${id}/cancel`, {}),
+
     /** Saved Go Live presets */
     getShowPresets: () =>
       this.get<import("@platform/types").ShowPresetsResponse>("/host/station/presets"),

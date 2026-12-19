@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -34,6 +35,7 @@ import {
   UpdateHostApplicationInput,
 } from "@platform/validation";
 import { getShowPresets, saveShowPresets } from "./show-presets";
+import { QueuePassService } from "./queue-pass.service";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
 import { ZodBody } from "../common/zod-validation.pipe";
@@ -56,6 +58,7 @@ export class HostController {
     private readonly liveSessions: LiveSessionsService,
     private readonly follows: FollowsService,
     private readonly prisma: PrismaClient,
+    private readonly passes: QueuePassService,
   ) {}
 
   // ---- Onboarding ---------------------------------------------------------
@@ -139,6 +142,41 @@ export class HostController {
   }
 
   /** Weekly schedule shown on the station page (followers get reminders) */
+  // ---- Pass the queue -------------------------------------------------------
+
+  /** Hosts live now who could take your waiting free-line songs */
+  @Get("pass/targets")
+  passTargets(@Req() req: RequestWithUser) {
+    return this.passes.targets(req.user.id);
+  }
+
+  /** Your open offer and offers waiting for you */
+  @Get("pass")
+  passState(@Req() req: RequestWithUser) {
+    return this.passes.state(req.user.id);
+  }
+
+  @Post("pass")
+  offerPass(@Req() req: RequestWithUser, @Body() body: { toStationId?: string }) {
+    if (!body?.toStationId || !/^[0-9a-f-]{36}$/i.test(body.toStationId)) throw new BadRequestException("Pick a host");
+    return this.passes.offer(req.user.id, body.toStationId);
+  }
+
+  @Post("pass/:id/accept")
+  acceptPass(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.passes.accept(req.user.id, id);
+  }
+
+  @Post("pass/:id/decline")
+  declinePass(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.passes.decline(req.user.id, id);
+  }
+
+  @Post("pass/:id/cancel")
+  cancelPass(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.passes.cancel(req.user.id, id);
+  }
+
   /** Saved Go Live presets */
   @Get("station/presets")
   async presets(@Req() req: RequestWithUser) {

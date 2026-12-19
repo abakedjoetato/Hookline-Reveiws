@@ -2795,3 +2795,34 @@ export interface GuestSubmitResult {
   success: boolean;
   songName: string;
 }
+
+// ---------------------------------------------------------------- pass the queue
+
+/** A host who is live now and could take your waiting free-line songs */
+export interface QueuePassTarget {
+  stationId: string;
+  stationName: string;
+  hostName: string;
+  slug: string;
+  liveTitle: string | null;
+  freeLineOpen: boolean;
+}
+
+export interface QueuePassSummary {
+  id: string;
+  status: "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+  fromName: string;
+  toName: string;
+  /** Songs offered */
+  songCount: number;
+  /** Songs that moved (after the other host accepted) */
+  movedCount: number;
+  createdAt: string;
+}
+
+export interface QueuePassState {
+  /** Your free-line songs still waiting, which you could pass on */
+  freeWaiting: number;
+  outgoing: QueuePassSummary | null;
+  incoming: QueuePassSummary[];
+}
