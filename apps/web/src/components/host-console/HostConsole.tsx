@@ -41,6 +41,7 @@ import { StatusStrip } from "./StatusStrip";
 import { CommandPalette, playerCommand, useHostShortcuts, type Command } from "./CommandPalette";
 import { PreShowCheck, ShowPresetPicker, type GoLiveChoices } from "./GoLiveExtras";
 import { IncomingPasses, PassQueueDialog, usePassState } from "./PassQueue";
+import { LiveModule, withPending, type PendingChange } from "./LiveModule";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -221,6 +222,15 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   }, []);
   const [showGoLive, setShowGoLive] = React.useState(false);
   const [showPass, setShowPass] = React.useState(false);
+  // Changes shown straight away while the server confirms them
+  const [pending, setPending] = React.useState<Record<string, PendingChange>>({});
+  const markPending = (id: string, change: PendingChange | null) =>
+    setPending((p) => {
+      const next = { ...p };
+      if (change) next[id] = change;
+      else delete next[id];
+      return next;
+    });
   const passes = usePassState();
   const [ending, setEnding] = React.useState(false);
   const [supporters, setSupporters] = React.useState<HostTopSupportersResponse | null>(null);
@@ -259,6 +269,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   }, [notice]);
 
   const revision = queue.data?.queueRevision ?? nowPlaying.data?.queueRevision;
+  const queueView = React.useMemo(() => withPending(queue.data, pending), [queue.data, pending]);
   const closeSongWars = React.useCallback(() => setSongWarsOpen(false), []);
 
   const run = async (key: string, fn: () => Promise<unknown>, failMessage: string): Promise<boolean> => {
@@ -335,7 +346,12 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       requeue: () => api.liveSessions.requeueEntry(actSessionId, entry.id),
     };
     const undoable = isLive && (action === "skip" || action === "remove") && entry.status !== "PLAYING";
+    // Waiting songs leave or move at once; the server's answer confirms or puts them back
+    const instant: PendingChange | null =
+      entry.status === "PLAYING" ? null : action === "skip" || action === "remove" ? "gone" : action === "next" ? "next" : null;
+    if (instant) markPending(entry.id, instant);
     run(key, calls[action], "That didn't work. Try again.").then((ok) => {
+      if (instant) setTimeout(() => markPending(entry.id, null), ok ? 1500 : 0);
       if (!ok || !undoable) return;
       setNotice({
         tone: "info",
@@ -362,6 +378,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     });
     if (!ok) return;
     setBusyKey(`bulk:${action}`);
+    for (const e of entries) markPending(e.id, "gone");
     let done = 0;
     let failed = 0;
     for (const e of entries) {
@@ -375,6 +392,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     }
     setBusyKey(null);
     bump();
+    setTimeout(() => setPending({}), 1500);
     setNotice({
       tone: failed ? "error" : "info",
       text: `${action === "skip" ? "Skipped" : "Removed"} ${done} song${done === 1 ? "" : "s"}${
@@ -673,10 +691,11 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             onKeyDown={nudgeResize("queue")}
             onReset={layout.resetWidths}
           />
+          <LiveModule name="queue">
           <QueuePanel
             isLive={isLive}
             offline={offline}
-            data={queue.data}
+            data={queueView}
             loading={queue.loading}
             error={queue.error}
             busyKey={busyKey}
@@ -698,8 +717,10 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
               );
             } : undefined}
           />
+          </LiveModule>
         </div>
         <div className="order-1 lg:order-2 min-h-0 min-w-0">
+          <LiveModule name="player">
           <PlayerDeck
             isLive={isLive}
             artistNote={queue.data?.active.find((e) => e.id === currentEntryId)?.artistNote ?? null}
@@ -722,6 +743,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             preview={preview}
             onClosePreview={() => setPreview(null)}
           />
+          </LiveModule>
         </div>
         <div ref={sideColRef} className="relative order-3 min-h-0 min-w-0 border-t lg:border-t-0 lg:border-l border-zinc-800">
           <ColumnHandle
@@ -732,6 +754,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             onKeyDown={nudgeResize("side")}
             onReset={layout.resetWidths}
           />
+          <LiveModule name="side panel">
           <SidePanel
             isLive={isLive}
             sessionId={sessionId}
@@ -742,6 +765,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             activitySessionId={queueSessionId}
             activityKey={queue.data?.queueRevision}
           />
+          </LiveModule>
         </div>
       </div>
 
