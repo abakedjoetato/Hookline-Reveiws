@@ -6,6 +6,7 @@ import type { OverlayAlert } from "@platform/types";
 import { api } from "@/lib/api";
 import { OVERLAY_STYLES, type OverlayStyle } from "@/lib/overlay-styles";
 import { AlertPopup, WIDGET_KEYFRAMES, playChime } from "@/components/overlay/StreamWidgets";
+import { useLiveNudge } from "@/hooks/useLiveNudge";
 
 /**
  * Alerts overlay for OBS: pops up when someone tips or buys a priority spot.
@@ -30,6 +31,10 @@ export default function AlertsOverlayPage() {
   const [leaving, setLeaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const seen = React.useRef(new Set<string>());
+  // Live messages: a paid song shows its alert at once (tips still come on the next check)
+  const [liveId, setLiveId] = React.useState<string | null>(null);
+  const loadRef = React.useRef<() => void>(() => {});
+  useLiveNudge(liveId, () => loadRef.current());
 
   // Poll for new alerts, carrying the server's clock forward so none are missed or repeated
   React.useEffect(() => {
@@ -42,6 +47,7 @@ export default function AlertsOverlayPage() {
         .then((r) => {
           if (!alive) return;
           since = r.now;
+          setLiveId(r.liveSessionId ?? null);
           setError(null);
           const fresh = r.alerts.filter((a) => !seen.current.has(a.id));
           fresh.forEach((a) => seen.current.add(a.id));
@@ -51,6 +57,7 @@ export default function AlertsOverlayPage() {
           if (alive && err?.status === 404) setError("Station not found");
         });
     load();
+    loadRef.current = load;
     const t = setInterval(load, POLL_MS);
     return () => {
       alive = false;

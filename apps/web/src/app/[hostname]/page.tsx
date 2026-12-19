@@ -31,6 +31,7 @@ import { ChangeSongDialog } from "@/components/ChangeSongDialog";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { SubmissionModal } from "@/components/SubmissionModal";
 import { GuestSubmitDialog } from "@/components/GuestSubmitDialog";
+import { useLiveNudge } from "@/hooks/useLiveNudge";
 import { QueuePositionPill } from "@/components/QueuePositionPill";
 import { useAuth } from "@/providers/AuthProvider";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
@@ -197,15 +198,22 @@ export default function StationVanityPage() {
     return () => clearInterval(timer);
   }, [fetchStation]);
 
+  // Live messages: the queue (and the player, when it changes) update as they happen
+  const liveConnected = useLiveNudge(sessionId, (kind) => {
+    fetchQueue();
+    if (kind === "all") fetchStation(true);
+  });
+
   React.useEffect(() => {
     if (!sessionId) {
       setQueueEntries([]);
       return;
     }
     fetchQueue();
-    const timer = setInterval(fetchQueue, QUEUE_REFRESH_MS);
+    // A slow check while live messages flow; the usual pace while they don't
+    const timer = setInterval(fetchQueue, liveConnected ? QUEUE_REFRESH_MS * 4 : QUEUE_REFRESH_MS);
     return () => clearInterval(timer);
-  }, [sessionId, fetchQueue]);
+  }, [sessionId, fetchQueue, liveConnected]);
 
   if (isLoading) {
     return (

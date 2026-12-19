@@ -10,6 +10,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { tierHex } from "@/lib/overlay-styles";
 import { useConfirm } from "@/providers/ConfirmProvider";
 import { ActivityFeed } from "@/components/host-console/ActivityFeed";
+import { useLiveNudge } from "@/hooks/useLiveNudge";
 
 const POLL_MS = 5000;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -23,6 +24,9 @@ export default function ModQueuePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
+  // Live messages: the queue updates as the host plays and songs come in
+  const loadRef = React.useRef<() => void>(() => {});
+  const liveConnected = useLiveNudge(data?.liveSessionId ?? null, () => loadRef.current());
 
   const load = React.useCallback(() => {
     api.mod
@@ -34,6 +38,8 @@ export default function ModQueuePage() {
       .catch((e: any) => setError(e?.status === 403 ? "You're not a moderator for this station." : e?.message || "Couldn't load the queue"));
   }, [slug]);
 
+  loadRef.current = load;
+
   React.useEffect(() => {
     if (isLoading) return;
     if (!isAuthenticated) {
@@ -41,9 +47,9 @@ export default function ModQueuePage() {
       return;
     }
     load();
-    const t = setInterval(() => document.visibilityState === "visible" && load(), POLL_MS);
+    const t = setInterval(() => document.visibilityState === "visible" && load(), liveConnected ? POLL_MS * 6 : POLL_MS);
     return () => clearInterval(t);
-  }, [isLoading, isAuthenticated, load, router, slug]);
+  }, [isLoading, isAuthenticated, load, router, slug, liveConnected]);
 
   const ask = useConfirm();
   const act = async (e: ModQueueEntry, kind: "remove" | "next") => {

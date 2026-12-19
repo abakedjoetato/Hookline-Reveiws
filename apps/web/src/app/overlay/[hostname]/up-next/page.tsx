@@ -6,6 +6,7 @@ import type { OverlayUpNextResponse } from "@platform/types";
 import { api } from "@/lib/api";
 import { OVERLAY_STYLES, type OverlayStyle } from "@/lib/overlay-styles";
 import { UpNextList, WIDGET_KEYFRAMES } from "@/components/overlay/StreamWidgets";
+import { useLiveNudge } from "@/hooks/useLiveNudge";
 
 /**
  * Up next overlay for OBS: the next few songs after the one in the player.
@@ -25,6 +26,9 @@ export default function UpNextOverlayPage() {
 
   const [data, setData] = React.useState<OverlayUpNextResponse | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // Live messages: update the moment the host changes songs (polling stays as a backup)
+  const loadRef = React.useRef<() => void>(() => {});
+  const liveConnected = useLiveNudge(data?.liveSessionId ?? null, () => loadRef.current());
 
   React.useEffect(() => {
     if (!hostname) return;
@@ -41,12 +45,13 @@ export default function UpNextOverlayPage() {
           if (alive && err?.status === 404) setError("Station not found");
         });
     load();
-    const t = setInterval(load, POLL_MS);
+    loadRef.current = load;
+    const t = setInterval(load, liveConnected ? POLL_MS * 5 : POLL_MS);
     return () => {
       alive = false;
       clearInterval(t);
     };
-  }, [hostname, count]);
+  }, [hostname, count, liveConnected]);
 
   const site = typeof window !== "undefined" ? window.location.host : "thequeue.live";
   return (
