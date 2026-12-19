@@ -1,3 +1,5 @@
+import { CollabController } from "./collab.controller";
+import { CollabService } from "./collab.service";
 import { Module } from "@nestjs/common";
 import { LiveSessionsModule } from "../live-sessions/live-sessions.module";
 import { PaymentsModule } from "../payments/payments.module";
@@ -9,8 +11,8 @@ import { QueuePassService } from "./queue-pass.service";
 
 @Module({
   imports: [LiveSessionsModule, PaymentsModule],
-  controllers: [HostController, AdminHostApplicationsController],
-  providers: [HostService, HostEarningsService, QueuePassService],
+  controllers: [HostController, AdminHostApplicationsController, CollabController],
+  providers: [HostService, HostEarningsService, QueuePassService, CollabService],
   exports: [HostService, HostEarningsService],
 })
 export class HostModule {}

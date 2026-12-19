@@ -63,8 +63,17 @@ export class StripeService {
     cancelUrl: string;
     customerEmail?: string | null;
     metadata: Record<string, string>;
+    /**
+     * A collab live: TheQueue keeps the whole charge, and each host's share
+     * is sent to them once it's paid (CollabPayouts). No destination here.
+     */
+    collabId?: string | null;
   }): Promise<Stripe.Checkout.Session> {
     const feeAmount = splitPayment(params.amountCents).platformCents;
+    const routing: Stripe.Checkout.SessionCreateParams.PaymentIntentData = params.collabId
+      ? { transfer_group: `collab_${params.collabId}` }
+      : { application_fee_amount: feeAmount, transfer_data: { destination: params.connectedAccountId } };
+    const metadata = params.collabId ? { ...params.metadata, collabId: params.collabId } : params.metadata;
     return this.stripe.checkout.sessions.create({
       mode: "payment",
       line_items: [
@@ -81,16 +90,46 @@ export class StripeService {
         },
       ],
       payment_intent_data: {
-        application_fee_amount: feeAmount,
-        transfer_data: { destination: params.connectedAccountId },
-        metadata: { ...params.metadata, checkout: "1" },
+        ...routing,
+        metadata: { ...metadata, checkout: "1" },
       },
-      metadata: params.metadata,
+      metadata,
       success_url: params.successUrl,
       cancel_url: params.cancelUrl,
       expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
       ...(params.customerEmail ? { customer_email: params.customerEmail } : {}),
     });
+  }
+
+  /**
+   * Sends one host their share of a collab payment. Tied to the charge, so it
+   * goes out even before the charge's money is available, and keyed so a
+   * retried webhook never sends it twice.
+   */
+  async createTransfer(params: {
+    amountCents: number;
+    destination: string;
+    sourceChargeId: string;
+    transferGroup: string;
+    idempotencyKey: string;
+    metadata: Record<string, string>;
+  }): Promise<Stripe.Transfer> {
+    return this.stripe.transfers.create(
+      {
+        amount: params.amountCents,
+        currency: "usd",
+        destination: params.destination,
+        source_transaction: params.sourceChargeId,
+        transfer_group: params.transferGroup,
+        metadata: params.metadata,
+      },
+      { idempotencyKey: params.idempotencyKey },
+    );
+  }
+
+  /** Takes back part of a host's collab share after a refund */
+  async reverseTransfer(transferId: string, amountCents: number, idempotencyKey: string): Promise<Stripe.TransferReversal> {
+    return this.stripe.transfers.createReversal(transferId, { amount: amountCents }, { idempotencyKey });
   }
 
   /** Closes an unpaid checkout page now (the expiry webhook then cleans up). */

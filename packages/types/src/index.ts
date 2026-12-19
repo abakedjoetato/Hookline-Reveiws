@@ -1203,6 +1203,8 @@ export interface PublicStationDetail {
   followerCount?: number;
   /** A skip sale the host is running right now */
   skipSale?: PublicSkipSale | null;
+  /** This station shares another host's live in a collab; currentSession is that live */
+  collab?: PublicCollabInfo | null;
 }
 
 export interface HostApplicationSummary {
@@ -2896,4 +2898,67 @@ export interface HostInsights {
   perLive: { minutesOnAir: number; songsPlayed: number; earnedCents: number; artists: number } | null;
   /** The weekday (UTC) your lives play the most songs, once you've gone live on 2+ different days */
   bestWeekday: { day: string; songsPerLive: number } | null;
+}
+
+// ---------------------------------------------------------------- collab lives
+
+export type CollabStatus = "PENDING" | "ACTIVE" | "ENDED" | "CANCELLED";
+export type CollabMemberStatus = "INVITED" | "ACCEPTED" | "DECLINED" | "LEFT";
+
+export interface CollabMemberSummary {
+  id: string;
+  stationId: string;
+  stationName: string;
+  slug: string;
+  hostName: string;
+  isLead: boolean;
+  isYou: boolean;
+  sharePercent: number;
+  status: CollabMemberStatus;
+}
+
+export interface CollabSummary {
+  id: string;
+  status: CollabStatus;
+  leadStationName: string;
+  leadSlug: string;
+  createdAt: string;
+  startedAt: string | null;
+  members: CollabMemberSummary[];
+  /** You started it, so you set the split and can end it */
+  youLead: boolean;
+}
+
+export interface CollabState {
+  /** The collab you're in or setting up (lead or accepted guest) */
+  current: CollabSummary | null;
+  /** Invites waiting for your answer */
+  invites: CollabSummary[];
+  /** You're live, so you can start a collab */
+  canStart: boolean;
+  /** Your Stripe account can receive a share */
+  payoutsReady: boolean;
+}
+
+export interface CollabTarget {
+  stationId: string;
+  stationName: string;
+  slug: string;
+  hostName: string;
+  /** Their Stripe account can receive a share */
+  payoutsReady: boolean;
+  isLive: boolean;
+}
+
+export interface CollabSplitInput {
+  /** Your own share, in whole percent */
+  leadPercent: number;
+  guests: Array<{ stationId: string; sharePercent: number }>;
+}
+
+/** Shown on a station page while it shares another host's live */
+export interface PublicCollabInfo {
+  leadStationName: string;
+  leadSlug: string;
+  hosts: Array<{ stationName: string; slug: string; hostName: string }>;
 }

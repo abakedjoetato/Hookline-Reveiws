@@ -6,6 +6,8 @@ import { ModuleRef } from "@nestjs/core";
 import { splitPayment } from "@platform/config";
 import { postLedgerTransaction } from "./ledger";
 import { StripeFeesService } from "./stripe-fees.service";
+import { StripeService } from "./stripe.service";
+import { collabShares, reverseCollabShares, sendCollabShares } from "./collab-payouts";
 import { LiveSessionsEventService, type QueueChangeReason } from "../live-sessions/live-sessions-event.service";
 import {
   PrismaClient,
@@ -68,6 +70,8 @@ export class WebhooksService {
       } else if (event.type === "payment_intent.succeeded") {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         await this.handlePaymentIntentSucceeded(paymentIntent);
+        // Collab lives: send each host their share (throws so Stripe retries what's missing)
+        if (paymentIntent.metadata?.collabId) await this.sendCollabShares(paymentIntent);
       } else if (
         event.type === "payment_intent.payment_failed" ||
         event.type === "payment_intent.canceled"
@@ -78,7 +82,10 @@ export class WebhooksService {
         await this.handleCheckoutExpired(event.data.object as Stripe.Checkout.Session);
       } else if (event.type === "charge.refunded") {
         const charge = event.data.object as Stripe.Charge;
-        if (!(await this.handleTipRefund(charge))) await this.handleChargeRefunded(charge);
+        if (!(await this.handleTipRefund(charge))) {
+          await this.handleChargeRefunded(charge);
+          await this.reverseCollabSharesFor(charge);
+        }
       } else if (event.type === "charge.dispute.created") {
         await this.handleDispute(event.data.object as Stripe.Dispute, "OPENED");
       } else if (event.type === "charge.dispute.closed") {
@@ -115,6 +122,36 @@ export class WebhooksService {
       });
       throw error;
     }
+  }
+
+  private stripe(): StripeService | null {
+    try {
+      return this.moduleRef.get(StripeService, { strict: false }) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async sendCollabShares(intent: Stripe.PaymentIntent) {
+    const stripe = this.stripe();
+    if (!stripe) throw new Error("Stripe isn't available to send collab shares");
+    const { sent } = await sendCollabShares(this.prisma, stripe, intent);
+    if (sent) this.logger.log(`Sent ${sent} collab share(s) for ${intent.id}`);
+  }
+
+  /** A refunded collab payment takes the same part of each host's share back */
+  private async reverseCollabSharesFor(charge: Stripe.Charge) {
+    const paymentIntentId =
+      typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+    if (!paymentIntentId) return;
+    const payment = await this.prisma.payment.findUnique({ where: { providerPaymentId: paymentIntentId } });
+    if (!payment) return;
+    const hasShares = await this.prisma.collabTransfer.count({ where: { paymentId: payment.id } });
+    if (!hasShares) return;
+    const stripe = this.stripe();
+    if (!stripe) throw new Error("Stripe isn't available to take back collab shares");
+    const { reversed } = await reverseCollabShares(this.prisma, stripe, payment.id, charge.amount_refunded ?? 0);
+    if (reversed) this.logger.log(`Took back ${reversed} cents of collab shares for payment ${payment.id}`);
   }
 
   private moduleRefEvents(): LiveSessionsEventService | null {
@@ -187,8 +224,10 @@ export class WebhooksService {
         data: { status: PaymentStatus.SETTLED, settledAt: new Date() },
       });
 
-      const destinationAccount =
-        (paymentIntent.transfer_data?.destination as string) || "";
+      const collabId = paymentIntent.metadata?.collabId || null;
+      const destinationAccount = collabId
+        ? `collab:${collabId}`
+        : (paymentIntent.transfer_data?.destination as string) || "";
 
       // 2. Create Payment Allocation
       await tx.paymentAllocation.create({
@@ -221,7 +260,27 @@ export class WebhooksService {
 
       // 4. Record the host's earning (powers the host income page)
       const hostProfileId = payment.submission?.liveSession?.station?.hostId;
-      if (hostProfileId) {
+      if (collabId) {
+        // A collab live: each host earns their agreed part of the host share
+        const parts = await collabShares(tx, collabId, payment.hostAllocationCents);
+        for (const part of parts) {
+          const recorded = await tx.hostEarning.findFirst({ where: { paymentId: payment.id, hostId: part.hostId } });
+          if (recorded) continue;
+          await tx.hostEarning.create({
+            data: {
+              id: generateUuidV7(),
+              hostId: part.hostId,
+              paymentId: payment.id,
+              submissionId: payment.submissionId,
+              liveSessionId: payment.submission?.liveSession?.id ?? null,
+              grossAmountCents: payment.grossAmountCents,
+              hostShareCents: part.amountCents,
+              status: "ALLOCATED_TO_STRIPE",
+              allocatedAt: new Date(),
+            },
+          });
+        }
+      } else if (hostProfileId) {
         const alreadyRecorded = await tx.hostEarning.findFirst({ where: { paymentId: payment.id } });
         if (!alreadyRecorded) {
           await tx.hostEarning.create({

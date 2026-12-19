@@ -1,3 +1,4 @@
+import { sharedLiveForStation } from "../collab/collab-core";
 import { capRows, readQueueCaps } from "../submissions/queue-caps";
 import { SKIP_SALE_KEY, readSkipSale, salePriceCents } from "../submissions/skip-sales";
 import { FollowsService } from "../follows/follows.service";
@@ -1421,6 +1422,10 @@ export class HostService {
     if (station.status !== StationStatus.ACTIVE) {
       throw new ForbiddenException("Your station is not active");
     }
+    // A collab guest's station page already shows the shared live
+    if (await sharedLiveForStation(this.prisma, station.id)) {
+      throw new ConflictException("You're in a collab right now. Leave it from your console to go live on your own.");
+    }
     const paidAllowed = this.stripeFlags(payout).isComplete;
     const now = new Date();
     const saved = await this.goLiveDefaults(station.id);
@@ -1527,6 +1532,15 @@ export class HostService {
       }
       // Songs still waiting from earlier broadcasts carry into this one
       await carryOverQueue(tx, station.id, id);
+      // A collab you lead follows you into the restarted live
+      await tx.collabLive.updateMany({
+        where: {
+          leadStationId: station.id,
+          status: { in: ["PENDING", "ACTIVE"] },
+          leadSessionId: { in: stale.map((s) => s.id) },
+        },
+        data: { leadSessionId: id },
+      });
       return { sessionId: id, endedIds: stale.map((s) => s.id) };
     });
 

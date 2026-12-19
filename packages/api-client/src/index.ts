@@ -744,6 +744,19 @@ export class ApiClient {
     declinePass: (id: string) => this.post<{ success: boolean }>(`/host/pass/${id}/decline`, {}),
     cancelPass: (id: string) => this.post<{ success: boolean }>(`/host/pass/${id}/cancel`, {}),
 
+    /** Collab lives: share one queue with other hosts and split its money */
+    collabState: () => this.get<import("@platform/types").CollabState>("/host/collab"),
+    collabTargets: (q: string) =>
+      this.get<import("@platform/types").CollabTarget[]>(`/host/collab/targets?q=${encodeURIComponent(q)}`),
+    startCollab: (split: import("@platform/types").CollabSplitInput) =>
+      this.post<import("@platform/types").CollabState>("/host/collab", split),
+    updateCollabSplit: (id: string, split: import("@platform/types").CollabSplitInput) =>
+      this.put<import("@platform/types").CollabState>(`/host/collab/${id}/split`, split),
+    acceptCollab: (id: string) => this.post<import("@platform/types").CollabState>(`/host/collab/${id}/accept`, {}),
+    declineCollab: (id: string) => this.post<import("@platform/types").CollabState>(`/host/collab/${id}/decline`, {}),
+    leaveCollab: (id: string) => this.post<import("@platform/types").CollabState>(`/host/collab/${id}/leave`, {}),
+    endCollab: (id: string) => this.post<import("@platform/types").CollabState>(`/host/collab/${id}/end`, {}),
+
     /** Stream Deck control keys */
     controlKeys: () => this.get<import("@platform/types").ControlKeySummary[]>("/host/control-keys"),
     createControlKey: (label?: string) =>

@@ -23,6 +23,7 @@ import {
   X,
   AlertTriangle,
   ArrowRightLeft,
+  Handshake,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useLiveSocket, type ReconcileKind } from "@/hooks/useLiveSocket";
@@ -43,6 +44,7 @@ import { StatusStrip } from "./StatusStrip";
 import { CommandPalette, playerCommand, useHostShortcuts, type Command } from "./CommandPalette";
 import { PreShowCheck, ShowPresetPicker, type GoLiveChoices } from "./GoLiveExtras";
 import { IncomingPasses, PassQueueDialog, usePassState } from "./PassQueue";
+import { CollabDialog, CollabInvites, CollabStrip, useCollabState } from "./CollabLive";
 import { LiveModule, withPending, type PendingChange } from "./LiveModule";
 import { HostChecklist } from "./HostChecklist";
 
@@ -240,6 +242,7 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
   }, []);
   const [showGoLive, setShowGoLive] = React.useState(false);
   const [showPass, setShowPass] = React.useState(false);
+  const [showCollab, setShowCollab] = React.useState(false);
   // Changes shown straight away while the server confirms them
   const [pending, setPending] = React.useState<Record<string, PendingChange>>({});
   const markPending = (id: string, change: PendingChange | null) =>
@@ -259,6 +262,7 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
         : "hidden"
       : `${phonePanel === (part === "side" ? "more" : part) ? "" : "hidden"} lg:block`;
   const passes = usePassState();
+  const collab = useCollabState();
   const [ending, setEnding] = React.useState(false);
   const [supporters, setSupporters] = React.useState<HostTopSupportersResponse | null>(null);
   const loadSupporters = React.useCallback(() => {
@@ -651,6 +655,15 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
         onGoLive={() => setShowGoLive(true)}
       />
 
+      <CollabInvites
+        state={collab.state}
+        onChanged={(next, text) => {
+          collab.put(next);
+          setNotice({ tone: "info", text });
+        }}
+      />
+      <CollabStrip state={collab.state} onOpen={() => setShowCollab(true)} />
+
       <IncomingPasses
         state={passes.state}
         isLive={isLive}
@@ -864,6 +877,9 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
         <BarButton onClick={() => setShowPass(true)} icon={<ArrowRightLeft className="h-4 w-4" />}>
           Pass queue
         </BarButton>
+        <BarButton onClick={() => setShowCollab(true)} icon={<Handshake className="h-4 w-4" />}>
+          Collab
+        </BarButton>
         <BarButton onClick={() => setSettingsTab("schedule")} icon={<CalendarClock className="h-4 w-4" />}>
           Schedule
         </BarButton>
@@ -978,6 +994,17 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
         />
       )}
 
+      {showCollab && (
+        <CollabDialog
+          state={collab.state}
+          isLive={isLive}
+          onClose={() => setShowCollab(false)}
+          onChanged={(next, text) => {
+            collab.put(next);
+            if (text) setNotice({ tone: "info", text });
+          }}
+        />
+      )}
       {showPass && (
         <PassQueueDialog
           state={passes.state}

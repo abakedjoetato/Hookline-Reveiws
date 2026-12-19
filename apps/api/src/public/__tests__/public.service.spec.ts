@@ -56,6 +56,7 @@ describe("PublicService", () => {
     hostProfile: { findUnique: vi.fn() },
     hostSlugHistory: { findFirst: vi.fn() },
     liveSession: { findFirst: vi.fn(), findMany: vi.fn() },
+    collabMember: { findFirst: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) },
     hostPayoutAccount: { findFirst: vi.fn().mockResolvedValue({ chargesEnabled: true }) },
     queueEntry: { findUnique: vi.fn(), findFirst: vi.fn() },
     battle: { findFirst: vi.fn().mockResolvedValue(null) },

@@ -48,6 +48,7 @@ export class HostEarningsService {
       include: {
         payment: {
           select: {
+            hostAllocationCents: true,
             refunds: { where: { status: "SUCCEEDED" }, select: { hostReversalAmountCents: true } },
           },
         },
@@ -55,7 +56,13 @@ export class HostEarningsService {
       orderBy: { allocatedAt: "asc" },
     });
     return earnings.map((e) => {
-      const refundedHostCents = e.payment.refunds.reduce((sum, r) => sum + r.hostReversalAmountCents, 0);
+      const paymentRefunded = e.payment.refunds.reduce((sum, r) => sum + r.hostReversalAmountCents, 0);
+      // In a collab live each host earned a part of the host share, so a refund takes the same part back
+      const fullShare = e.payment.hostAllocationCents;
+      const refundedHostCents =
+        fullShare > 0 && e.hostShareCents < fullShare
+          ? Math.round((paymentRefunded * e.hostShareCents) / fullShare)
+          : paymentRefunded;
       return {
         liveSessionId: e.liveSessionId,
         allocatedAt: e.allocatedAt,
