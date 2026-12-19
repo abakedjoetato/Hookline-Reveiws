@@ -336,6 +336,40 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     });
   };
 
+  /** Skip or remove several waiting songs, one after another */
+  const bulk = async (action: "skip" | "remove", entries: HostQueueEntry[]) => {
+    if (!sessionId || entries.length === 0) return;
+    const verb = action === "skip" ? "Skip" : "Remove";
+    const n = `${entries.length} song${entries.length === 1 ? "" : "s"}`;
+    const ok = await ask({
+      title: `${verb} ${n}?`,
+      body: "They go to history, and you can put any of them back from there.",
+      confirmLabel: `${verb} ${n}`,
+      danger: action === "remove",
+    });
+    if (!ok) return;
+    setBusyKey(`bulk:${action}`);
+    let done = 0;
+    let failed = 0;
+    for (const e of entries) {
+      try {
+        if (action === "skip") await api.liveSessions.skipQueueEntry(sessionId, e.id);
+        else await api.liveSessions.removeQueueEntry(sessionId, e.id);
+        done++;
+      } catch {
+        failed++;
+      }
+    }
+    setBusyKey(null);
+    bump();
+    setNotice({
+      tone: failed ? "error" : "info",
+      text: `${action === "skip" ? "Skipped" : "Removed"} ${done} song${done === 1 ? "" : "s"}${
+        failed ? `; ${failed} couldn't be changed (they may have moved or been played)` : ""
+      }. You can put any of them back from History.`,
+    });
+  };
+
   const freeSkip = async () => {
     if (!sessionId) return;
     setBusyKey("free-skip");
@@ -628,6 +662,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             freeSkipReady={Boolean(station.hostSettings?.freeSkipTierId)}
             onOpenFreeSkipSettings={() => setShowSkips(true)}
             onClearHistory={clearHistory}
+            onBulk={isLive ? bulk : undefined}
             cardSize={layout.cardSize}
             onCardSizeChange={layout.setCardSize}
             onResetWidths={widthsCustom ? layout.resetWidths : undefined}
