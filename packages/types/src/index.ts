@@ -2725,3 +2725,25 @@ export interface AdminAiMusicStatus {
   backCheckOn: boolean;
   lastCheckedAt: string | null;
 }
+
+// ---------------------------------------------------------------- live activity
+
+/** One thing that happened in a live, for the host's Activity tab and the moderators' log */
+export interface LiveActivityItem {
+  sequence: number;
+  /** SUBMIT, TIER_UPGRADE, SONG_CHANGED, PLAY, PLAYED, SKIP, REMOVE, ADMIN_REMOVE, MAKE_NEXT, BACK_TO_QUEUE, REQUEUED, TIER_CHANGED, REORDERED */
+  type: string;
+  at: string;
+  entryId: string;
+  songName: string;
+  artistName: string | null;
+  submitterName: string | null;
+  /** Who did it */
+  actor: "host" | "moderator" | "artist" | "system" | "someone";
+  actorName: string | null;
+}
+
+export interface LiveActivityResponse {
+  items: LiveActivityItem[];
+  hasMore: boolean;
+}

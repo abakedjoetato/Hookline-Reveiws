@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
 import { tierHex } from "@/lib/overlay-styles";
 import { useConfirm } from "@/providers/ConfirmProvider";
+import { ActivityFeed } from "@/components/host-console/ActivityFeed";
 
 const POLL_MS = 5000;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -114,7 +115,7 @@ export default function ModQueuePage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5 pb-12">
+    <div className="mx-auto w-full max-w-6xl space-y-5 pb-12">
       <div>
         <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-400">
           <ShieldCheck className="h-3.5 w-3.5" /> Moderator
@@ -139,7 +140,8 @@ export default function ModQueuePage() {
       {!data ? (
         !error && <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
       ) : data.isLive ? (
-        <>
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <div className="space-y-5 min-w-0">
           <section aria-label="In the player">
             <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
               <Radio className="h-3.5 w-3.5 text-rose-400" /> In the player
@@ -158,7 +160,17 @@ export default function ModQueuePage() {
               </ol>
             )}
           </section>
-        </>
+        </div>
+          <section aria-label="Action log" className="rounded-xl border glass overflow-hidden lg:sticky lg:top-4">
+            <h2 className="px-4 pt-3 text-xs font-bold uppercase tracking-wider text-zinc-400">Action log</h2>
+            <p className="px-4 pb-1 text-[11px] text-zinc-400">What happened this live. Moderators shows what each moderator did.</p>
+            <ActivityFeed
+              viewer="moderator"
+              refreshKey={`${data.current?.id ?? ""}|${data.waiting.map((w) => w.id).join(",")}`}
+              load={(before) => api.mod.activity(slug, before)}
+            />
+          </section>
+        </div>
       ) : null}
     </div>
   );

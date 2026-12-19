@@ -37,6 +37,7 @@ import { MAX_PICKS_PER_LIVE } from "@platform/types";
 import { SHOW_AI_FLAGS_KEY, type AiMusicFlagName } from "@platform/validation";
 import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
 import { appendQueueEvent } from "./queue-events";
+import { liveActivity } from "./live-activity";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
 import { waitingCountsByStation } from "./queue-counts";
 import { autoEndsAt } from "./idle-end";
@@ -1218,6 +1219,14 @@ export class LiveSessionsService {
     }
   }
 
+  /** What happened in a live (host only), newest first */
+  async getActivity(userId: string, id: string, before?: number) {
+    const session = await this.prisma.liveSession.findUnique({ where: { id }, select: { hostId: true } });
+    if (!session) throw new NotFoundException("Live session not found");
+    if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+    return liveActivity(this.prisma, id, { before });
+  }
+
   /** The queue entry in the player right now, if any */
   async currentEntryId(id: string): Promise<string | null> {
     const row = await this.prisma.liveSession.findUnique({ where: { id }, select: { currentQueueEntryId: true } });
@@ -1539,6 +1548,8 @@ export class LiveSessionsService {
     id: string,
     entryId: string,
     expectedQueueRevision: number,
+    /** Who pressed it, when not the host (a moderator), for the action log */
+    actorId?: string,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const lockedSessions = await tx.$queryRaw<any[]>`
@@ -1613,7 +1624,7 @@ export class LiveSessionsService {
         });
       }
 
-      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: userId, eventType: "MAKE_NEXT", newState: QueueStatus.QUEUED });
+      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: actorId ?? userId, eventType: "MAKE_NEXT", newState: QueueStatus.QUEUED });
       await tx.liveSession.update({
         where: { id, queueRevision: expectedQueueRevision },
         data: { queueRevision: { increment: 1 } },
@@ -2167,6 +2178,8 @@ export class LiveSessionsService {
     id: string,
     entryId: string,
     expectedQueueRevision?: number,
+    /** Who pressed it, when not the host (a moderator), for the action log */
+    actorId?: string,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const lockedSessions = await tx.$queryRaw<any[]>`
@@ -2197,7 +2210,7 @@ export class LiveSessionsService {
         },
       });
 
-      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: userId, eventType: "REMOVE", newState: QueueStatus.REMOVED });
+      await appendQueueEvent(tx, { queueEntryId: entryId, liveSessionId: id, actingUserId: actorId ?? userId, eventType: "REMOVE", newState: QueueStatus.REMOVED });
       await tx.submission.update({
         where: { id: entry.submissionId },
         data: { currentQueueStatus: QueueStatus.REMOVED },

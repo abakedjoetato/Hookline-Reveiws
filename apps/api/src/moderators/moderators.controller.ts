@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
@@ -54,6 +54,17 @@ export class ModController {
   @Get("stations/:slug/queue")
   queue(@Req() req: RequestWithUser, @Param("slug") slug: string) {
     return this.mods.queue(slug, req.user.id);
+  }
+
+  /** What happened in the live; ?mods=1 shows only moderators' actions */
+  @Get("stations/:slug/activity")
+  activity(
+    @Req() req: RequestWithUser,
+    @Param("slug") slug: string,
+    @Query("mods") mods?: string,
+    @Query("before") before?: string,
+  ) {
+    return this.mods.activity(slug, req.user.id, mods === "1", before === undefined ? undefined : Number(before));
   }
 
   @Post("stations/:slug/queue/:entryId/remove")

@@ -725,6 +725,8 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             history={queue.data?.history ?? []}
             supporters={supporters}
             onSupportersChanged={loadSupporters}
+            activitySessionId={queueSessionId}
+            activityKey={queue.data?.queueRevision}
           />
         </div>
       </div>

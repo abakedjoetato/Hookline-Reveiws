@@ -162,6 +162,16 @@ export class LiveSessionsController {
     return this.liveSessionsService.getEntryListen(req.user.id, id, entryId);
   }
 
+  /** Host: what happened in the live, newest first; ?before=<sequence> for older */
+  @Get(":id/activity")
+  async getActivity(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query("before") before?: string,
+  ) {
+    return this.liveSessionsService.getActivity(req.user.id, id, before === undefined ? undefined : Number(before));
+  }
+
   /** Host: where the live stands and the queue changes since ?after=<sequence> */
   @Get(":id/sync")
   async getSync(
