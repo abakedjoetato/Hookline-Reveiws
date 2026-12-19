@@ -13,6 +13,7 @@ export default function AccountSettingsPage() {
     soundEffects: true,
     themeMode: "dark",
     showInSupporterLists: true,
+    songAlerts: true,
   });
   const [, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -87,6 +88,22 @@ export default function AccountSettingsPage() {
             <Bell className="h-4 w-4 text-violet-400" />
             <h2 className="font-bold text-sm text-zinc-100">Notification Alerts</h2>
           </div>
+
+          <label className="flex items-start justify-between gap-4 cursor-pointer">
+            <div>
+              <span className="text-xs font-semibold text-zinc-200 block">Song alerts in the bell</span>
+              <span className="text-[11px] text-zinc-400 block mt-0.5">
+                A note in the bell when your song is up next, playing, played or skipped. Some hosts turn these off for their station.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              id="pref-song-alerts"
+              checked={preferences.songAlerts}
+              onChange={(e) => setPreferences({ ...preferences, songAlerts: e.target.checked })}
+              className="mt-1 h-4 w-4 rounded border-zinc-700 bg-zinc-950 text-violet-600 focus:ring-violet-500"
+            />
+          </label>
 
           <label className="flex items-start justify-between gap-4 cursor-pointer">
             <div>

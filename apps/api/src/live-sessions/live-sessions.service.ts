@@ -1218,6 +1218,12 @@ export class LiveSessionsService {
     }
   }
 
+  /** The queue entry in the player right now, if any */
+  async currentEntryId(id: string): Promise<string | null> {
+    const row = await this.prisma.liveSession.findUnique({ where: { id }, select: { currentQueueEntryId: true } });
+    return row?.currentQueueEntryId ?? null;
+  }
+
   async playNext(userId: string, id: string, expectedQueueRevision: number) {
     return this.prisma.$transaction(async (tx) => {
       const lockedSessions = await tx.$queryRaw<any[]>`

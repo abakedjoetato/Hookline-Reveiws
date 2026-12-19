@@ -993,6 +993,8 @@ export interface UserPreferencesDto {
   themeMode: "dark" | "system";
   /** Appear in hosts' public "Top supporters" lists (on unless the user opts out) */
   showInSupporterLists: boolean;
+  /** Bell alerts when my song is up next, playing, played or skipped (on unless turned off) */
+  songAlerts: boolean;
 }
 
 // ============================================================================
@@ -1107,6 +1109,8 @@ export interface HostStationSettings {
   showTopSupporters: boolean;
   /** Show the private AI music flags in the console (off by default) */
   showAiFlags: boolean;
+  /** Send artists bell alerts when their song is up next, playing, played or skipped (on by default) */
+  songAlerts: boolean;
   /** Most songs waiting at once, per line (null = no cap) */
   queueCaps: QueueCaps;
 }
@@ -2364,7 +2368,13 @@ export interface FollowStatus {
   followerCount: number;
 }
 
-export type NotificationKind = "WENT_LIVE" | "SCHEDULE_REMINDER";
+export type NotificationKind =
+  | "WENT_LIVE"
+  | "SCHEDULE_REMINDER"
+  | "SONG_UP_NEXT"
+  | "SONG_PLAYING"
+  | "SONG_PLAYED"
+  | "SONG_SKIPPED";
 
 export interface AppNotification {
   id: string;

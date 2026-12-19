@@ -53,6 +53,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   freeSkipTierId: null,
   showTopSupporters: true,
   showAiFlags: false,
+  songAlerts: true,
   queueCaps: { freeLine: null, tiers: {} },
 };
 
@@ -165,6 +166,7 @@ function SettingsForm({
     ...initial,
     liveTitle: initial.liveTitle ?? "",
     showAiFlags: initial.showAiFlags ?? false,
+    songAlerts: initial.songAlerts ?? true,
   });
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
@@ -191,6 +193,7 @@ function SettingsForm({
         repeatsAllowed: form.repeatsAllowed,
         duplicateTracksAllowed: form.duplicateTracksAllowed,
         showAiFlags: form.showAiFlags,
+        songAlerts: form.songAlerts,
       };
     } else if (tab === "submission") {
       payload = {
@@ -339,6 +342,12 @@ function SettingsForm({
               onChange={(v) => set("showAiFlags", v)}
               label="Show AI music flags"
               hint="Each uploaded song is checked once and marked Human, AI Generated, AI Vocal or AI Instrumental in your queue, history and player. Only you see these. Songs sent as links aren't checked and show a blue Link tag."
+            />
+            <Toggle
+              checked={form.songAlerts}
+              onChange={(v) => set("songAlerts", v)}
+              label="Send artists song alerts"
+              hint="Artists get a note in their bell when their song is up next, playing, played or skipped. Each artist can also turn these off for themselves."
             />
           </div>
         </>

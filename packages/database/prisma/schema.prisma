@@ -2414,6 +2414,10 @@ model StationFollow {
 enum NotificationKind {
   WENT_LIVE
   SCHEDULE_REMINDER
+  SONG_UP_NEXT
+  SONG_PLAYING
+  SONG_PLAYED
+  SONG_SKIPPED
 }
 
 /// In-app notifications (the bell in the top bar)
@@ -2425,11 +2429,13 @@ model UserNotification {
   title     String           @db.VarChar(120)
   body      String           @db.VarChar(240)
   url       String           @db.VarChar(240)
+  refId     String?          @db.Uuid // The queue entry a song alert is about (sent once each)
   readAt    DateTime?
   createdAt DateTime         @default(now())
 
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, kind, refId])
   @@index([userId, createdAt])
   @@map("user_notifications")
 }

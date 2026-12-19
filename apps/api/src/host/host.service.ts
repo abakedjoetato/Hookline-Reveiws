@@ -18,6 +18,7 @@ import {
   slugifyHostname,
   MAX_ACTIVE_PRIORITY_TIERS,
   SHOW_AI_FLAGS_KEY,
+  SONG_ALERTS_KEY,
 } from "@platform/validation";
 import type {
   CreateHostApplicationInput,
@@ -1067,6 +1068,7 @@ export class HostService {
       freeSkipTierId: await this.freeSkipTierId(station.id),
       showTopSupporters: await supportersShownPublicly(this.prisma, station.id),
       showAiFlags: await this.aiFlagsShown(station.id),
+      songAlerts: await this.songAlertsOn(station.id),
       queueCaps: readQueueCaps(
         await this.prisma.stationSetting.findMany({
           where: { stationId: station.id, key: { startsWith: "caps." } },
@@ -1091,6 +1093,14 @@ export class HostService {
       where: { stationId_key: { stationId, key: SHOW_AI_FLAGS_KEY } },
     });
     return row?.value === "true";
+  }
+
+  /** Whether artists get bell alerts about their songs (on unless the host turns them off) */
+  private async songAlertsOn(stationId: string): Promise<boolean> {
+    const row = await this.prisma.stationSetting.findUnique({
+      where: { stationId_key: { stationId, key: SONG_ALERTS_KEY } },
+    });
+    return row?.value !== "false";
   }
 
   private async freeSkipTierId(stationId: string): Promise<string | null> {
@@ -1214,6 +1224,16 @@ export class HostService {
       await this.prisma.stationSetting.upsert({
         where: { stationId_key: { stationId: station.id, key: SHOW_AI_FLAGS_KEY } },
         create: { id: generateUuidV7(), stationId: station.id, key: SHOW_AI_FLAGS_KEY, value },
+        update: { value },
+      });
+    }
+
+    // Artists' bell alerts: up next, playing, played, skipped
+    if (input.songAlerts !== undefined) {
+      const value = String(Boolean(input.songAlerts));
+      await this.prisma.stationSetting.upsert({
+        where: { stationId_key: { stationId: station.id, key: SONG_ALERTS_KEY } },
+        create: { id: generateUuidV7(), stationId: station.id, key: SONG_ALERTS_KEY, value },
         update: { value },
       });
     }

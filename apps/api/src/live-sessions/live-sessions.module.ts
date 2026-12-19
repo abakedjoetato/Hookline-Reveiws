@@ -6,6 +6,7 @@ import { LiveSessionsEventService } from "./live-sessions-event.service";
 import { LiveEventsBridge } from "./live-events-bridge";
 import { LiveSessionsCronService } from "./live-sessions-cron.service";
 import { QueueOrderingService } from "./queue-ordering/queue-ordering.service";
+import { SongAlertsService } from "./song-alerts.service";
 import { AuthProtectionModule } from "../auth/protection/auth-protection.module";
 import { AuthModule } from "../auth/auth.module";
 import { StorageModule } from "../storage/storage.module";
@@ -20,6 +21,7 @@ import { StorageModule } from "../storage/storage.module";
     LiveSessionsCronService,
     LiveSessionsService,
     QueueOrderingService,
+    SongAlertsService,
   ],
   exports: [LiveSessionsService, LiveSessionsEventService, QueueOrderingService],
 })
