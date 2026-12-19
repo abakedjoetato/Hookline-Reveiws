@@ -16,6 +16,7 @@ import { Check, Loader2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { HostPriorityTierManager } from "@/components/HostPriorityTierManager";
 import { ImageUpload, imageUrlForKey, pictureTarget } from "@/components/ImageUpload";
+import { ControlKeysPanel } from "./ControlKeysPanel";
 
 export type SettingsTab = "general" | "submission" | "tiers" | "limits" | "visibility" | "golive" | "schedule" | "moderators" | "blocked";
 
@@ -361,6 +362,7 @@ function SettingsForm({
               label="Take songs without an account"
               hint="People can send a song link to your free line with just their name and email, after a quick human check. No uploads and no paid priority for guests. Your per-person limits apply to each email, and guests show as (guest) in your queue."
             />
+            <ControlKeysPanel />
           </div>
         </>
       )}

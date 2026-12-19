@@ -23,6 +23,6 @@ import { StorageModule } from "../storage/storage.module";
     QueueOrderingService,
     SongAlertsService,
   ],
-  exports: [LiveSessionsService, LiveSessionsEventService, QueueOrderingService],
+  exports: [LiveSessionsService, LiveSessionsEventService, QueueOrderingService, SongAlertsService],
 })
 export class LiveSessionsModule {}

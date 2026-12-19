@@ -2826,3 +2826,31 @@ export interface QueuePassState {
   outgoing: QueuePassSummary | null;
   incoming: QueuePassSummary[];
 }
+
+// ---------------------------------------------------------------- control keys (Stream Deck)
+
+export type ControlAction = "next" | "played" | "skip" | "toggle-submissions" | "toggle-free-line";
+
+export interface ControlKeySummary {
+  id: string;
+  label: string;
+  lastFour: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** Returned once, when a key is made: the key itself is never shown again */
+export interface NewControlKey {
+  id: string;
+  key: string;
+  label: string;
+}
+
+/** What a Stream Deck shows on its buttons */
+export interface ControlStatus {
+  live: boolean;
+  waiting: number;
+  nowPlaying: string | null;
+  submissionsOpen: boolean;
+  freeLineOpen: boolean;
+}

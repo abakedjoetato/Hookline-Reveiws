@@ -740,6 +740,12 @@ export class ApiClient {
     declinePass: (id: string) => this.post<{ success: boolean }>(`/host/pass/${id}/decline`, {}),
     cancelPass: (id: string) => this.post<{ success: boolean }>(`/host/pass/${id}/cancel`, {}),
 
+    /** Stream Deck control keys */
+    controlKeys: () => this.get<import("@platform/types").ControlKeySummary[]>("/host/control-keys"),
+    createControlKey: (label?: string) =>
+      this.post<import("@platform/types").NewControlKey>("/host/control-keys", { label }),
+    revokeControlKey: (id: string) => this.delete<{ success: boolean }>(`/host/control-keys/${id}`),
+
     /** Saved Go Live presets */
     getShowPresets: () =>
       this.get<import("@platform/types").ShowPresetsResponse>("/host/station/presets"),

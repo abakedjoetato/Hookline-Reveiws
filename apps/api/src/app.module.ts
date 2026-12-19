@@ -9,6 +9,7 @@ import { BadgesModule } from "./badges/badges.service";
 import { FollowsModule } from "./follows/follows.controller";
 import { ModeratorsModule } from "./moderators/moderators.controller";
 import { GuestSubmitModule } from "./guest-submit/guest-submit.module";
+import { ControlModule } from "./control/control.module";
 import { BattlesModule } from "./battles/battles.controller";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { HealthController } from "./health.controller";
@@ -44,6 +45,7 @@ import { PublicModule } from "./public/public.module";
     FollowsModule,
     ModeratorsModule,
     GuestSubmitModule,
+    ControlModule,
     BattlesModule,
     ConfigModule.forRoot({
       isGlobal: true,

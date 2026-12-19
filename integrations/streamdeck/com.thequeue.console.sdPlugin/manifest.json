@@ -1,0 +1,62 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "TheQueue",
+  "Version": "1.0.0.0",
+  "Author": "Emerald Entertainment",
+  "Description": "Run your TheQueue host console from Stream Deck: next song, mark played, skip, and open or close submissions and the free line.",
+  "Category": "TheQueue",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "URL": "https://thequeue.live",
+  "CodePath": "plugin/index.html",
+  "PropertyInspectorPath": "pi/index.html",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.0" },
+  "OS": [
+    { "Platform": "mac", "MinimumVersion": "10.15" },
+    { "Platform": "windows", "MinimumVersion": "10" }
+  ],
+  "Actions": [
+    {
+      "UUID": "live.thequeue.console.next",
+      "Name": "Next song",
+      "Tooltip": "Load the next song (shows how many are waiting)",
+      "Icon": "imgs/next",
+      "States": [{ "Image": "imgs/next", "TitleAlignment": "bottom" }]
+    },
+    {
+      "UUID": "live.thequeue.console.played",
+      "Name": "Mark played",
+      "Tooltip": "Mark the song in the player as played",
+      "Icon": "imgs/played",
+      "States": [{ "Image": "imgs/played", "TitleAlignment": "bottom" }]
+    },
+    {
+      "UUID": "live.thequeue.console.skip",
+      "Name": "Skip",
+      "Tooltip": "Skip the song in the player",
+      "Icon": "imgs/skip",
+      "States": [{ "Image": "imgs/skip", "TitleAlignment": "bottom" }]
+    },
+    {
+      "UUID": "live.thequeue.console.submissions",
+      "Name": "Submissions on/off",
+      "Tooltip": "Open or close submissions",
+      "Icon": "imgs/subs-on",
+      "States": [
+        { "Image": "imgs/subs-on", "Name": "Open", "TitleAlignment": "bottom" },
+        { "Image": "imgs/subs-off", "Name": "Closed", "TitleAlignment": "bottom" }
+      ]
+    },
+    {
+      "UUID": "live.thequeue.console.freeline",
+      "Name": "Free line on/off",
+      "Tooltip": "Open or close the free line",
+      "Icon": "imgs/free-on",
+      "States": [
+        { "Image": "imgs/free-on", "Name": "Open", "TitleAlignment": "bottom" },
+        { "Image": "imgs/free-off", "Name": "Closed", "TitleAlignment": "bottom" }
+      ]
+    }
+  ]
+}
