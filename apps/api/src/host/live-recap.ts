@@ -1,6 +1,7 @@
 import { NotFoundException } from "@nestjs/common";
 import { LiveSessionStatus, PrismaClient, QueueStatus } from "@platform/database";
 import type { LiveRecap, LiveRecapListItem } from "@platform/types";
+import { liveInsights } from "./host-insights";
 
 const PLAYED = [QueueStatus.MOVED_TO_HISTORY, QueueStatus.COMPLETED];
 const PAID = ["SETTLED", "PARTIALLY_REFUNDED"] as const;
@@ -78,7 +79,10 @@ export async function liveRecap(prisma: PrismaClient, stationId: string, liveSes
   ]);
 
   const artists = new Set(submissions.map((s) => s.submittingUserId));
+  // Extra numbers; the recap still shows if they can't be worked out
+  const insights = await liveInsights(prisma, stationId, { id: live.id, start, end }).catch(() => undefined);
   return {
+    insights,
     id: live.id,
     liveTitle: live.liveTitle,
     startedAt: start.toISOString(),

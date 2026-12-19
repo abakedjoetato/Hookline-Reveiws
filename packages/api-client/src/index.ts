@@ -731,6 +731,10 @@ export class ApiClient {
     getStation: () =>
       this.get<import("@platform/types").HostStationDetail>("/host/station"),
 
+    /** Your lives over the last N days (default 30), with totals and averages */
+    getInsights: (days?: number) =>
+      this.get<import("@platform/types").HostInsights>(`/host/insights${days ? `?days=${days}` : ""}`),
+
     /** Pass the queue: hosts live now who could take your free-line songs */
     passTargets: () => this.get<import("@platform/types").QueuePassTarget[]>("/host/pass/targets"),
     passState: () => this.get<import("@platform/types").QueuePassState>("/host/pass"),
