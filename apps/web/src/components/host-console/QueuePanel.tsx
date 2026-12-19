@@ -65,7 +65,22 @@ interface QueuePanelProps {
   onResetWidths?: () => void;
   /** Offline, showing the last live's queue and history: songs can be listened to, not loaded */
   offline?: boolean;
+  /** Skip or remove several waiting songs at once */
+  onBulk?: (action: "skip" | "remove", entries: HostQueueEntry[]) => void;
 }
+
+/** Quick views of Up next; the host's last pick is kept on this device */
+type QueueChip = "all" | "paid" | "free" | "boosted" | "notes" | "links" | "uploads";
+const CHIPS: { id: QueueChip; label: string; test: (e: HostQueueEntry) => boolean }[] = [
+  { id: "all", label: "All", test: () => true },
+  { id: "paid", label: "Paid", test: (e) => e.isPriority },
+  { id: "free", label: "Free line", test: (e) => !e.isPriority },
+  { id: "boosted", label: "Boosted", test: (e) => Boolean(e.boostedBy) },
+  { id: "notes", label: "With a note", test: (e) => Boolean(e.artistNote) },
+  { id: "links", label: "Links", test: (e) => Boolean(e.externalUrl) },
+  { id: "uploads", label: "Uploads", test: (e) => !e.externalUrl },
+];
+const CHIP_KEY = "thequeue.console.queueChip";
 
 export type ReorderIntent = "BEFORE" | "AFTER" | "TOP" | "BOTTOM";
 
@@ -93,12 +108,44 @@ export function QueuePanel({
   onCardSizeChange,
   onResetWidths,
   offline = false,
+  onBulk,
 }: QueuePanelProps) {
   // Drag and drop: songs move within their own tier only
   const [dragId, setDragId] = React.useState<string | null>(null);
   const [dropAt, setDropAt] = React.useState<{ id: string; pos: "before" | "after" } | null>(null);
   const [tab, setTab] = React.useState<"queue" | "history">("queue");
   const [filter, setFilter] = React.useState("");
+  const [chip, setChip] = React.useState<QueueChip>("all");
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(CHIP_KEY) as QueueChip | null;
+      if (saved && CHIPS.some((c) => c.id === saved)) setChip(saved);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  const pickChip = (id: QueueChip) => {
+    setChip(id);
+    try {
+      window.localStorage.setItem(CHIP_KEY, id);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  // Pick several songs to skip or remove at once
+  const [selecting, setSelecting] = React.useState(false);
+  const [picked, setPicked] = React.useState<Set<string>>(new Set());
+  const togglePick = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+  };
 
   // The loaded song stays at the top of the queue (marked "Now playing")
   // until the next one is loaded; it then moves to history
@@ -112,13 +159,31 @@ export function QueuePanel({
   const source = tab === "queue" ? waiting : history;
 
   const q = filter.trim().toLowerCase();
-  const rows = q
-    ? source.filter((e) =>
+  const chipTest = tab === "queue" ? CHIPS.find((c) => c.id === chip)!.test : () => true;
+  const rows = source.filter(
+    (e) =>
+      chipTest(e) &&
+      (!q ||
         [e.songName, e.artistName, e.submitterName, e.tierName]
           .filter(Boolean)
-          .some((v) => String(v).toLowerCase().includes(q)),
-      )
-    : source;
+          .some((v) => String(v).toLowerCase().includes(q))),
+  );
+  // Rough wait before each waiting song: the lengths of the songs ahead of it
+  const waitBefore = React.useMemo(() => {
+    const m = new Map<string, number>();
+    let t = 0;
+    for (const e of waiting) {
+      m.set(e.id, t);
+      t += e.durationSeconds || 0;
+    }
+    return m;
+  }, [waiting]);
+  const groupCounts = React.useMemo(() => {
+    const m = new Map<number, number>();
+    for (const e of rows) m.set(e.priorityRank, (m.get(e.priorityRank) ?? 0) + 1);
+    return m;
+  }, [rows]);
+  const pickedEntries = waiting.filter((e) => picked.has(e.id));
 
   return (
     <section className="flex flex-col min-h-0 h-full bg-zinc-950/60" aria-label="Queue">
@@ -200,6 +265,39 @@ export function QueuePanel({
             className="w-full h-9 pl-9 pr-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-violet-500"
           />
         </label>
+        {tab === "queue" && (isLive || waiting.length > 0) && (
+          <div className="mt-2 flex items-center gap-1.5 flex-wrap" role="group" aria-label="Show">
+            {CHIPS.map((c) => {
+              const n = c.id === "all" ? waiting.length : waiting.filter(c.test).length;
+              if (c.id !== "all" && n === 0 && chip !== c.id) return null;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={chip === c.id}
+                  onClick={() => pickChip(c.id)}
+                  className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold border ${
+                    chip === c.id ? "border-violet-500 bg-violet-500/20 text-violet-100" : "border-zinc-700 text-zinc-300 hover:border-zinc-500"
+                  }`}
+                >
+                  {c.label} <span className="tabular-nums text-zinc-400">{n}</span>
+                </button>
+              );
+            })}
+            {onBulk && isLive && waiting.length > 1 && (
+              <button
+                type="button"
+                aria-pressed={selecting}
+                onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                className={`ml-auto inline-flex items-center h-7 px-2.5 rounded-full text-[11px] font-semibold border ${
+                  selecting ? "border-violet-500 bg-violet-500/20 text-violet-100" : "border-zinc-700 text-zinc-300 hover:border-zinc-500"
+                }`}
+              >
+                {selecting ? "Done selecting" : "Select"}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* List */}
@@ -239,6 +337,30 @@ export function QueuePanel({
           {tab === "queue" && playing && !q && <NowPlayingRow entry={playing} size={cardSize} />}
           {rows.map((entry, index) =>
             tab === "queue" ? (
+              <React.Fragment key={entry.id}>
+              {(index === 0 || rows[index - 1].priorityRank !== entry.priorityRank) && (
+                <div className="flex items-center gap-2 pt-2 pb-1 first:pt-0 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  <span className="truncate">{entry.isPriority ? entry.tierName : "Free line"}</span>
+                  <span className="font-semibold normal-case tracking-normal text-zinc-500">
+                    {groupCounts.get(entry.priorityRank) ?? 0} song{(groupCounts.get(entry.priorityRank) ?? 0) === 1 ? "" : "s"}
+                    {(waitBefore.get(entry.id) ?? 0) > 0 ? ` · starts in about ${formatDuration(waitBefore.get(entry.id))}` : " · up first"}
+                  </span>
+                  <span className="h-px flex-1 bg-zinc-800" />
+                </div>
+              )}
+              <div className={selecting ? "flex items-stretch gap-2" : undefined}>
+              {selecting && (
+                <label className="flex items-center px-1 cursor-pointer">
+                  <span className="sr-only">Select {entry.songName}</span>
+                  <input
+                    type="checkbox"
+                    checked={picked.has(entry.id)}
+                    onChange={() => togglePick(entry.id)}
+                    className="h-5 w-5 rounded border-zinc-600 bg-zinc-900 accent-violet-500"
+                  />
+                </label>
+              )}
+              <div className={selecting ? "min-w-0 flex-1" : undefined}>
               <QueueRow
                 key={entry.id}
                 entry={entry}
@@ -285,6 +407,9 @@ export function QueuePanel({
                     : undefined
                 }
               />
+              </div>
+              </div>
+              </React.Fragment>
             ) : (
               <HistoryRow key={entry.id} entry={entry} size={cardSize} isLive={isLive} offline={offline} busyKey={busyKey} onAction={onAction} />
             ),
@@ -292,6 +417,41 @@ export function QueuePanel({
           </>
         )}
       </div>
+      {selecting && onBulk && (
+        <div className="flex items-center gap-2 border-t border-zinc-800 bg-zinc-900/90 px-3 py-2">
+          <span className="text-xs text-zinc-300 tabular-nums">{pickedEntries.length} selected</span>
+          <button
+            type="button"
+            onClick={() => setPicked(new Set(rows.map((e) => e.id)))}
+            className="h-8 px-2 rounded-md text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
+          >
+            Select all shown
+          </button>
+          <span className="flex-1" />
+          <button
+            type="button"
+            disabled={pickedEntries.length === 0}
+            onClick={() => {
+              onBulk("skip", pickedEntries);
+              stopSelecting();
+            }}
+            className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-amber-500/15 border border-amber-500/40 text-xs font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
+          >
+            <SkipForward className="h-3.5 w-3.5" /> Skip
+          </button>
+          <button
+            type="button"
+            disabled={pickedEntries.length === 0}
+            onClick={() => {
+              onBulk("remove", pickedEntries);
+              stopSelecting();
+            }}
+            className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-rose-500/15 border border-rose-500/40 text-xs font-bold text-rose-200 hover:bg-rose-500/25 disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Remove
+          </button>
+        </div>
+      )}
     </section>
   );
 }
