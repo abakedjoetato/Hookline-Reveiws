@@ -6,6 +6,7 @@ import { ImagesService } from "../storage/images.service";
 import type { StorageService } from "../storage/storage.interface";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { RequestWithUser } from "../auth/interfaces/request-with-user.interface";
+import { artKeyFromToken } from "../common/art-link";
 
 /**
  * Unauthenticated endpoints (no SessionGuard): /api/v1/theme/public,
@@ -91,6 +92,18 @@ export class PublicController {
     const key = await this.publicService.overlayArtworkKey(hostname, entryId);
     if (!key) throw new NotFoundException("No artwork");
     await sendStoredFile(res, this.publicService.store, key, "public, max-age=60");
+  }
+
+  /**
+   * A song's artwork by its lasting address (see common/art-link). The token
+   * names one stored file, which never changes, so browsers keep it for good
+   * and the host's queue and player never reload or lose it.
+   */
+  @Get("media/art/:token")
+  async getSongArt(@Param("token") token: string, @Res() res: Response) {
+    const key = artKeyFromToken(token);
+    if (!key) throw new NotFoundException("Artwork not found");
+    await sendStoredFile(res, this.publicService.store, key, FOREVER);
   }
 
   /** Top-bar people search (?q=), up to 8 matches */

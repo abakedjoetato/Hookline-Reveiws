@@ -1,3 +1,4 @@
+import { artLink } from "../common/art-link";
 import { queuePositions } from "../live-sessions/queue-position";
 import { OWNERSHIP_INCLUDE, ownedSongsWhere, ownsSong } from "./song-ownership";
 import { appendQueueEvent } from "../live-sessions/queue-events";
@@ -1270,10 +1271,8 @@ export class SubmissionsService {
         const snapKey = sub.trackSnapshot?.artworkS3Key;
         // Only songs sent with artwork; the web copy once the worker has made it
         const key = snapKey ? pickArtworkKey(snapKey, trackArt.filter((a) => a.trackId === sub.sourceTrackId)) : null;
-        if (key) {
-          const url = await this.storage.createPresignedDownload(key, 60 * 60).catch(() => null);
-          if (url) artworkUrls.set(sub.id, url);
-        }
+        const url = artLink(key);
+        if (url) artworkUrls.set(sub.id, url);
       }
     }
 
