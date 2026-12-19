@@ -2661,3 +2661,19 @@ model QueuePass {
   @@index([fromStationId, status])
   @@map("queue_passes")
 }
+
+/// Keys a host's Stream Deck (or other button box) uses to press console buttons; only a hash is kept
+model HostControlKey {
+  id         String    @id @db.Uuid
+  stationId  String    @db.Uuid
+  userId     String    @db.Uuid
+  keyHash    String    @unique @db.VarChar(64)
+  lastFour   String    @db.VarChar(4)
+  label      String    @default("Stream Deck") @db.VarChar(40)
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([stationId])
+  @@map("host_control_keys")
+}

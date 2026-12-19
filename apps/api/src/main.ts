@@ -66,6 +66,16 @@ async function bootstrap() {
     (process.env.CORS_ALLOWED_ORIGINS || "http://localhost:3000").split(","),
   );
 
+  // Stream Deck buttons call /api/v1/control with a control key and no
+  // cookies, from the Stream Deck app (any origin). Nothing there reads cookies.
+  app.use("/api/v1/control", (req: any, res: any, next: () => void) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    if (req.method === "OPTIONS") return res.status(204).end();
+    next();
+  });
+
   app.enableCors({
     origin: allowedOrigins,
     credentials: true,
