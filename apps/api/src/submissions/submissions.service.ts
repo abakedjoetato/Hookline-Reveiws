@@ -825,14 +825,15 @@ export class SubmissionsService {
 
     let artistIdentityId: string | null = null;
     let artistName = track.songName || "Independent Artist";
-    // No artist chosen: your default artist, else the song's own artist
+    // No artist chosen: the artist the song is filed under in the library,
+    // else (new sends only) your default artist
     const fallback =
       chosenIdentity === undefined
-        ? (preferDefault
-            ? await this.prisma.artistIdentity.findFirst({ where: { userId, isDefault: true, deletedAt: null } })
-            : null) ??
-          (track.artistIdentityId && track.artistIdentity && !track.artistIdentity.deletedAt
+        ? (track.artistIdentityId && track.artistIdentity && !track.artistIdentity.deletedAt
             ? { id: track.artistIdentityId, artistName: track.artistIdentity.artistName }
+            : null) ??
+          (preferDefault
+            ? await this.prisma.artistIdentity.findFirst({ where: { userId, isDefault: true, deletedAt: null } })
             : null)
         : null;
     const artist = chosenIdentity ?? fallback;

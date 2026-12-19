@@ -5,7 +5,7 @@ import { detectTrackLink, trackLinkLabel } from "@platform/validation";
 import { PlatformIcon, TrackLinkChip } from "@/components/MusicLink";
 import { ImageUpload, trackArtworkTarget } from "@/components/ImageUpload";
 import { Badge, Button } from "@platform/ui";
-import { Play, Pause, Trash2, Clock, Activity, Globe, Lock, Loader2, ListChecks } from "lucide-react";
+import { Play, Pause, Trash2, Clock, Activity, Globe, Lock, Loader2, Pencil } from "lucide-react";
 import { SongDetailsDialog } from "@/components/SongDetailsDialog";
 import { TrackSummary } from "@platform/types";
 import { api } from "../lib/api";
@@ -292,11 +292,11 @@ export const TrackItem: React.FC<TrackItemProps> = ({
             e.stopPropagation();
             setDetailsOpen(true);
           }}
-          aria-label={`Start point and credits for ${track.songName}`}
-          title="Start point and credits"
+          aria-label={`Edit ${track.songName}`}
+          title="Edit name, artist, link, start point and credits"
           className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-white/5 rounded-lg transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
         >
-          <ListChecks className="h-4 w-4" />
+          <Pencil className="h-4 w-4" />
         </button>
         {/* Clicks inside the dialog shouldn't select the row behind it */}
         <span className="contents" onClick={(e) => e.stopPropagation()}>

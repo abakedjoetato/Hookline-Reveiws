@@ -150,6 +150,13 @@ export class UpdateTrackDto {
   @Max(3600)
   startAtSeconds?: number | null;
 
+  /** A new link for a link song (checked like adding one) */
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2048)
+  url?: string;
+
   /** Who made the song; replaces the whole list (checked in the service) */
   @IsOptional()
   @IsArray()

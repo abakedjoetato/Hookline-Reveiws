@@ -194,15 +194,11 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
 
   const handleTrackSelect = (track: TrackSummary, artists: ArtistIdentitySummary[] = identities) => {
     setSelectedTrack(track);
-    // Your default artist unless you pick another; then the song's own artist
+    // The artist the song is filed under in your library; else your default
+    // artist; else your first. You can still pick another before sending.
+    const ownId = track.artistIdentityId && artists.some((i) => i.id === track.artistIdentityId) ? track.artistIdentityId : null;
     const defaultId = artists.find((i) => i.isDefault)?.id;
-    if (defaultId) {
-      setSelectedArtistId(defaultId);
-    } else if (track.artistIdentityId && artists.some((i) => i.id === track.artistIdentityId)) {
-      setSelectedArtistId(track.artistIdentityId);
-    } else {
-      setSelectedArtistId(artists.length > 0 ? artists[0].id : "none");
-    }
+    setSelectedArtistId(ownId ?? defaultId ?? (artists.length > 0 ? artists[0].id : "none"));
   };
 
   /**
