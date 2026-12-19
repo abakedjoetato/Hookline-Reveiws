@@ -24,49 +24,117 @@ interface SidePanelProps {
 }
 
 export function SidePanel({ isLive, sessionId, stationSlug, history, supporters, onSupportersChanged }: SidePanelProps) {
+  // Tabs keep the rail short: the live's money and supporters, or the whole history
+  const [tab, setTab] = React.useState<"live" | "history">("live");
   return (
-    <aside className="flex flex-col min-h-0 h-full overflow-y-auto bg-zinc-950/60" aria-label="Session details">
-      {isLive && sessionId && (
-        <div className="p-3 border-b border-zinc-800">
-          <LiveEarningsCard liveSessionId={sessionId} />
-        </div>
-      )}
+    <aside className="flex flex-col min-h-0 h-full bg-zinc-950/60" aria-label="Session details">
+      <div role="tablist" aria-label="Session details" className="flex items-end gap-1 px-3 pt-3 border-b border-zinc-800 shrink-0">
+        <RailTab active={tab === "live"} onClick={() => setTab("live")} id="rail-live">
+          <HeartHandshake className="h-3.5 w-3.5" /> {isLive ? "This live" : "Station"}
+        </RailTab>
+        <RailTab active={tab === "history"} onClick={() => setTab("history")} id="rail-history">
+          <History className="h-3.5 w-3.5" /> History <span className="tabular-nums text-zinc-400">{history.length}</span>
+        </RailTab>
+      </div>
 
-      <Section icon={<History className="h-3.5 w-3.5 text-amber-400" />} title="Play history" count={history.length}>
-        {history.length === 0 ? (
-          <p className="px-4 pb-4 text-xs text-zinc-400">
-            {isLive ? "Played and skipped tracks appear here." : "Nothing played this broadcast."}
-          </p>
+      <div role="tabpanel" aria-labelledby={`rail-${tab}`} className="flex-1 min-h-0 overflow-y-auto">
+        {tab === "live" ? (
+          <>
+            {isLive && sessionId && (
+              <div className="p-3 border-b border-zinc-800">
+                <LiveEarningsCard liveSessionId={sessionId} />
+              </div>
+            )}
+            <Section icon={<HeartHandshake className="h-3.5 w-3.5 text-rose-400" />} title="Top supporters">
+              <TopSupporters data={supporters} onChanged={onSupportersChanged} />
+            </Section>
+            <OverlayQuickLink stationSlug={stationSlug} />
+          </>
         ) : (
-          <ul className="divide-y divide-zinc-800/70">
-            {history.slice(0, 8).map((e) => (
-              <li key={e.id} className="px-4 py-2.5 flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-zinc-200 truncate">{e.songName}</p>
-                  <p className="text-[11px] text-zinc-400 truncate">{e.artistName}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-[11px] text-zinc-400">{timeAgo(e.endedAt)}</p>
-                  <p
-                    className={`text-[11px] font-semibold ${
-                      isPlayed(e.status) ? "text-emerald-400" : e.status === "SKIPPED" ? "text-amber-400" : "text-zinc-400"
-                    }`}
-                  >
-                    {isPlayed(e.status) ? "Played" : e.status === "SKIPPED" ? "Skipped" : "Removed"}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <FullHistory history={history} isLive={isLive} />
         )}
-      </Section>
-
-      <Section icon={<HeartHandshake className="h-3.5 w-3.5 text-rose-400" />} title="Top supporters">
-        <TopSupporters data={supporters} onChanged={onSupportersChanged} />
-      </Section>
-
-      <OverlayQuickLink stationSlug={stationSlug} />
+      </div>
     </aside>
+  );
+}
+
+function RailTab({ active, onClick, id, children }: { active: boolean; onClick: () => void; id: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      id={id}
+      aria-selected={active}
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-t-lg text-xs font-semibold border-b-2 -mb-px ${
+        active ? "border-violet-500 text-zinc-100 bg-zinc-900/60" : "border-transparent text-zinc-400 hover:text-zinc-200"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Every song played, skipped or removed, newest first, with a search and counts */
+function FullHistory({ history, isLive }: { history: HostQueueEntry[]; isLive: boolean }) {
+  const [q, setQ] = React.useState("");
+  const words = q.trim().toLowerCase();
+  const rows = words
+    ? history.filter((e) => [e.songName, e.artistName, e.submitterName].some((v) => String(v ?? "").toLowerCase().includes(words)))
+    : history;
+  const played = history.filter((e) => isPlayed(e.status)).length;
+  const skipped = history.filter((e) => e.status === "SKIPPED").length;
+  if (history.length === 0) {
+    return (
+      <p className="px-4 py-6 text-xs text-zinc-400">
+        {isLive ? "Played and skipped tracks appear here." : "Nothing played this broadcast."}
+      </p>
+    );
+  }
+  return (
+    <div>
+      <div className="px-4 pt-3 pb-2 space-y-2">
+        <p className="text-xs text-zinc-400">
+          <span className="font-semibold text-emerald-400">{played} played</span> ·{" "}
+          <span className="font-semibold text-amber-400">{skipped} skipped</span> · {history.length - played - skipped} removed
+        </p>
+        <label className="block">
+          <span className="sr-only">Search history</span>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search history…"
+            className="w-full h-9 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-violet-500"
+          />
+        </label>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-4 pb-4 text-xs text-zinc-400">No matches.</p>
+      ) : (
+        <ul className="divide-y divide-zinc-800/70">
+          {rows.map((e) => (
+            <li key={e.id} className="px-4 py-2.5 flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-zinc-200 truncate">{e.songName}</p>
+                <p className="text-[11px] text-zinc-400 truncate">
+                  {e.artistName} · from {e.submitterName}
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <p className="text-[11px] text-zinc-400">{timeAgo(e.endedAt)}</p>
+                <p
+                  className={`text-[11px] font-semibold ${
+                    isPlayed(e.status) ? "text-emerald-400" : e.status === "SKIPPED" ? "text-amber-400" : "text-zinc-400"
+                  }`}
+                >
+                  {isPlayed(e.status) ? "Played" : e.status === "SKIPPED" ? "Skipped" : "Removed"}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
