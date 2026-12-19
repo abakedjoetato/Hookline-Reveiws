@@ -17,7 +17,9 @@ export type QueueChangeReason =
   | "reported"
   | "artwork-ready"
   | "ai-flag"
-  | "song-ready";
+  | "song-ready"
+  | "passed-in"
+  | "passed-out";
 
 @Injectable()
 export class LiveSessionsEventService {

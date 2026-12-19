@@ -26,7 +26,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "mods", label: "Moderators" },
 ];
 
-const IN_TYPES = new Set(["SUBMIT", "TIER_UPGRADE", "SONG_CHANGED", "REQUEUED"]);
+const IN_TYPES = new Set(["SUBMIT", "TIER_UPGRADE", "SONG_CHANGED", "REQUEUED", "PASSED_IN"]);
 const PLAYED_TYPES = new Set(["PLAY", "PLAYED", "SKIP"]);
 
 function look(type: string): { icon: React.ElementType; tone: string } {
@@ -88,6 +88,10 @@ export function activityText(item: LiveActivityItem) {
       return `${song} was moved to another line`;
     case "REORDERED":
       return `${song} was moved in the queue`;
+    case "PASSED_IN":
+      return `${song} was passed to you by another host`;
+    case "PASSED_OUT":
+      return `${song} was passed to another host`;
     default:
       return `${song} changed`;
   }

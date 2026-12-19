@@ -16,6 +16,8 @@ const SHOWN = new Set([
   "REQUEUED",
   "TIER_CHANGED",
   "REORDERED",
+  "PASSED_IN",
+  "PASSED_OUT",
 ]);
 
 /**

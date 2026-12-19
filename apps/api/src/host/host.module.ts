@@ -5,11 +5,12 @@ import { HostController } from "./host.controller";
 import { AdminHostApplicationsController } from "./admin-host-applications.controller";
 import { HostService } from "./host.service";
 import { HostEarningsService } from "./host-earnings.service";
+import { QueuePassService } from "./queue-pass.service";
 
 @Module({
   imports: [LiveSessionsModule, PaymentsModule],
   controllers: [HostController, AdminHostApplicationsController],
-  providers: [HostService, HostEarningsService],
+  providers: [HostService, HostEarningsService, QueuePassService],
   exports: [HostService, HostEarningsService],
 })
 export class HostModule {}
