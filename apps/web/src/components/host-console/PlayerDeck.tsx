@@ -408,6 +408,10 @@ export function PlayerDeck({
   };
 
   const link = media.externalUrl ? detectTrackLink(media.externalUrl) : null;
+  // YouTube and SoundCloud play whole songs in the panel with no sign-in.
+  // Spotify and Apple Music only play a 30-second preview unless the viewer
+  // is signed in, so those keep opening on their own site.
+  const embed = showDeck && track ? embedFor(link) : null;
   const hasNativeAudio = Boolean(media.audioUrl);
   const shownDuration = duration || track?.durationSeconds || 0;
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
@@ -437,6 +441,8 @@ export function PlayerDeck({
               <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
               </div>
+            ) : embed ? (
+              <EmbeddedPlayer key={embed.src} embed={embed} title={`${track?.songName ?? "Song"} on ${link?.label ?? "its site"}`} />
             ) : (
               <Artwork
                 url={media.artworkUrl}
@@ -505,7 +511,7 @@ export function PlayerDeck({
             )}
           </div>
 
-          {/* Link tracks: open on their own site */}
+          {/* Link tracks: open on their own site (also offered under an embedded player) */}
           {showDeck && track && link && (
             <a
               href={link.url}
@@ -769,7 +775,9 @@ export function PlayerDeck({
               )}
               {!hasNativeAudio && track && (
                 <p className="text-[11px] text-zinc-400 -mt-2">
-                  This is a link. It opens on {link?.label ?? "its own site"} in a new tab. Press the ✓ (Mark played) button when it's finished.
+                  {embed
+                    ? `This ${link?.label ?? "link"} song plays in the player above. Press the ✓ (Mark played) button when it's finished.`
+                    : `This is a link. It opens on ${link?.label ?? "its own site"} in a new tab. Press the ✓ (Mark played) button when it's finished.`}
                 </p>
               )}
             </div>
@@ -899,4 +907,38 @@ function creditLine(credits: { name: string; role: string }[]) {
     })
     .filter(Boolean)
     .join(" · ");
+}
+
+/** The in-panel player for a link song, when its site allows full plays */
+function embedFor(link: ReturnType<typeof detectTrackLink>): { src: string; kind: "video" | "audio" } | null {
+  if (!link?.embedUrl) return null;
+  if (link.platform === "YOUTUBE" || link.platform === "YOUTUBE_MUSIC") {
+    const id = link.externalId;
+    if (!/^[\w-]{6,20}$/.test(id)) return null;
+    return { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1`, kind: "video" };
+  }
+  if (link.platform === "SOUNDCLOUD" && link.embedUrl.startsWith("https://w.soundcloud.com/player/")) {
+    return { src: link.embedUrl, kind: "audio" };
+  }
+  return null;
+}
+
+function EmbeddedPlayer({ embed, title }: { embed: { src: string; kind: "video" | "audio" }; title: string }) {
+  return (
+    <div
+      className={`relative w-full max-w-[36rem] mx-auto overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/60 ${
+        embed.kind === "video" ? "aspect-video" : "h-[20rem]"
+      }`}
+    >
+      <iframe
+        src={embed.src}
+        title={title}
+        className="absolute inset-0 h-full w-full"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+        loading="lazy"
+      />
+    </div>
+  );
 }
