@@ -7,7 +7,8 @@ import { AlertPopup, UpNextList, WIDGET_KEYFRAMES } from "@/components/overlay/S
 import { useTheme } from "@/providers/ThemeProvider";
 import { OVERLAY_STYLES, type OverlayStyle } from "@/lib/overlay-styles";
 import type { HostQueueEntry, HostTopSupportersResponse } from "@platform/types";
-import { Check, ChevronDown, Copy, History, MonitorPlay, HeartHandshake, Loader2 } from "lucide-react";
+import { Activity, Check, ChevronDown, Copy, History, MonitorPlay, HeartHandshake, Loader2 } from "lucide-react";
+import { ActivityFeed } from "./ActivityFeed";
 import { api } from "@/lib/api";
 import { formatUsd } from "@/lib/money";
 import { LiveEarningsCard } from "@/components/LiveEarningsCard";
@@ -21,11 +22,24 @@ interface SidePanelProps {
   history: HostQueueEntry[];
   supporters: HostTopSupportersResponse | null;
   onSupportersChanged: () => void;
+  /** The live (or last live) the Activity tab reads; changes reload it */
+  activitySessionId?: string | null;
+  activityKey?: unknown;
 }
 
-export function SidePanel({ isLive, sessionId, stationSlug, history, supporters, onSupportersChanged }: SidePanelProps) {
-  // Tabs keep the rail short: the live's money and supporters, or the whole history
-  const [tab, setTab] = React.useState<"live" | "history">("live");
+export function SidePanel({
+  isLive,
+  sessionId,
+  stationSlug,
+  history,
+  supporters,
+  onSupportersChanged,
+  activitySessionId,
+  activityKey,
+}: SidePanelProps) {
+  // Tabs keep the rail short: the live's money and supporters, the whole history, or what happened
+  const [tab, setTab] = React.useState<"live" | "history" | "activity">("live");
+  const activityFor = activitySessionId ?? sessionId;
   return (
     <aside className="flex flex-col min-h-0 h-full bg-zinc-950/60" aria-label="Session details">
       <div role="tablist" aria-label="Session details" className="flex items-end gap-1 px-3 pt-3 border-b border-zinc-800 shrink-0">
@@ -35,6 +49,11 @@ export function SidePanel({ isLive, sessionId, stationSlug, history, supporters,
         <RailTab active={tab === "history"} onClick={() => setTab("history")} id="rail-history">
           <History className="h-3.5 w-3.5" /> History <span className="tabular-nums text-zinc-400">{history.length}</span>
         </RailTab>
+        {activityFor && (
+          <RailTab active={tab === "activity"} onClick={() => setTab("activity")} id="rail-activity">
+            <Activity className="h-3.5 w-3.5" /> Activity
+          </RailTab>
+        )}
       </div>
 
       <div role="tabpanel" aria-labelledby={`rail-${tab}`} className="flex-1 min-h-0 overflow-y-auto">
@@ -50,6 +69,13 @@ export function SidePanel({ isLive, sessionId, stationSlug, history, supporters,
             </Section>
             <OverlayQuickLink stationSlug={stationSlug} />
           </>
+        ) : tab === "activity" && activityFor ? (
+          <ActivityFeed
+            key={activityFor}
+            viewer="host"
+            refreshKey={activityKey}
+            load={(before) => api.liveSessions.getActivity(activityFor, before)}
+          />
         ) : (
           <FullHistory history={history} isLive={isLive} />
         )}

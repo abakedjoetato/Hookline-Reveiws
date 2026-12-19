@@ -2,12 +2,14 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { LiveSessionStatus, PrismaClient, StationStatus, generateUuidV7 } from "@platform/database";
 import type {
   HostQueueEntry,
+  LiveActivityResponse,
   ModQueueEntry,
   ModQueueResponse,
   ModeratedStation,
   StationModeratorSummary,
 } from "@platform/types";
 import { LiveSessionsService } from "../live-sessions/live-sessions.service";
+import { liveActivity } from "../live-sessions/live-activity";
 
 const ON_AIR = [LiveSessionStatus.LIVE, LiveSessionStatus.PAUSED];
 export const MAX_MODERATORS = 20;
@@ -139,7 +141,7 @@ export class ModeratorsService {
   async removeSong(slug: string, userId: string, entryId: string) {
     const { live, hostUserId, station } = await this.context(slug, userId);
     if (!live) throw new BadRequestException("The host isn't live");
-    const result = await this.liveSessions.removeQueueEntry(hostUserId, live.id, entryId);
+    const result = await this.liveSessions.removeQueueEntry(hostUserId, live.id, entryId, undefined, userId);
     this.logger.log(`Moderator ${userId} removed queue entry ${entryId} on ${station.slug}`);
     return result;
   }
@@ -148,9 +150,16 @@ export class ModeratorsService {
   async playNext(slug: string, userId: string, entryId: string) {
     const { live, hostUserId, station } = await this.context(slug, userId);
     if (!live) throw new BadRequestException("The host isn't live");
-    const result = await this.liveSessions.moveToNext(hostUserId, live.id, entryId, live.queueRevision);
+    const result = await this.liveSessions.moveToNext(hostUserId, live.id, entryId, live.queueRevision, userId);
     this.logger.log(`Moderator ${userId} moved queue entry ${entryId} up next on ${station.slug}`);
     return result;
+  }
+
+  /** What happened in the live, for the moderators' action log */
+  async activity(slug: string, userId: string, moderatorsOnly: boolean, before?: number): Promise<LiveActivityResponse> {
+    const { live } = await this.context(slug, userId);
+    if (!live) return { items: [], hasMore: false };
+    return liveActivity(this.prisma, live.id, { moderatorsOnly, limit: 80, before });
   }
 
   /** Whether you moderate this station (for showing the Moderate button) */

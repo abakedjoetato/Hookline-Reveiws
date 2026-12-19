@@ -117,6 +117,10 @@ export class ApiClient {
     getEntryListen: (id: string, entryId: string) =>
       this.get<import("@platform/types").HostEntryListen>(`/live-sessions/${id}/queue/entries/${entryId}/listen`),
 
+    /** Host: what happened in the live, newest first */
+    getActivity: (id: string, before?: number) =>
+      this.get<import("@platform/types").LiveActivityResponse>(`/live-sessions/${id}/activity${before !== undefined ? `?before=${before}` : ""}`),
+
     /** Host: a cheap check of the live, with queue changes since a sequence number */
     getSync: (id: string, after?: number) =>
       this.get<import("@platform/types").LiveSyncState>(`/live-sessions/${id}/sync${after !== undefined ? `?after=${after}` : ""}`),
@@ -640,6 +644,11 @@ export class ApiClient {
     queue: (slug: string) => this.get<import("@platform/types").ModQueueResponse>(`/mod/stations/${slug}/queue`),
     remove: (slug: string, entryId: string) => this.post<unknown>(`/mod/stations/${slug}/queue/${entryId}/remove`, {}),
     playNext: (slug: string, entryId: string) => this.post<unknown>(`/mod/stations/${slug}/queue/${entryId}/play-next`, {}),
+    /** What happened in the live; modsOnly shows just moderators' actions */
+    activity: (slug: string, before?: number, modsOnly = false) => {
+      const q = [modsOnly ? "mods=1" : "", before !== undefined ? `before=${before}` : ""].filter(Boolean).join("&");
+      return this.get<import("@platform/types").LiveActivityResponse>(`/mod/stations/${slug}/activity${q ? `?${q}` : ""}`);
+    },
   };
 
   // Your follows and notifications
