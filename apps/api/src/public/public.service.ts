@@ -65,6 +65,8 @@ const PUBLIC_STATION_WHERE = {
 const OVERLAY_VISIBILITY = { showSongNamePublicly: true, showArtistNamePublicly: true, showTierPublicly: true };
 
 export interface OverlayResponse {
+  /** The live on air now, for live messages (null when off air) */
+  liveSessionId?: string | null;
   stationName: string;
   hostname: string;
   isLive: boolean;
@@ -303,6 +305,7 @@ export class PublicService {
       stationName: station.stationName,
       hostname: station.slug,
       isLive: Boolean(live),
+      liveSessionId: live?.id ?? null,
       nowPlaying,
       defaultArtworkUrl: theme.defaultArtworkUrl ?? null,
       theme: { style: "modern", accentColor: theme.tokens.accentColor },
@@ -314,8 +317,11 @@ export class PublicService {
     const station = await this.resolveStation(hostname);
     const now = new Date();
     const from = alertWindowStart(since, now);
-    const alerts = from < now ? await alertsSince(this.prisma, station, from, now) : [];
-    return { now: now.toISOString(), alerts };
+    const [alerts, live] = await Promise.all([
+      from < now ? alertsSince(this.prisma, station, from, now) : Promise.resolve([]),
+      this.onAirSession(station.id),
+    ]);
+    return { now: now.toISOString(), alerts, liveSessionId: live?.id ?? null };
   }
 
   /** The next few songs after the loaded one (Up next overlay) */
@@ -329,6 +335,7 @@ export class PublicService {
     return {
       stationName: station.stationName,
       isLive: Boolean(live),
+      liveSessionId: live?.id ?? null,
       ...feed,
       items: feed.items.map((it) => ({ ...it, artworkUrl: `/api/v1/overlay/${station.slug}/artwork/${it.id}` })),
       defaultArtworkUrl: theme?.defaultArtworkUrl ?? null,

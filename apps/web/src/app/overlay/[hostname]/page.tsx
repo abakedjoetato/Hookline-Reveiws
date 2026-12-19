@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { OVERLAY_STYLES, type OverlayStyle, tierHex } from "@/lib/overlay-styles";
 import { OverlayCard, OVERLAY_KEYFRAMES, type OverlayLayout } from "@/components/overlay/OverlayCard";
+import { useLiveNudge } from "@/hooks/useLiveNudge";
 
 /**
  * Stream overlay for OBS (browser source): a card with the artwork, song,
@@ -16,6 +17,7 @@ import { OverlayCard, OVERLAY_KEYFRAMES, type OverlayLayout } from "@/components
  */
 
 interface OverlayData {
+  liveSessionId?: string | null;
   stationName: string;
   isLive: boolean;
   nowPlaying: {
@@ -45,6 +47,9 @@ export default function StationOverlayPage() {
 
   const [data, setData] = React.useState<OverlayData | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // Live messages: update the moment the host changes songs (polling stays as a backup)
+  const loadRef = React.useRef<() => void>(() => {});
+  const liveConnected = useLiveNudge(data?.liveSessionId ?? null, () => loadRef.current());
 
   React.useEffect(() => {
     if (!hostname) return;
@@ -62,13 +67,14 @@ export default function StationOverlayPage() {
           if (alive && !data) setError(err?.status === 404 ? "Station not found" : null);
         });
     load();
-    const t = setInterval(load, POLL_MS);
+    loadRef.current = load;
+    const t = setInterval(load, liveConnected ? POLL_MS * 5 : POLL_MS);
     return () => {
       alive = false;
       clearInterval(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostname]);
+  }, [hostname, liveConnected]);
 
   const song = data?.nowPlaying ?? null;
   const fallbackAccent = data?.theme?.accentColor || "#8b5cf6";

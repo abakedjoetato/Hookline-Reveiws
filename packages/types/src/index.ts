@@ -2304,6 +2304,8 @@ export interface OverlayAlert {
 export interface OverlayAlertsResponse {
   /** Pass back as ?since= on the next poll */
   now: string;
+  /** The live on air now, for live messages (null when off air) */
+  liveSessionId?: string | null;
   alerts: OverlayAlert[];
 }
 
@@ -2323,6 +2325,8 @@ export interface OverlayUpNextResponse {
   defaultArtworkUrl?: string | null;
   stationName: string;
   isLive: boolean;
+  /** The live on air now, for live messages (null when off air) */
+  liveSessionId?: string | null;
   items: OverlayUpNextItem[];
   /** Songs waiting in all (may be more than shown) */
   waiting: number;
@@ -2526,6 +2530,8 @@ export interface ModQueueResponse {
   stationName: string;
   hostName: string;
   isLive: boolean;
+  /** The live on air now, for live messages (null when off air) */
+  liveSessionId?: string | null;
   liveTitle: string | null;
   /** The song in the host's player */
   current: ModQueueEntry | null;

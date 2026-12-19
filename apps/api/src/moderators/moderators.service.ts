@@ -131,6 +131,7 @@ export class ModeratorsService {
     return {
       ...base,
       isLive: true,
+      liveSessionId: live.id,
       liveTitle: live.liveTitle,
       current: current ? toModEntry(current) : null,
       waiting: q.active.filter((e) => e.id !== q.currentQueueEntryId && e.status !== "PLAYING").map(toModEntry),
