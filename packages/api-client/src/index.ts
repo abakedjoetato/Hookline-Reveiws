@@ -573,6 +573,15 @@ export class ApiClient {
 
   // Public Stations API
   public stations = {
+    /** Whether a station takes songs without an account right now */
+    guestStatus: (slug: string) =>
+      this.get<import("@platform/types").GuestSubmitStatus>(`/public/stations/${encodeURIComponent(slug)}/guest`),
+    /** A fresh human-check question for the guest form */
+    guestChallenge: (slug: string) =>
+      this.get<import("@platform/types").GuestChallenge>(`/public/stations/${encodeURIComponent(slug)}/guest/challenge`),
+    /** Send a song link to the free line without an account */
+    guestSubmit: (slug: string, data: import("@platform/types").GuestSubmitRequest) =>
+      this.post<import("@platform/types").GuestSubmitResult>(`/public/stations/${encodeURIComponent(slug)}/guest`, data),
     list: () =>
       this.get<import("@platform/types").StationSummary[]>("/stations"),
 

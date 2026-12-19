@@ -39,6 +39,9 @@ model User {
   passwordHash              String
   isHost                    Boolean               @default(false)
   isAdmin                   Boolean               @default(false)
+  /// Sent a song without an account; can't sign in. Real email kept in guestEmail.
+  isGuest                   Boolean               @default(false)
+  guestEmail                String?               @db.VarChar(254)
   accountStatus             AccountStatus         @default(PENDING_EMAIL_VERIFICATION)
   emailVerified             Boolean               @default(false)
   lastLoginAt               DateTime?
@@ -97,6 +100,8 @@ model User {
   @@map("users")
   @@index([normalizedEmail])
   @@index([normalizedUsername])
+
+  @@index([guestEmail])
 }
 
 model UserProfile {

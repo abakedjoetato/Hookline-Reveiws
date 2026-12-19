@@ -898,6 +898,8 @@ export const updateStationSchema = z.object({
       noSameArtistTwice: z.boolean().optional(),
     })
     .optional(),
+  // People can send a free-line song without an account
+  guestSubmissions: z.boolean().optional(),
   // Most songs waiting at once: free line and per tier (null / 0 = no cap)
   queueCaps: z
     .object({
@@ -1287,3 +1289,22 @@ export const saveShowPresetsSchema = z.object({
   items: z.array(showPresetSchema).max(MAX_SHOW_PRESETS),
 });
 export type SaveShowPresetsInput = z.infer<typeof saveShowPresetsSchema>;
+
+// ---------------------------------------------------------------- guest submissions
+
+/** Station setting: people can send a free-line song without an account ("true" turns it on) */
+export const GUEST_SUBMIT_KEY = "guestSubmit.enabled";
+
+export const guestSubmitSchema = z.object({
+  name: z.string().trim().min(1, "Add your name").max(60),
+  email: z.string().trim().email("Add a working email").max(254),
+  url: z.string().trim().url("Paste the song's link").max(2048),
+  songName: z.string().trim().min(1, "Add the song's name").max(150),
+  artistName: z.string().trim().min(1, "Add the artist's name").max(100),
+  note: z.string().trim().max(300).optional(),
+  challengeToken: z.string().min(10).max(400),
+  challengeAnswer: z.string().trim().max(10),
+  /** Left empty by people; bots fill it */
+  website: z.string().max(200).optional(),
+});
+export type GuestSubmitInput = z.infer<typeof guestSubmitSchema>;

@@ -19,6 +19,7 @@ import {
   MAX_ACTIVE_PRIORITY_TIERS,
   SHOW_AI_FLAGS_KEY,
   SONG_ALERTS_KEY,
+  GUEST_SUBMIT_KEY,
 } from "@platform/validation";
 import { loadQueueRules, QUEUE_RULE_KEYS } from "../live-sessions/queue-rules";
 import type {
@@ -1071,6 +1072,10 @@ export class HostService {
       showAiFlags: await this.aiFlagsShown(station.id),
       songAlerts: await this.songAlertsOn(station.id),
       queueRules: await loadQueueRules(this.prisma, station.id),
+      guestSubmissions:
+        (await this.prisma.stationSetting.findUnique({
+          where: { stationId_key: { stationId: station.id, key: GUEST_SUBMIT_KEY } },
+        }))?.value === "true",
       queueCaps: readQueueCaps(
         await this.prisma.stationSetting.findMany({
           where: { stationId: station.id, key: { startsWith: "caps." } },
@@ -1250,6 +1255,16 @@ export class HostService {
           ),
         );
       }
+    }
+
+    // Songs without an account (free line, links only)
+    if (input.guestSubmissions !== undefined) {
+      const value = String(Boolean(input.guestSubmissions));
+      await this.prisma.stationSetting.upsert({
+        where: { stationId_key: { stationId: station.id, key: GUEST_SUBMIT_KEY } },
+        create: { id: generateUuidV7(), stationId: station.id, key: GUEST_SUBMIT_KEY, value },
+        update: { value },
+      });
     }
 
     // Artists' bell alerts: up next, playing, played, skipped

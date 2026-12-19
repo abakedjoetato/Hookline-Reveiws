@@ -1123,6 +1123,8 @@ export interface HostStationSettings {
   songAlerts: boolean;
   /** Rules for which song plays when the host presses Next (both off by default) */
   queueRules: QueueRules;
+  /** People can send a free-line song link without an account (off by default) */
+  guestSubmissions: boolean;
   /** Most songs waiting at once, per line (null = no cap) */
   queueCaps: QueueCaps;
 }
@@ -2758,4 +2760,38 @@ export interface LiveActivityItem {
 export interface LiveActivityResponse {
   items: LiveActivityItem[];
   hasMore: boolean;
+}
+
+// ---------------------------------------------------------------- guest submissions
+
+/** A small sum guests answer before sending, and its signed token */
+export interface GuestChallenge {
+  question: string;
+  token: string;
+}
+
+export interface GuestSubmitStatus {
+  /** The host takes songs without an account */
+  enabled: boolean;
+  /** …and the free line is open right now */
+  open: boolean;
+}
+
+/** What the guest form sends */
+export interface GuestSubmitRequest {
+  name: string;
+  email: string;
+  url: string;
+  songName: string;
+  artistName: string;
+  note?: string;
+  challengeToken: string;
+  challengeAnswer: string;
+  /** Left empty by people */
+  website?: string;
+}
+
+export interface GuestSubmitResult {
+  success: boolean;
+  songName: string;
 }

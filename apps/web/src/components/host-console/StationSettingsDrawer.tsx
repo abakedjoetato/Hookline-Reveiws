@@ -55,6 +55,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   showAiFlags: false,
   songAlerts: true,
   queueRules: { freeTurnEvery: null, noSameArtistTwice: false },
+  guestSubmissions: false,
   queueCaps: { freeLine: null, tiers: {} },
 };
 
@@ -169,6 +170,7 @@ function SettingsForm({
     showAiFlags: initial.showAiFlags ?? false,
     songAlerts: initial.songAlerts ?? true,
     queueRules: initial.queueRules ?? { freeTurnEvery: null, noSameArtistTwice: false },
+    guestSubmissions: initial.guestSubmissions ?? false,
   });
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
@@ -196,6 +198,7 @@ function SettingsForm({
         duplicateTracksAllowed: form.duplicateTracksAllowed,
         showAiFlags: form.showAiFlags,
         songAlerts: form.songAlerts,
+        guestSubmissions: form.guestSubmissions,
       };
     } else if (tab === "submission") {
       payload = {
@@ -351,6 +354,12 @@ function SettingsForm({
               onChange={(v) => set("songAlerts", v)}
               label="Send artists song alerts"
               hint="Artists get a note in their bell when their song is up next, playing, played or skipped. Each artist can also turn these off for themselves."
+            />
+            <Toggle
+              checked={form.guestSubmissions}
+              onChange={(v) => set("guestSubmissions", v)}
+              label="Take songs without an account"
+              hint="People can send a song link to your free line with just their name and email, after a quick human check. No uploads and no paid priority for guests. Your per-person limits apply to each email, and guests show as (guest) in your queue."
             />
           </div>
         </>
