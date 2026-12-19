@@ -44,6 +44,7 @@ import { CommandPalette, playerCommand, useHostShortcuts, type Command } from ".
 import { PreShowCheck, ShowPresetPicker, type GoLiveChoices } from "./GoLiveExtras";
 import { IncomingPasses, PassQueueDialog, usePassState } from "./PassQueue";
 import { LiveModule, withPending, type PendingChange } from "./LiveModule";
+import { HostChecklist } from "./HostChecklist";
 
 interface HostConsoleProps {
   station: HostStationDetail;
@@ -611,6 +612,13 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           <Settings className="h-4 w-4" /> <span className="hidden md:inline">Settings</span>
         </button>
       </header>
+
+      <HostChecklist
+        station={station}
+        isLive={isLive}
+        onOpenSettings={(tab) => setSettingsTab(tab)}
+        onGoLive={() => setShowGoLive(true)}
+      />
 
       <IncomingPasses
         state={passes.state}

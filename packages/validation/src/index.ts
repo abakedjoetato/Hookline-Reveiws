@@ -558,6 +558,7 @@ export const RESERVED_SLUGS = [
   "privacy",
   "terms",
   "support",
+  "help",
   "about",
   "live",
   "stations",
