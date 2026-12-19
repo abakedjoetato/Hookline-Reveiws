@@ -137,6 +137,16 @@ export class LiveSessionsController {
     return this.liveSessionsService.getHostQueue(req.user.id, id, { includeAiFlags: true });
   }
 
+  /** Links to listen to one song from the host's queue or history (works after the live ends) */
+  @Get(":id/queue/entries/:entryId/listen")
+  async getEntryListen(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("entryId", ParseUUIDPipe) entryId: string,
+  ) {
+    return this.liveSessionsService.getEntryListen(req.user.id, id, entryId);
+  }
+
   @Get(":id/queue")
   async getQueue(@Req() req: RequestWithUser, @Param("id") id: string) {
     return this.liveSessionsService.getQueue(req.user.id, id);

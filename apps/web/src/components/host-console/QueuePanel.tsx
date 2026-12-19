@@ -63,6 +63,8 @@ interface QueuePanelProps {
   onCardSizeChange?: (size: CardSize) => void;
   /** Shown when the host has dragged the column widths */
   onResetWidths?: () => void;
+  /** Offline, showing the last live's queue and history: songs can be listened to, not loaded */
+  offline?: boolean;
 }
 
 export type ReorderIntent = "BEFORE" | "AFTER" | "TOP" | "BOTTOM";
@@ -90,6 +92,7 @@ export function QueuePanel({
   cardSize = "small",
   onCardSizeChange,
   onResetWidths,
+  offline = false,
 }: QueuePanelProps) {
   // Drag and drop: songs move within their own tier only
   const [dragId, setDragId] = React.useState<string | null>(null);
@@ -201,7 +204,7 @@ export function QueuePanel({
 
       {/* List */}
       <div className={`flex-1 min-h-0 overflow-y-auto px-3 pb-3 ${cardSize === "small" ? "space-y-1" : "space-y-1.5"}`}>
-        {!isLive ? (
+        {!isLive && !offline ? (
           <EmptyState
             icon={<Radio className="h-6 w-6" />}
             title="Queue opens when you go live"
@@ -227,12 +230,19 @@ export function QueuePanel({
           />
         ) : (
           <>
+          {offline && (
+            <p className="mb-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-400">
+              <span className="font-semibold text-zinc-200">Offline.</span> These are from your last live. Press Listen to
+              play any song here; songs still waiting carry over to your next live.
+            </p>
+          )}
           {tab === "queue" && playing && !q && <NowPlayingRow entry={playing} size={cardSize} />}
           {rows.map((entry, index) =>
             tab === "queue" ? (
               <QueueRow
                 key={entry.id}
                 entry={entry}
+                offline={offline}
                 position={index + 1}
                 size={cardSize}
                 busyKey={busyKey}
@@ -276,7 +286,7 @@ export function QueuePanel({
                 }
               />
             ) : (
-              <HistoryRow key={entry.id} entry={entry} size={cardSize} isLive={isLive} busyKey={busyKey} onAction={onAction} />
+              <HistoryRow key={entry.id} entry={entry} size={cardSize} isLive={isLive} offline={offline} busyKey={busyKey} onAction={onAction} />
             ),
           )}
           </>
@@ -359,6 +369,7 @@ interface RowDrag {
 
 function QueueRow({
   entry,
+  offline = false,
   position,
   busyKey,
   onAction,
@@ -368,6 +379,7 @@ function QueueRow({
   size,
 }: {
   entry: HostQueueEntry;
+  offline?: boolean;
   position: number;
   size: CardSize;
   busyKey: string | null;
@@ -400,13 +412,17 @@ function QueueRow({
       : [];
 
   const menuItems: MenuItem[] = [
-    { label: "Play now", hint: "Load into the player", icon: <Play className="h-3.5 w-3.5" />, onSelect: () => onAction("load", entry) },
-    ...(!isNext
+    offline
+      ? { label: "Listen", hint: "Play it here; you stay offline", icon: <Play className="h-3.5 w-3.5" />, onSelect: () => onAction("load", entry) }
+      : { label: "Play now", hint: "Load into the player", icon: <Play className="h-3.5 w-3.5" />, onSelect: () => onAction("load", entry) },
+    ...(!isNext && !offline
       ? [{ label: "Make next up", hint: "Play after the current song", icon: <ArrowUpToLine className="h-3.5 w-3.5" />, onSelect: () => onAction("next", entry) }]
       : []),
     ...moveItems,
     { label: "Change priority", hint: "Move to another tier", icon: <ArrowUpDown className="h-3.5 w-3.5" />, onSelect: () => onAction("priority", entry) },
-    { label: "Mark played", hint: "Send to history as played", icon: <CheckCircle2 className="h-3.5 w-3.5" />, onSelect: () => onAction("complete", entry) },
+    ...(!offline
+      ? [{ label: "Mark played", hint: "Send to history as played", icon: <CheckCircle2 className="h-3.5 w-3.5" />, onSelect: () => onAction("complete", entry) }]
+      : []),
     { label: "Skip", hint: "Send to history as skipped", icon: <SkipForward className="h-3.5 w-3.5" />, onSelect: () => onAction("skip", entry) },
     { divider: true },
     { label: "Remove from queue", icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("remove", entry) },
@@ -454,7 +470,7 @@ function QueueRow({
         window.getSelection()?.removeAllRanges();
         onAction("load", entry);
       }}
-      title={size === "small" ? smallTitle(entry) : "Double-click to play now"}
+      title={size === "small" ? smallTitle(entry) : offline ? "Double-click to listen" : "Double-click to play now"}
       className={`group relative rounded-lg border ${CARD_PAD[size]} transition-[colors,opacity] cursor-pointer select-none ${
         drag?.dragging ? "opacity-40" : drag?.blocked ? "opacity-50" : ""
       } ${
@@ -905,17 +921,30 @@ function HistoryRow({
   entry,
   size,
   isLive,
+  offline = false,
   busyKey,
   onAction,
 }: {
   entry: HostQueueEntry;
   size: CardSize;
   isLive: boolean;
+  offline?: boolean;
   busyKey: string | null;
   onAction: (action: QueueAction, entry: HostQueueEntry) => void;
 }) {
   const label = HISTORY_LABEL[entry.status] ?? { text: entry.status, className: "text-zinc-400" };
   const canRequeue = isLive && REQUEUEABLE.includes(entry.status);
+  const listen = offline ? (
+    <button
+      type="button"
+      onClick={() => onAction("load", entry)}
+      aria-label={`Listen to ${entry.songName}`}
+      title="Listen"
+      className="shrink-0 inline-flex items-center justify-center h-8 w-8 lg:h-7 lg:w-7 rounded-md text-zinc-200 bg-zinc-800 hover:bg-violet-600 hover:text-white transition-colors"
+    >
+      <Play className="h-3.5 w-3.5" />
+    </button>
+  ) : null;
   const busy = busyKey === `requeue:${entry.id}`;
   if (size === "small") {
     return (
@@ -929,6 +958,7 @@ function HistoryRow({
           </p>
         </div>
         <AiFlagBadge flag={entry.aiFlag} small />
+        {listen}
         {canRequeue && (
           <button
             type="button"
@@ -958,6 +988,7 @@ function HistoryRow({
           <ArtistLinkChip url={entry.spotifyUrl} artistName={entry.artistName} size="xs" />
         </div>
       </div>
+      {listen}
       <div className="text-right shrink-0">
         <p className={`text-[11px] font-semibold ${label.className}`}>{label.text}</p>
         <p className="text-[10px] text-zinc-500">{timeAgo(entry.endedAt)}</p>

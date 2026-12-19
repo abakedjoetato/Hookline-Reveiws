@@ -1076,7 +1076,24 @@ export type HostStationDetail = StationSummary & {
   isLive?: boolean;
   currentSessionId?: string | null;
   currentSession?: PublicLiveSessionDetail | null;
+  /** While offline: the host's most recent live, so its queue and history stay on screen */
+  lastLiveSessionId?: string | null;
 };
+
+/** Links to listen to one song from a host's queue or history (host only) */
+export interface HostEntryListen {
+  entryId: string;
+  songName: string;
+  artistName: string;
+  durationSeconds: number;
+  submitterName?: string;
+  spotifyUrl?: string | null;
+  /** Uploaded songs: a short-lived link to the file */
+  audioUrl: string | null;
+  artworkUrl: string | null;
+  /** Songs sent as a link play on their own site */
+  externalUrl: string | null;
+}
 
 export interface PublicStationDetail {
   id: string;

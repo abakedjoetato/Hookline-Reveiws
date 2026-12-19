@@ -813,6 +813,58 @@ export class LiveSessionsService {
     };
   }
 
+  /**
+   * Links for the host to listen to one song from their queue or history,
+   * without loading it into the live's player. Works after the live has
+   * ended, so the host can still play what was sent.
+   */
+  async getEntryListen(userId: string, id: string, entryId: string): Promise<import("@platform/types").HostEntryListen> {
+    const session = await this.prisma.liveSession.findUnique({ where: { id }, select: { hostId: true } });
+    if (!session) throw new NotFoundException("Live session not found");
+    if (session.hostId !== userId) throw new ForbiddenException("You do not own this live session");
+    const entry = await this.prisma.queueEntry.findUnique({
+      where: { id: entryId },
+      include: {
+        submission: {
+          include: {
+            sourceTrack: { include: { artistIdentity: true } },
+            trackSnapshot: true,
+            artistIdentity: true,
+            submittingUser: { select: { displayName: true } },
+          },
+        },
+      },
+    });
+    if (!entry || entry.liveSessionId !== id || !entry.submission) throw new NotFoundException("Song not found");
+    const sub = entry.submission;
+    const snap = sub.trackSnapshot;
+    const track = sub.sourceTrack;
+    const externalUrl = snap?.externalUrl ?? null;
+    const links = this.storage && !externalUrl ? await this.hostMediaLinks(snap, sub.sourceTrackId) : null;
+    const artworkKey = links
+      ? null
+      : pickArtworkKey(
+          snap?.artworkS3Key,
+          await this.prisma.trackArtwork.findMany({
+            where: { trackId: sub.sourceTrackId },
+            orderBy: { createdAt: "desc" },
+            take: 5,
+            select: ARTWORK_FILES_SELECT,
+          }),
+        );
+    return {
+      entryId: entry.id,
+      songName: snap?.songName || track?.songName || "Untitled Track",
+      artistName: snap?.artistName || track?.artistIdentity?.artistName || "Unknown Artist",
+      durationSeconds: snap?.durationSeconds ?? track?.durationSeconds ?? 0,
+      submitterName: sub.submittingUser?.displayName ?? undefined,
+      spotifyUrl: sub.artistIdentity?.spotifyUrl ?? null,
+      audioUrl: links?.audioUrl ?? null,
+      artworkUrl: links ? links.artworkUrl ?? null : artworkKey && this.storage ? await this.storage.createPresignedDownload(artworkKey, 2 * 60 * 60) : null,
+      externalUrl,
+    };
+  }
+
   private async hostMediaLinks(
     snap: { mediaVersionId: string | null; artworkS3Key: string | null } | null,
     sourceTrackId: string,

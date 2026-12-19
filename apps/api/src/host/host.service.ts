@@ -997,9 +997,18 @@ export class HostService {
   async getStation(userId: string): Promise<HostStationDetail> {
     const { hostProfile, station } = await this.requireApprovedHost(userId);
     const live = await this.activeSessionFor(station.id);
+    // Offline: the last live, whose queue and history stay on the host's screen
+    const last = live
+      ? null
+      : await this.prisma.liveSession.findFirst({
+          where: { stationId: station.id, status: LiveSessionStatus.ENDED },
+          orderBy: { startedAt: "desc" },
+          select: { id: true },
+        });
     return {
       ...this.toStationSummary(station, hostProfile, live),
       currentSessionId: live?.id ?? null,
+      lastLiveSessionId: last?.id ?? null,
       hostSettings: await this.hostSettingsFor(station),
     };
   }

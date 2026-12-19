@@ -113,6 +113,9 @@ export class ApiClient {
   // Live Session API
   public liveSessions = {
     /** Boost someone else's waiting song: tiers it can move to, and the cost */
+    /** Host: links to listen to one song from their queue or history, even after the live ended */
+    getEntryListen: (id: string, entryId: string) =>
+      this.get<import("@platform/types").HostEntryListen>(`/live-sessions/${id}/queue/entries/${entryId}/listen`),
     getBoostOptions: (id: string, entryId: string) =>
       this.get<import("@platform/types").BoostOptions>(`/live-sessions/${id}/queue/entries/${entryId}/boost-options`),
     /** Pay to move someone else's waiting song up; returns the checkout page */
