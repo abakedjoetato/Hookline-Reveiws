@@ -6,6 +6,9 @@ import { io, Socket } from "socket.io-client";
 /** Window event fired when a song battle in the joined live changes */
 export const BATTLE_EVENT = "thequeue:battle";
 
+/** Window event fired when the host's picks of the night change */
+export const PICKS_EVENT = "thequeue:picks";
+
 export interface SocketSessionEventPayload {
   sessionId: string;
   queueRevision: number;
@@ -273,6 +276,11 @@ export const useLiveSocket = (
           handleAuthoritativeEvent(data ?? {}, () => handlersRef.current.onQueueUpdated?.(data), "queue");
         });
       }
+      // The host starred or unstarred a pick of the night
+      socket.on("queue.picksChanged", (data: any) => {
+        handleAuthoritativeEvent(data ?? {}, () => handlersRef.current.onQueueUpdated?.(data), "queue");
+        window.dispatchEvent(new CustomEvent(PICKS_EVENT));
+      });
 
       // Song battles keep their own state: tell battle cards on the page to refresh
       socket.on("battle.updated", () => {

@@ -34,14 +34,16 @@ import {
   MessageSquareQuote,
   Flag,
   RotateCcw,
+  Star,
 } from "lucide-react";
 import { ArtistLinkChip, TrackLinkChip } from "@/components/MusicLink";
 import { SongArt } from "@/components/SongArt";
 import { useTheme } from "@/providers/ThemeProvider";
 import { formatDuration, timeAgo, tierTint } from "./useConsoleData";
 import { CARD_SIZES, type CardSize } from "./useConsoleLayout";
+import { MAX_PICKS_PER_LIVE } from "@platform/types";
 
-export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority" | "requeue" | "report";
+export type QueueAction = "load" | "next" | "complete" | "skip" | "remove" | "block" | "priority" | "requeue" | "report" | "pick";
 
 interface QueuePanelProps {
   isLive: boolean;
@@ -334,7 +336,13 @@ export function QueuePanel({
               play any song here; songs still waiting carry over to your next live.
             </p>
           )}
-          {tab === "queue" && playing && !q && <NowPlayingRow entry={playing} size={cardSize} />}
+          {tab === "queue" && playing && !q && (
+            <NowPlayingRow
+              entry={playing}
+              size={cardSize}
+              star={isLive ? <PickStar entry={playing} picksUsed={data?.picksUsed ?? 0} busyKey={busyKey} onAction={onAction} /> : null}
+            />
+          )}
           {rows.map((entry, index) =>
             tab === "queue" ? (
               <React.Fragment key={entry.id}>
@@ -411,7 +419,16 @@ export function QueuePanel({
               </div>
               </React.Fragment>
             ) : (
-              <HistoryRow key={entry.id} entry={entry} size={cardSize} isLive={isLive} offline={offline} busyKey={busyKey} onAction={onAction} />
+              <HistoryRow
+                key={entry.id}
+                entry={entry}
+                size={cardSize}
+                isLive={isLive}
+                offline={offline}
+                busyKey={busyKey}
+                onAction={onAction}
+                star={isLive ? <PickStar entry={entry} picksUsed={data?.picksUsed ?? 0} busyKey={busyKey} onAction={onAction} /> : null}
+              />
             ),
           )}
           </>
@@ -1014,7 +1031,48 @@ function RowMenu({
 }
 
 /** The song loaded in the player, pinned at the top of the queue. */
-function NowPlayingRow({ entry, size }: { entry: HostQueueEntry; size: CardSize }) {
+/** Star a song as one of the host's picks of the night (up to 3 per live) */
+function PickStar({
+  entry,
+  picksUsed,
+  busyKey,
+  onAction,
+}: {
+  entry: HostQueueEntry;
+  picksUsed: number;
+  busyKey: string | null;
+  onAction: (action: QueueAction, entry: HostQueueEntry) => void;
+}) {
+  const on = Boolean(entry.hostPick);
+  const full = !on && picksUsed >= MAX_PICKS_PER_LIVE;
+  const busy = busyKey === `pick:${entry.id}`;
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={busy || full}
+      onClick={(e) => {
+        e.stopPropagation();
+        onAction("pick", entry);
+      }}
+      title={
+        on
+          ? "Pick of the night. Press to unstar."
+          : full
+            ? `You've used all ${MAX_PICKS_PER_LIVE} picks this live. Unstar one to pick this song.`
+            : `Star as a pick of the night (${MAX_PICKS_PER_LIVE - picksUsed} left)`
+      }
+      aria-label={on ? `Unstar ${entry.songName} as a pick of the night` : `Star ${entry.songName} as a pick of the night`}
+      className={`shrink-0 inline-flex items-center justify-center h-8 w-8 lg:h-7 lg:w-7 rounded-md transition-colors disabled:opacity-40 ${
+        on ? "bg-amber-400/20 text-amber-300 hover:bg-amber-400/30" : "text-zinc-400 bg-zinc-800 hover:text-amber-300"
+      }`}
+    >
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Star className={`h-3.5 w-3.5 ${on ? "fill-current" : ""}`} />}
+    </button>
+  );
+}
+
+function NowPlayingRow({ entry, size, star }: { entry: HostQueueEntry; size: CardSize; star?: React.ReactNode }) {
   const tier = entry.tierName || (entry.isPriority ? "Priority" : "Free Line");
   if (size === "small") {
     return (
@@ -1034,6 +1092,7 @@ function NowPlayingRow({ entry, size }: { entry: HostQueueEntry; size: CardSize 
             <span className="text-zinc-400"> · from {entry.submitterName}</span>
           </p>
         </div>
+        {star}
         <AiFlagBadge flag={entry.aiFlag} small />
         <span className="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0">
           {formatDuration(entry.durationSeconds)}
@@ -1084,11 +1143,13 @@ function HistoryRow({
   offline = false,
   busyKey,
   onAction,
+  star,
 }: {
   entry: HostQueueEntry;
   size: CardSize;
   isLive: boolean;
   offline?: boolean;
+  star?: React.ReactNode;
   busyKey: string | null;
   onAction: (action: QueueAction, entry: HostQueueEntry) => void;
 }) {
@@ -1117,6 +1178,7 @@ function HistoryRow({
             {entry.submitterName}
           </p>
         </div>
+        {star}
         <AiFlagBadge flag={entry.aiFlag} small />
         {listen}
         {canRequeue && (
@@ -1149,6 +1211,7 @@ function HistoryRow({
         </div>
       </div>
       {listen}
+      {star}
       <div className="text-right shrink-0">
         <p className={`text-[11px] font-semibold ${label.className}`}>{label.text}</p>
         <p className="text-[11px] text-zinc-400">{timeAgo(entry.endedAt)}</p>

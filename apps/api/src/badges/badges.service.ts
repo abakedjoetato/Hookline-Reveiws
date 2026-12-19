@@ -74,6 +74,12 @@ export const BADGE_LADDERS: Record<
     description: (m) => `Has hosted on TheQueue for ${timeLabel(m)}`,
     audience: "HOST",
   },
+  picks: {
+    steps: [1, 5, 25, 50, 100],
+    label: (v) => (v === 1 ? "Host's Pick" : `${n(v)} Host's Picks`),
+    description: (v) => (v === 1 ? "A host picked their song as a pick of the night" : `Hosts have picked their songs ${n(v)} times as picks of the night`),
+    audience: "ARTIST",
+  },
   "host-plays": {
     steps: [100, 500, 1000, 5000, 10000],
     label: (v) => `${n(v)} Songs Played`,
@@ -317,7 +323,7 @@ export class BadgesService {
    * the highest level reached in each.
    */
   async artistBadges(userId: string, now = new Date()): Promise<Badge[]> {
-    const [user, submitted, played, priority, chart, tips] = await Promise.all([
+    const [user, submitted, played, priority, chart, tips, picks] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } }),
       this.prisma.submission.count({
         where: { submittingUserId: userId, currentQueueStatus: { notIn: ["AWAITING_PAYMENT", "REJECTED"] as any } },
@@ -332,6 +338,8 @@ export class BadgesService {
       }),
       this.prisma.weeklyChartEntry.findMany({ where: { ownerUserId: userId }, select: { rank: true } }),
       this.prisma.tip.count({ where: { tipperUserId: userId, status: { in: ["SUCCEEDED", "REFUNDED"] as any } } }),
+      // Picks of the night, counted across every station
+      this.prisma.queueEntry.count({ where: { hostPickedAt: { not: null }, submission: { submittingUserId: userId } } }),
     ]);
     if (!user) return [];
 
@@ -343,6 +351,7 @@ export class BadgesService {
       fromLadder("chart", chart.length),
       fromLadder("chart-first", chart.filter((c) => c.rank === 1).length),
       fromLadder("tips", tips),
+      fromLadder("picks", picks),
     ];
     const earned = await this.withArtwork(badges.filter((b): b is Badge => Boolean(b)));
     return [...earned, ...(await this.customBadgesFor(userId, "ARTIST"))];

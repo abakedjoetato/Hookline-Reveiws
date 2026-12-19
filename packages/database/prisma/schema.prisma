@@ -1327,6 +1327,8 @@ model QueueEntry {
   skippedAt             DateTime?
   rejectedAt            DateTime?
   removedAt             DateTime?
+  /// Host's pick of the night (up to 3 per live); null when not picked
+  hostPickedAt          DateTime?
   carryoverFromSessionId String?          @db.Uuid
   hostFacingReason      String?           @db.Text
   createdAt             DateTime          @default(now())

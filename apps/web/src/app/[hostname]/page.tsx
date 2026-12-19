@@ -33,6 +33,7 @@ import { SubmissionModal } from "@/components/SubmissionModal";
 import { QueuePositionPill } from "@/components/QueuePositionPill";
 import { useAuth } from "@/providers/AuthProvider";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
+import { HostPicksCard } from "@/components/HostPicksCard";
 import { SkipSaleBanner } from "@/components/SkipSale";
 import { RateHostCard } from "@/components/RateHostCard";
 import { FollowButton } from "@/components/follows/FollowButton";
@@ -621,6 +622,8 @@ export default function StationVanityPage() {
         targetId={station.slug}
         targetLabel={`${station.stationName} (hosted by ${station.hostName})`}
       />
+
+      {isLive && liveSession && <HostPicksCard sessionId={liveSession.id} hostName={station.hostName} />}
 
       <TopSupportersCard data={supporters} hostName={station.hostName} />
 

@@ -312,8 +312,16 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       setPriorityTarget(entry);
       return;
     }
+    if (action === "pick") {
+      run(
+        `pick:${entry.id}`,
+        () => api.liveSessions.setHostPick(actSessionId, entry.id, !entry.hostPick),
+        "Couldn't change your pick",
+      );
+      return;
+    }
     const key = `${action}:${entry.id}`;
-    const calls: Record<Exclude<QueueAction, "block" | "priority" | "report">, () => Promise<unknown>> = {
+    const calls: Record<Exclude<QueueAction, "block" | "priority" | "report" | "pick">, () => Promise<unknown>> = {
       load: () => api.liveSessions.loadQueueEntry(actSessionId, entry.id, revision),
       next: () => api.liveSessions.moveToNext(actSessionId, entry.id, revision),
       complete: () => api.liveSessions.completeQueueEntry(actSessionId, entry.id, revision),

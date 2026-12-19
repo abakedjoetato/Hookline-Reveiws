@@ -157,6 +157,24 @@ export class LiveSessionsController {
     return this.liveSessionsService.getSyncState(req.user.id, id, after === undefined ? NaN : Number(after));
   }
 
+  /** Host: star or unstar a song from this live as a pick of the night (up to 3) */
+  @Post(":id/queue/entries/:entryId/pick")
+  async setHostPick(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("entryId", ParseUUIDPipe) entryId: string,
+    @Body() body: { picked?: boolean },
+  ) {
+    return this.liveSessionsService.setHostPick(req.user.id, id, entryId, body?.picked !== false);
+  }
+
+  /** The host's picks of the night in a live (public) */
+  @PublicRoute()
+  @Get(":id/picks")
+  async getPicks(@Param("id", ParseUUIDPipe) id: string) {
+    return this.liveSessionsService.getPicks(id);
+  }
+
   @Get(":id/queue")
   async getQueue(@Req() req: RequestWithUser, @Param("id") id: string) {
     return this.liveSessionsService.getQueue(req.user.id, id);

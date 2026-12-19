@@ -386,6 +386,8 @@ export interface HostQueueEntry extends PublicQueueEntry {
   startAtSeconds?: number | null;
   /** Who made the song */
   credits?: SongCredit[];
+  /** The host starred it as a pick of the night */
+  hostPick?: boolean;
   /**
    * Host only, and only when they turn AI flags on: Modulate's flag for the
    * uploaded file, or LINK for a song sent as a link (never checked). Null:
@@ -433,6 +435,8 @@ export interface LiveTierOption {
 }
 
 export interface HostQueueResponse {
+  /** How many picks of the night the host has used this live (up to 3) */
+  picksUsed?: number;
   queueRevision: number;
   currentQueueEntryId: string | null;
   /** Last time the host played a song from the queue (Load next / Play now) */
@@ -2090,6 +2094,7 @@ export type BadgeCategory =
   | "tips"
   | "host-time"
   | "host-plays"
+  | "picks"
   | "top-host"
   | "rating"
   | "custom";
@@ -2427,8 +2432,22 @@ export interface LiveRecap {
     tierName: string | null;
     colorSlot: string | null;
     playedAt: string | null;
+    /** Starred as a pick of the night */
+    hostPick?: boolean;
   }[];
 }
+
+/** A host's pick of the night, as the station page shows it */
+export interface LivePick {
+  entryId: string;
+  songName: string;
+  artistName: string;
+  artistIdentityId: string | null;
+  pickedAt: string;
+}
+
+/** Most picks of the night a host can give in one live */
+export const MAX_PICKS_PER_LIVE = 3;
 
 // ============================================================================
 // Station moderators

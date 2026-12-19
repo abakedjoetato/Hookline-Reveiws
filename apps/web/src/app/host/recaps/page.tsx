@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Clock, DollarSign, Heart, Loader2, Music, Send, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, Clock, DollarSign, Heart, Loader2, Music, Send, Star, UserPlus, Users } from "lucide-react";
 import type { LiveRecap, LiveRecapListItem } from "@platform/types";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
@@ -148,6 +148,14 @@ function LiveRecaps() {
                             <span className="block truncate text-sm font-semibold text-zinc-100">{p.songName}</span>
                             <span className="block truncate text-xs text-zinc-400">{p.artistName}</span>
                           </span>
+                          {p.hostPick && (
+                            <span
+                              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold text-amber-300"
+                              title="Your pick of the night"
+                            >
+                              <Star className="h-3 w-3 fill-current" /> Pick
+                            </span>
+                          )}
                           {p.tierName && (
                             <span
                               className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase text-zinc-950"

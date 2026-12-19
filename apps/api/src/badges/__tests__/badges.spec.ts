@@ -50,6 +50,7 @@ describe("Artist badges", () => {
       payment: { count: vi.fn().mockResolvedValue(1) },
       weeklyChartEntry: { findMany: vi.fn().mockResolvedValue([{ rank: 2 }, { rank: 1 }]) },
       tip: { count: vi.fn().mockResolvedValue(0) },
+      queueEntry: { count: vi.fn().mockResolvedValue(0) },
       badgeArtwork: { findMany: vi.fn().mockResolvedValue([{ badgeKey: "plays-25", imageKey: "public-images/badge/a/x.png" }]) },
       customBadgeAward: {
         findMany: vi.fn().mockResolvedValue([

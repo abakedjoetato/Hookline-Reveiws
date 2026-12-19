@@ -120,6 +120,12 @@ export class ApiClient {
     /** Host: a cheap check of the live, with queue changes since a sequence number */
     getSync: (id: string, after?: number) =>
       this.get<import("@platform/types").LiveSyncState>(`/live-sessions/${id}/sync${after !== undefined ? `?after=${after}` : ""}`),
+
+    /** Host: star or unstar a song as a pick of the night (up to 3 per live) */
+    setHostPick: (id: string, entryId: string, picked: boolean) =>
+      this.post<{ success: boolean }>(`/live-sessions/${id}/queue/entries/${entryId}/pick`, { picked }),
+    /** The host's picks of the night in a live */
+    getPicks: (id: string) => this.get<import("@platform/types").LivePick[]>(`/live-sessions/${id}/picks`),
     getBoostOptions: (id: string, entryId: string) =>
       this.get<import("@platform/types").BoostOptions>(`/live-sessions/${id}/queue/entries/${entryId}/boost-options`),
     /** Pay to move someone else's waiting song up; returns the checkout page */

@@ -10,7 +10,7 @@ describe("Host console queue", () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const prisma = {
       liveSession: { findUnique: vi.fn().mockResolvedValue({ id: "ls_1", hostId: "host_1", queueRevision: 3 }) },
-      queueEntry: { findMany },
+      queueEntry: { findMany, count: vi.fn().mockResolvedValue(0) },
       livePriorityTierSnapshot: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const module = await Test.createTestingModule({
