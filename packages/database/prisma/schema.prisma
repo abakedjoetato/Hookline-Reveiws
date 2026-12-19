@@ -531,6 +531,9 @@ model TrackMediaVersion {
   isCurrent           Boolean         @default(true)
   sha256Hash          String?
   acousticFingerprint String?
+  /// Even volume: measured loudness (LUFS) and true peak (dBTP); null until measured
+  loudnessLufs        Float?
+  truePeakDb          Float?
   createdAt           DateTime        @default(now())
 
   // Relations

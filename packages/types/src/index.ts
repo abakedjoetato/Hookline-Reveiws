@@ -349,6 +349,8 @@ export interface PublicLiveSessionDetail {
     playbackCapability?: string;
     tierName?: string | null;
     isPriority?: boolean;
+    /** Host only: the uploaded song's measured loudness (LUFS), for even volume; null until measured */
+    loudnessLufs?: number | null;
   } | null;
 }
 

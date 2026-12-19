@@ -8,6 +8,7 @@ import { ProcessingState } from "@platform/types";
 import { AppLogger } from "@platform/logger";
 import { duplicateFileMessage } from "@platform/validation";
 import { AiMusicChecker } from "./ai-music-check";
+import { measureLoudness } from "../loudness";
 
 export class AudioMetadataProcessor {
   constructor(
@@ -77,6 +78,8 @@ export class AudioMetadataProcessor {
       // A file we can't read a duration from is unusable for playback
       const state =
         durationSeconds > 0 ? ProcessingState.READY : ProcessingState.FAILED;
+      // Even volume: how loud the song is (null without ffmpeg, or on failure)
+      const loud = state === ProcessingState.READY ? await measureLoudness(buffer) : null;
 
       // 4. Atomic Database Update (Handling Audio Replacement Safety)
       await this.prisma.$transaction(async (tx: any) => {
@@ -103,6 +106,7 @@ export class AudioMetadataProcessor {
             channelCount,
             audioCodec,
             sha256Hash: hash,
+            ...(loud ? { loudnessLufs: loud.lufs, truePeakDb: loud.truePeakDb } : {}),
             processingState: state,
             processingError: state === ProcessingState.FAILED ? "Could not read audio duration" : null,
             isCurrent: state === ProcessingState.READY,
