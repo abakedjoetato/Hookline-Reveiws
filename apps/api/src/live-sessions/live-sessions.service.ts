@@ -556,7 +556,7 @@ export class LiveSessionsService {
           trackSnapshot: true,
           priorityTierSnapshot: true,
           artistIdentity: true,
-          submittingUser: { select: { displayName: true, username: true } },
+          submittingUser: { select: { displayName: true, username: true, isGuest: true } },
           payments: { where: { status: { in: paidStatuses } }, select: { id: true } },
         },
       },
@@ -625,7 +625,9 @@ export class LiveSessionsService {
         submittedAt: sub.submittedAt,
         spotifyUrl: sub.artistIdentity?.spotifyUrl ?? null,
         artistIdentityId: sub.artistIdentityId,
-        submitterName: sub.submittingUser?.displayName || sub.submittingUser?.username || "Listener",
+        submitterName: sub.submittingUser?.isGuest
+          ? `${sub.submittingUser.displayName} (guest)`
+          : sub.submittingUser?.displayName || sub.submittingUser?.username || "Listener",
         externalUrl: snap?.externalUrl ?? null,
         playbackCapability: snap?.playbackCapability ?? track?.playbackCapability ?? "NATIVE_AUDIO",
         explicitContent: snap?.explicitContent ?? track?.explicitContent ?? false,

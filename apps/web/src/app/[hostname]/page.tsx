@@ -5,7 +5,7 @@ import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@platform/ui";
 import { PublicStationDetail, PublicQueueEntry, TopSupportersResponse, HostRatingSummary, MyQueuePosition, UserSubmissionSummary } from "@platform/types";
-import type { BattleState } from "@platform/types";
+import type { BattleState, GuestSubmitStatus } from "@platform/types";
 import { RESERVED_SLUGS } from "@platform/validation";
 import { api } from "@/lib/api";
 import {
@@ -30,6 +30,7 @@ import { OwnSongActions } from "@/components/OwnSongActions";
 import { ChangeSongDialog } from "@/components/ChangeSongDialog";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { SubmissionModal } from "@/components/SubmissionModal";
+import { GuestSubmitDialog } from "@/components/GuestSubmitDialog";
 import { QueuePositionPill } from "@/components/QueuePositionPill";
 import { useAuth } from "@/providers/AuthProvider";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
@@ -154,6 +155,17 @@ export default function StationVanityPage() {
     }
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
+  // Signed out: the host may take song links without an account (free line only)
+  const [guestOpen, setGuestOpen] = React.useState(false);
+  const [guestStatus, setGuestStatus] = React.useState<GuestSubmitStatus | null>(null);
+  const stationSlug = station?.slug ?? hostname;
+  const freeLineOpen = Boolean(liveSession?.freeLineOpen);
+  React.useEffect(() => {
+    if (user || !isLive || !stationSlug) return setGuestStatus(null);
+    api.stations.guestStatus(stationSlug).then(setGuestStatus).catch(() => setGuestStatus(null));
+  }, [user, isLive, stationSlug, freeLineOpen, liveSession?.submissionsOpen]);
+  const openSubmit = () => (!user && guestStatus?.open ? setGuestOpen(true) : setIsSubmissionModalOpen(true));
+
   React.useEffect(() => {
     if (!user || !hostname) return setIsModerator(false);
     api.mod.check(hostname).then((r) => setIsModerator(r.moderator)).catch(() => setIsModerator(false));
@@ -341,7 +353,7 @@ export default function StationVanityPage() {
                   variant="primary"
                   size="lg"
                   disabled={!liveSession.submissionsOpen}
-                  onClick={() => setIsSubmissionModalOpen(true)}
+                  onClick={openSubmit}
                   className="gap-2 h-12 px-6"
                 >
                   <Send className="h-4 w-4" />
@@ -389,7 +401,7 @@ export default function StationVanityPage() {
           <SkipSaleBanner
             hostname={station.slug}
             initial={station.skipSale}
-            onSubmit={isLive && liveSession?.submissionsOpen ? () => setIsSubmissionModalOpen(true) : undefined}
+            onSubmit={isLive && liveSession?.submissionsOpen ? openSubmit : undefined}
           />
 
           {/* Your own songs in this live: place in line and rough wait */}
@@ -434,7 +446,7 @@ export default function StationVanityPage() {
               sessionId={liveSession.id}
               slug={station.slug}
               submissionsOpen={Boolean(liveSession.submissionsOpen)}
-              onSubmit={() => setIsSubmissionModalOpen(true)}
+              onSubmit={openSubmit}
               onState={setSongWars}
             />
           )}
@@ -596,7 +608,7 @@ export default function StationVanityPage() {
           <Button
             variant="primary"
             size="lg"
-            onClick={() => setIsSubmissionModalOpen(true)}
+            onClick={openSubmit}
             className="w-full gap-2 h-12 shadow-2xl"
           >
             <Send className="h-4 w-4" /> Submit a track
@@ -637,6 +649,15 @@ export default function StationVanityPage() {
         />
       )}
 
+      {isLive && liveSession && station && !user && (
+        <GuestSubmitDialog
+          slug={stationSlug}
+          stationName={station.stationName}
+          isOpen={guestOpen}
+          onClose={() => setGuestOpen(false)}
+          onSent={() => fetchQueue()}
+        />
+      )}
       {isLive && liveSession && (
         <SubmissionModal
           isOpen={isSubmissionModalOpen}
