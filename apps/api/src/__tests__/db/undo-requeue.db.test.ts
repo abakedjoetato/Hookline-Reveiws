@@ -24,7 +24,6 @@ run("Undo a skip or remove (real Postgres)", () => {
     version: generateUuidV7(),
     linkTrack: generateUuidV7(),
   };
-  const sha = "ab".repeat(32);
 
   const user = (id: string, name: string) => ({
     id,
