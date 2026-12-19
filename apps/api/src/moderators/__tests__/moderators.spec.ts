@@ -21,9 +21,9 @@ describe("Station moderators", () => {
     const live = { removeQueueEntry: vi.fn().mockResolvedValue({ ok: true }), moveToNext: vi.fn().mockResolvedValue({ ok: true }) };
     const svc = new ModeratorsService(makePrisma() as any, live as any);
     await svc.removeSong("emerald", "modUser", "e1");
-    expect(live.removeQueueEntry).toHaveBeenCalledWith("hostUser", "live1", "e1");
+    expect(live.removeQueueEntry).toHaveBeenCalledWith("hostUser", "live1", "e1", undefined, "modUser");
     await svc.playNext("emerald", "modUser", "e2");
-    expect(live.moveToNext).toHaveBeenCalledWith("hostUser", "live1", "e2", 7);
+    expect(live.moveToNext).toHaveBeenCalledWith("hostUser", "live1", "e2", 7, "modUser");
   });
 
   it("refuses people who aren't moderators of that station", async () => {

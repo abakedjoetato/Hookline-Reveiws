@@ -69,11 +69,6 @@ run("Live activity (real Postgres)", () => {
   const revision = async () =>
     (await prisma.liveSession.findUniqueOrThrow({ where: { id: ids.session } })).queueRevision;
 
-  const bell = async (userId: string) =>
-    (
-      await prisma.userNotification.findMany({ where: { userId }, orderBy: { createdAt: "asc" } })
-    ).map((n) => `${n.kind}:${n.body}`);
-
   beforeAll(async () => {
     prisma = new PrismaClient({ connectionString: url });
     live = new LiveSessionsService(prisma, new QueueOrderingService(), { emit: () => undefined, queueChanged: () => undefined } as any);
