@@ -46,10 +46,25 @@ import { IncomingPasses, PassQueueDialog, usePassState } from "./PassQueue";
 import { LiveModule, withPending, type PendingChange } from "./LiveModule";
 import { HostChecklist } from "./HostChecklist";
 
+export type ConsolePart = "queue" | "player" | "side";
+
 interface HostConsoleProps {
   station: HostStationDetail;
   onStationChange: (station: HostStationDetail) => void;
   reloadStation: () => Promise<void>;
+  /** A popped-out window shows just this part, full size */
+  only?: ConsolePart;
+}
+
+const POPOUT_SIZES: Record<ConsolePart, string> = {
+  queue: "width=520,height=900",
+  player: "width=640,height=820",
+  side: "width=440,height=900",
+};
+
+/** Open one part of the console in its own window, for a second screen */
+export function popOut(part: ConsolePart) {
+  window.open(`/host/studio/popout?part=${part}`, `thequeue-${part}`, POPOUT_SIZES[part]);
 }
 
 /**
@@ -60,7 +75,7 @@ interface HostConsoleProps {
  * player load and refresh independently, so a queue update can't interrupt
  * a track that's playing.
  */
-export function HostConsole({ station, onStationChange, reloadStation }: HostConsoleProps) {
+export function HostConsole({ station, onStationChange, reloadStation, only }: HostConsoleProps) {
   const sessionId = station.isLive ? station.currentLiveSessionId ?? null : null;
   const isLive = Boolean(sessionId);
 
@@ -236,6 +251,13 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
     });
   // Phones show one part at a time, picked from the tab bar at the bottom
   const [phonePanel, setPhonePanel] = React.useState<"player" | "queue" | "more">("player");
+  /** Shows or hides a column: one part in a pop-out, the picked one on a phone, all on a big screen */
+  const partClass = (part: ConsolePart) =>
+    only
+      ? only === part
+        ? "h-full"
+        : "hidden"
+      : `${phonePanel === (part === "side" ? "more" : part) ? "" : "hidden"} lg:block`;
   const passes = usePassState();
   const [ending, setEnding] = React.useState(false);
   const [supporters, setSupporters] = React.useState<HostTopSupportersResponse | null>(null);
@@ -558,9 +580,17 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
   ];
 
   return (
-    <div className="flex flex-col bg-zinc-950/85 lg:fixed lg:inset-x-0 lg:top-[calc(4.75rem+env(safe-area-inset-top))] lg:bottom-0 lg:z-30 -mx-4 sm:-mx-6 lg:mx-0 -my-8 lg:my-0">
+    <div
+      className={
+        only
+          ? "fixed inset-0 z-40 flex flex-col bg-zinc-950"
+          : "flex flex-col bg-zinc-950/85 lg:fixed lg:inset-x-0 lg:top-[calc(4.75rem+env(safe-area-inset-top))] lg:bottom-0 lg:z-30 -mx-4 sm:-mx-6 lg:mx-0 -my-8 lg:my-0"
+      }
+    >
       {/* ── Top strip: what's loaded + status ───────────────────────── */}
-      <header className="flex items-center gap-3 px-4 py-2.5 border-b border-white/10 bg-gradient-to-r from-violet-600/10 via-zinc-900/60 to-violet-400/5">
+      <header
+        className={`${only ? "hidden" : "flex"} items-center gap-3 px-4 py-2.5 border-b border-white/10 bg-gradient-to-r from-violet-600/10 via-zinc-900/60 to-violet-400/5`}
+      >
         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-violet-500 to-violet-800 flex items-center justify-center text-sm font-black text-white">
           {station.profileImageKey ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -604,6 +634,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           <CommandIcon className="h-3.5 w-3.5" /> Commands
           <kbd className="ml-1 rounded border border-zinc-700 px-1 text-[11px] text-zinc-400">Ctrl K</kbd>
         </button>
+        <PopOutMenu />
         <button
           type="button"
           onClick={() => setSettingsTab("general")}
@@ -691,13 +722,15 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
             ...(layout.sideWidth !== null ? { "--qc-side": `${layout.sideWidth}px` } : {}),
           } as React.CSSProperties
         }
-        className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[var(--qc-queue,minmax(300px,1fr))_minmax(380px,1.5fr)_var(--qc-side,minmax(280px,0.95fr))]"
+        className={
+          only
+            ? "flex-1 min-h-0 grid grid-cols-1"
+            : "flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[var(--qc-queue,minmax(300px,1fr))_minmax(380px,1.5fr)_var(--qc-side,minmax(280px,0.95fr))]"
+        }
       >
         <div
           ref={queueColRef}
-          className={`relative order-2 lg:order-1 min-h-[24rem] lg:min-h-0 min-w-0 border-t lg:border-t-0 lg:border-r border-zinc-800 ${
-            phonePanel === "queue" ? "" : "hidden"
-          } lg:block`}
+          className={`relative order-2 lg:order-1 min-h-[24rem] lg:min-h-0 min-w-0 border-t lg:border-t-0 lg:border-r border-zinc-800 ${partClass("queue")}`}
         >
           <ColumnHandle
             edge="right"
@@ -735,7 +768,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
           />
           </LiveModule>
         </div>
-        <div className={`order-1 lg:order-2 min-h-0 min-w-0 ${phonePanel === "player" ? "" : "hidden"} lg:block`}>
+        <div className={`order-1 lg:order-2 min-h-0 min-w-0 ${partClass("player")}`}>
           <LiveModule name="player">
           <PlayerDeck
             isLive={isLive}
@@ -763,9 +796,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         </div>
         <div
           ref={sideColRef}
-          className={`relative order-3 min-h-0 min-w-0 border-t lg:border-t-0 lg:border-l border-zinc-800 ${
-            phonePanel === "more" ? "" : "hidden"
-          } lg:block`}
+          className={`relative order-3 min-h-0 min-w-0 border-t lg:border-t-0 lg:border-l border-zinc-800 ${partClass("side")}`}
         >
           <ColumnHandle
             edge="left"
@@ -791,7 +822,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       </div>
 
       {/* ── Phones: one part at a time ─────────────────────────────── */}
-      <nav aria-label="Console parts" className="lg:hidden grid grid-cols-3 border-t border-zinc-800 bg-zinc-950">
+      <nav aria-label="Console parts" className={`${only ? "hidden" : "lg:hidden grid"} grid-cols-3 border-t border-zinc-800 bg-zinc-950`}>
         {(
           [
             ["player", "Player", <Play key="i" className="h-5 w-5" />],
@@ -820,7 +851,9 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
       </nav>
 
       {/* ── Bottom action bar ───────────────────────────────────────── */}
-      <footer className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-t border-zinc-800 bg-zinc-900/80">
+      <footer
+        className={`${only ? "hidden" : "flex"} flex-wrap items-center gap-2 px-3 py-2.5 border-t border-zinc-800 bg-zinc-900/80`}
+      >
         <BarButton onClick={() => setShowSkips(true)} icon={<Gift className="h-4 w-4" />} tone="emerald">
           Skips
           {skipSale && <SaleBadge sale={skipSale} onEnded={() => setSkipSale(null)} />}
@@ -1467,6 +1500,56 @@ function IdleEndWarning({ autoEndsAt }: { autoEndsAt?: string }) {
         <strong>{mins <= 1 ? "in about a minute" : `in ${mins} minutes`}</strong> ({at}) unless you play a song from the
         queue. Your queue and history are kept.
       </span>
+    </div>
+  );
+}
+
+/** Open the queue, player or side panel in its own window */
+function PopOutMenu() {
+  const [open, setOpen] = React.useState(false);
+  const box = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  return (
+    <div ref={box} className="relative hidden lg:block">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        title="Open part of the console in its own window, for a second screen"
+        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-zinc-700 text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
+      >
+        <ExternalLink className="h-3.5 w-3.5" /> Pop out
+      </button>
+      {open && (
+        <div className="absolute right-0 z-50 mt-1 w-48 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-xl">
+          {(
+            [
+              ["queue", "The queue"],
+              ["player", "The player"],
+              ["side", "History and activity"],
+            ] as const
+          ).map(([part, label]) => (
+            <button
+              key={part}
+              type="button"
+              onClick={() => {
+                popOut(part);
+                setOpen(false);
+              }}
+              className="block w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-800"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
