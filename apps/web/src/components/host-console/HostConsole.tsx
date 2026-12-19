@@ -293,7 +293,7 @@ export function HostConsole({ station, onStationChange, reloadStation }: HostCon
         action: {
           label: "Undo",
           run: () =>
-            run(`undo:${entry.id}`, () => api.liveSessions.requeueEntry(sessionId, entry.id, { undo: true }), "Couldn't undo that"),
+            run(`undo:${entry.id}`, () => api.liveSessions.requeueEntry(actSessionId, entry.id, { undo: true }), "Couldn't undo that"),
         },
       });
     });
