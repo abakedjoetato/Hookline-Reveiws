@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { record, settle, shoot } from "./audit";
+import { isRealSong, uniqueSong } from "./unique-song";
 
 /**
  * Every song file, picture and link type the site takes, on every device,
@@ -52,6 +53,23 @@ function row(page: Page, title: string) {
 
 // ---------------------------------------------------------------- songs
 
+/** The type a browser reports for each song file */
+function mimeFor(file: string) {
+  const ext = file.split(".").pop()!.toLowerCase();
+  return (
+    {
+      mp3: "audio/mpeg",
+      wav: "audio/wav",
+      flac: "audio/flac",
+      aac: "audio/aac",
+      m4a: "audio/mp4",
+      ogg: "audio/ogg",
+      webm: "audio/webm",
+      opus: "audio/opus",
+    }[ext] ?? "application/octet-stream"
+  );
+}
+
 interface SongCase {
   file: string;
   /** Name the browser reports, when testing a renamed copy */
@@ -89,14 +107,17 @@ test.describe("song uploads", () => {
       test.skip(!existsSync(fixture(c.file)), `${c.file} wasn't made`);
       const dialog = await openUploader(page);
       const input = dialog.locator('input[type="file"][aria-label="Choose an audio file"]');
-      if (c.as !== undefined || c.mime !== undefined) {
+      // Real songs get a fresh file each time: the site turns away a file
+      // this artist already uploaded, and every device shares one artist
+      const source = isRealSong(c.file) ? uniqueSong(c.file) : fixture(c.file);
+      if (c.as !== undefined || c.mime !== undefined || source !== fixture(c.file)) {
         await input.setInputFiles({
           name: c.as ?? c.file,
-          mimeType: c.mime ?? "audio/mpeg",
-          buffer: readFileSync(fixture(c.file)),
+          mimeType: c.mime ?? mimeFor(c.file),
+          buffer: readFileSync(source),
         });
       } else {
-        await input.setInputFiles(fixture(c.file));
+        await input.setInputFiles(source);
       }
 
       const alert = dialog.getByRole("alert");

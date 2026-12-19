@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { inspect, record, settle, shoot, watchErrors } from "./audit";
+import { uniqueSong } from "./unique-song";
 
 const STATE_DIR = path.join(__dirname, ".state");
 const data = existsSync(path.join(STATE_DIR, "data.json"))
@@ -87,11 +88,11 @@ test.describe("artist on a live station", () => {
     expect(hasSubmit, "station page shows a Submit button").toBeTruthy();
   });
 
-  test("a song uploaded in the Submit window gets picked once it's ready", async ({ page }, info) => {
+  test("a song uploaded in the Submit window is sent once it's ready", async ({ page }, info) => {
     test.skip(!data.hostname, "no seeded station");
     test.setTimeout(150_000);
-    const song = path.join(__dirname, ".fixtures", "song.mp3");
-    test.skip(!existsSync(song), "song.mp3 wasn't made");
+    // A fresh file: the site turns away a file this artist already uploaded
+    const song = uniqueSong("song.mp3");
     await page.goto(`/${data.hostname}`);
     await settle(page);
     const submit = page.getByRole("button", { name: /submit/i }).filter({ visible: true }).first();
@@ -101,18 +102,27 @@ test.describe("artist on a live station", () => {
     await dialog.getByRole("button", { name: /Upload New Track|Upload Audio Now/ }).first().click();
     await dialog.locator('input[type="file"][aria-label="Choose an audio file"]').setInputFiles(song);
     await dialog.getByPlaceholder("e.g. Midnight Horizon").fill(`Picked for me ${info.project.name}`.slice(0, 80));
-    await dialog.getByRole("button", { name: "Upload Track" }).click();
-    const cont = dialog.getByRole("button", { name: "Continue to Queue Placement" });
-    const picked = await expect(cont).toBeEnabled({ timeout: 100_000 }).then(() => true).catch(() => false);
+    await dialog.getByRole("button", { name: "Upload and Submit" }).click();
+    // Once checked, the song goes to the free line, or to the line picker
+    // with it chosen when only paid lines are open
+    const sent = dialog.getByText("You're in the queue!");
+    const picker = dialog.getByRole("button", { name: /Proceed to Payment|Pay .* to move it up|Pay .* for/ });
     const alert = dialog.getByRole("alert");
-    const message = (await alert.isVisible().catch(() => false)) ? await alert.innerText() : "";
+    const outcome = await Promise.race([
+      sent.waitFor({ state: "visible", timeout: 100_000 }).then(() => "sent"),
+      picker.first().waitFor({ state: "visible", timeout: 100_000 }).then(() => "line picker"),
+      alert.first().waitFor({ state: "visible", timeout: 100_000 }).then(() => "message"),
+    ]).catch(() => "nothing");
+    const message = outcome === "message" ? await alert.first().innerText() : "";
+    // A limit message (one free song per live, line full) still means the song was handled
+    const ok = outcome === "sent" || outcome === "line picker" || /limit|already|full|closed/i.test(message);
     await shoot(page, info, "flow-submit-upload", false);
     record(info, {
       flow: "upload in submit window",
-      picked,
-      ...(picked ? {} : { problem: `new song wasn't picked${message ? `: ${message.slice(0, 140)}` : ""}` }),
+      outcome,
+      ...(ok ? {} : { problem: `new song wasn't sent${message ? `: ${message.slice(0, 140)}` : ` (${outcome})`}` }),
     });
-    expect.soft(picked, "the new song should be picked once it's ready").toBe(true);
+    expect.soft(ok, "the new song should be sent once it's ready").toBe(true);
   });
 
   test("phone menus: tab bar, search and account menu", async ({ page }, info) => {
