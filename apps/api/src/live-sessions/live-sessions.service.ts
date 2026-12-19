@@ -2,6 +2,7 @@ import { queuePositions } from "./queue-position";
 import { ownedSongsWhere, ownsSong } from "../submissions/song-ownership";
 
 import { ARTWORK_FILES_SELECT, pickArtworkKey, type ArtworkFiles } from "../common/artwork-key";
+import { artLink } from "../common/art-link";
 
 /** Storage key of a song's artwork: what was sent with it (its web copy once made), else the track's latest */
 function artworkKeyOf(sub: {
@@ -588,13 +589,11 @@ export class LiveSessionsService {
         ? await this.aiFlagsFor([...active, ...history].map((e) => e.submission as any))
         : null;
 
-    // Each song's artwork (signed for 2 hours); none means the site's default artwork shows
+    // Each song's artwork at its lasting address; none means the site's default artwork shows
     const artworkUrls = new Map<string, string>();
-    if (this.storage) {
-      for (const e of active) {
-        const key = artworkKeyOf(e.submission as any);
-        if (key) artworkUrls.set(e.id, await this.storage.createPresignedDownload(key, 2 * 60 * 60));
-      }
+    for (const e of [...active, ...history]) {
+      const url = artLink(artworkKeyOf(e.submission as any));
+      if (url) artworkUrls.set(e.id, url);
     }
 
     const toEntry = (entry: (typeof active)[number]): import("@platform/types").HostQueueEntry => {
@@ -832,7 +831,7 @@ export class LiveSessionsService {
     const artworkKey = pickArtworkKey(snap?.artworkS3Key, artworks);
     return {
       audioUrl: audioKey ? await this.storage!.createPresignedDownload(audioKey, 2 * 60 * 60) : undefined,
-      artworkUrl: artworkKey ? await this.storage!.createPresignedDownload(artworkKey, 2 * 60 * 60) : null,
+      artworkUrl: artLink(artworkKey),
     };
   }
 
