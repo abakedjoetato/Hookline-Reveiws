@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
+import { Check, Copy, Download, KeyRound, Loader2, Trash2 } from "lucide-react";
 import type { ControlKeySummary, NewControlKey } from "@platform/types";
 import { api } from "@/lib/api";
 import { useConfirm } from "@/providers/ConfirmProvider";
@@ -71,6 +71,21 @@ export function ControlKeysPanel() {
           A key lets TheQueue's Stream Deck plugin press Next, Played, Skip, and open or close submissions and the free
           line for you. Paste it into the plugin's settings. Keep it private: anyone with it can press those buttons.
         </p>
+      </div>
+      <div className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/40 p-3">
+        <a
+          href="/downloads/TheQueue.streamDeckPlugin"
+          download="TheQueue.streamDeckPlugin"
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white"
+        >
+          <Download className="h-3.5 w-3.5" /> Download the Stream Deck plugin
+        </a>
+        <ol className="list-decimal space-y-0.5 pl-4 text-[11px] text-zinc-400">
+          <li>Open the downloaded file on the computer with your Stream Deck. The Stream Deck app installs it.</li>
+          <li>Make a key below and copy it.</li>
+          <li>Drag a TheQueue button onto a key and paste your key into its Control key box.</li>
+        </ol>
+        <p className="text-[11px] text-zinc-500">No Elgato account needed.</p>
       </div>
       {fresh && (
         <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">

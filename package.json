@@ -24,7 +24,8 @@
     "db:deploy": "npm run db:deploy -w packages/database",
     "db:seed": "npm run db:seed -w packages/database",
     "infrastructure:up": "docker compose -f infrastructure/docker/docker-compose.yml up -d",
-    "infrastructure:down": "docker compose -f infrastructure/docker/docker-compose.yml down"
+    "infrastructure:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
+    "pack:streamdeck": "sh integrations/streamdeck/pack.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
