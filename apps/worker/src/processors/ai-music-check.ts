@@ -68,6 +68,9 @@ type FetchLike = typeof fetch;
  * turn AI flags on.
  */
 export class AiMusicChecker {
+  /** Told when a song's AI flag is stored, so a live showing it can update */
+  onSaved?: (trackId: string) => void;
+
   constructor(
     private readonly prisma: PrismaClient,
     private readonly logger: AppLogger,
@@ -229,6 +232,7 @@ export class AiMusicChecker {
         ...data,
       },
     });
+    this.onSaved?.(input.trackId);
   }
 
   private async callModulate(input: AiMusicCheckInput): Promise<ModulateAiMusicResponse> {

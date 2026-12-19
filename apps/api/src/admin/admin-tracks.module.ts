@@ -31,6 +31,7 @@ import { AdminAuditLogsService } from "./admin-audit-logs.service";
 import { AdminMediaController } from "./admin-media.controller";
 import { AdminReportsController, ReportsController } from "../reports/reports.controller";
 import { ReportsService } from "../reports/reports.service";
+import { LiveSessionsModule } from "../live-sessions/live-sessions.module";
 import { AdminBadgesController, AdminBadgesService } from "../badges/admin-badges.controller";
 import { TracksModule } from "../tracks/tracks.module";
 import { AuthModule } from "../auth/auth.module";
@@ -43,6 +44,7 @@ import { MEDIA_PROCESSING_QUEUE } from "../tracks/media-processing-queue.service
     AuthModule,
     TracksModule,
     PaymentsModule,
+    LiveSessionsModule,
     BullModule.registerQueue({
       name: MEDIA_PROCESSING_QUEUE,
     }),

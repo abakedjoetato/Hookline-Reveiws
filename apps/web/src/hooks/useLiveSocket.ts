@@ -44,12 +44,14 @@ export const useLiveSocket = (
   handlers: SocketEventHandlers,
 ) => {
   const [isConnected, setIsConnected] = React.useState(false);
+  const [reconnectAttempts, setReconnectAttempts] = React.useState(0);
   const [socketError, setSocketError] = React.useState<string | null>(null);
   const socketRef = React.useRef<Socket | null>(null);
 
   // Resilience tracking: track last known revision & processed event IDs
   const lastKnownRevisionRef = React.useRef<number>(0);
   const processedEventIdsRef = React.useRef<Set<string>>(new Set());
+  const reconcileTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Keep handlers fresh in ref
   const handlersRef = React.useRef(handlers);
@@ -98,7 +100,12 @@ export const useLiveSocket = (
       }
 
       action?.();
-      handlersRef.current.onReconcile?.();
+      // A burst of messages (a multi-song payment, several moves) refreshes once
+      if (reconcileTimerRef.current) return;
+      reconcileTimerRef.current = setTimeout(() => {
+        reconcileTimerRef.current = null;
+        handlersRef.current.onReconcile?.();
+      }, 120);
     },
     [],
   );
@@ -136,12 +143,18 @@ export const useLiveSocket = (
 
     let socket: Socket | null = null;
     try {
+      // Keep trying for as long as the page is open, waiting longer each time
+      // (1 s, 2 s, 4 s ... up to 30 s), so a panel left open through a phone
+      // sleep or a network drop always comes back on its own
       socket = io(socketUrl, {
         withCredentials: true,
         transports: ["websocket", "polling"],
-        reconnectionAttempts: 5,
-        reconnectionDelay: 2000,
-        timeout: 5000,
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 30_000,
+        randomizationFactor: 0.5,
+        timeout: 8000,
       });
 
       socketRef.current = socket;
@@ -163,20 +176,18 @@ export const useLiveSocket = (
         );
       });
 
-      socket.on("disconnect", () => {
+      socket.on("disconnect", (reason) => {
         setIsConnected(false);
+        // The server closed it on purpose: socket.io won't retry by itself
+        if (reason === "io server disconnect") socket?.connect();
       });
 
       socket.on("connect_error", () => {
         setIsConnected(false);
       });
 
-      socket.on("reconnect", () => {
-        setIsConnected(true);
-        socket?.emit("join-session", { sessionId }, () => {
-          handlersRef.current.onReconcile?.();
-        });
-      });
+      socket.io.on("reconnect_attempt", (attempt) => setReconnectAttempts(attempt));
+      socket.io.on("reconnect", () => setReconnectAttempts(0));
 
       // Authoritative event listeners with resilience filtering
       socket.on("session.started", (data: SocketSessionEventPayload) => {
@@ -227,6 +238,20 @@ export const useLiveSocket = (
         handleAuthoritativeEvent(data, () => handlersRef.current.onQueueUpdated?.(data));
       });
 
+      // Changes made outside the host's own buttons: a new song, a payment,
+      // a boost, an artist editing their song, artwork or an AI flag ready
+      for (const name of [
+        "queue.changed",
+        "queue.songChanged",
+        "queue.entryRequeued",
+        "queue.tierChanged",
+        "queue.historyCleared",
+      ]) {
+        socket.on(name, (data: any) => {
+          handleAuthoritativeEvent(data ?? {}, () => handlersRef.current.onQueueUpdated?.(data));
+        });
+      }
+
       // Song battles keep their own state: tell battle cards on the page to refresh
       socket.on("battle.updated", () => {
         window.dispatchEvent(new CustomEvent(BATTLE_EVENT));
@@ -235,10 +260,15 @@ export const useLiveSocket = (
       // Fallback
     }
 
-    // Polling safety timer alongside socket
+    // Safety check alongside the socket: every 30 s while connected, in case
+    // a message was missed; every 8 s while the connection is down
+    let lastCheck = Date.now();
     const pollInterval = setInterval(() => {
+      const every = socket?.connected ? 30_000 : 8_000;
+      if (Date.now() - lastCheck < every - 500) return;
+      lastCheck = Date.now();
       handlersRef.current.onReconcile?.();
-    }, 10000);
+    }, 2_000);
 
     // Phones pause pages in the background (switching to TikTok to watch the
     // live, or locking the screen), and the socket gives up after a few tries.
@@ -266,6 +296,8 @@ export const useLiveSocket = (
 
   return {
     isConnected,
+    /** How many times it has tried to reconnect since the connection dropped (0 when connected) */
+    reconnectAttempts,
     socketError,
     reconcile: () => handlersRef.current.onReconcile?.(),
   };

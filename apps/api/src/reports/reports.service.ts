@@ -3,11 +3,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
 import type { AdminReportItem, ReportReason, ReportTargetType } from "@platform/types";
 import { REPORT_REASONS } from "@platform/types";
 import { AdminAuditLogsService } from "../admin/admin-audit-logs.service";
+import { LiveSessionsEventService } from "../live-sessions/live-sessions-event.service";
 
 const OPEN = ["OPEN", "UNDER_REVIEW"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,6 +25,7 @@ export class ReportsService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly audit: AdminAuditLogsService,
+    @Optional() private readonly events?: LiveSessionsEventService,
   ) {}
 
   async create(
@@ -208,6 +211,7 @@ export class ReportsService {
       return { success: true };
     }
 
+    let removedFrom: { sessionId: string; entryId: string } | null = null;
     await this.prisma.$transaction(async (tx) => {
       if (input.action === "REMOVE_FROM_QUEUE" || input.action === "HIDE_TRACK") {
         if (report.targetType !== "SUBMISSION") throw new BadRequestException("That action is for songs");
@@ -220,6 +224,7 @@ export class ReportsService {
           await tx.queueEntry.update({ where: { id: sub.queueEntry.id }, data: { status: "REMOVED" } });
           await tx.submission.update({ where: { id: sub.id }, data: { currentQueueStatus: "REMOVED" } });
           await tx.liveSession.update({ where: { id: sub.liveSessionId }, data: { queueRevision: { increment: 1 } } });
+          removedFrom = { sessionId: sub.liveSessionId, entryId: sub.queueEntry.id };
         }
         if (input.action === "HIDE_TRACK") {
           await tx.track.update({ where: { id: sub.sourceTrackId }, data: { isPublic: false, isArchived: true } });
@@ -243,6 +248,8 @@ export class ReportsService {
         },
       });
     });
+    const removed = removedFrom as { sessionId: string; entryId: string } | null;
+    if (removed) this.events?.queueChanged(removed.sessionId, "reported", removed.entryId);
     await this.audit.logAction({
       actingAdminUserId: adminUserId,
       actionType: `REPORT_${input.action}`,
