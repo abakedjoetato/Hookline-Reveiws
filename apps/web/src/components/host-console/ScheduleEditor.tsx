@@ -125,7 +125,7 @@ export function ScheduleEditor({
     return error ? (
       <p className="text-sm text-rose-400">{error}</p>
     ) : (
-      <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
+      <Loader2 className="h-5 w-5 animate-spin text-zinc-400" />
     );
 
   return (
@@ -168,7 +168,7 @@ export function ScheduleEditor({
       </div>
 
       {slots.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-sm text-zinc-500">
+        <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-sm text-zinc-400">
           No schedule yet. Add the days you usually go live, or a one-off show.
         </p>
       ) : (
@@ -271,7 +271,7 @@ export function ScheduleEditor({
                     setState("idle");
                     setSlots((x) => x!.filter((_, j) => j !== i));
                   }}
-                  className="h-9 w-9 inline-flex items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-800 hover:text-rose-300"
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-rose-300"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -310,7 +310,7 @@ export function ScheduleEditor({
                         getTarget={pictureTarget(api, "event-poster", "key")}
                         onChange={(key) => update(i, { posterImageKey: key })}
                       />
-                      <p className="text-[11px] text-zinc-500 leading-relaxed">
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">
                         Tall images (4:5) fit best. With no poster, your station
                         uses the design shown here, made from the event name,
                         your photo and the site colours.

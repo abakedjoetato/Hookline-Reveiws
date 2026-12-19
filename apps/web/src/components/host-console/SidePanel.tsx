@@ -34,7 +34,7 @@ export function SidePanel({ isLive, sessionId, stationSlug, history, supporters,
 
       <Section icon={<History className="h-3.5 w-3.5 text-amber-400" />} title="Play history" count={history.length}>
         {history.length === 0 ? (
-          <p className="px-4 pb-4 text-xs text-zinc-500">
+          <p className="px-4 pb-4 text-xs text-zinc-400">
             {isLive ? "Played and skipped tracks appear here." : "Nothing played this broadcast."}
           </p>
         ) : (
@@ -43,13 +43,13 @@ export function SidePanel({ isLive, sessionId, stationSlug, history, supporters,
               <li key={e.id} className="px-4 py-2.5 flex items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-zinc-200 truncate">{e.songName}</p>
-                  <p className="text-[11px] text-zinc-500 truncate">{e.artistName}</p>
+                  <p className="text-[11px] text-zinc-400 truncate">{e.artistName}</p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-[10px] text-zinc-500">{timeAgo(e.endedAt)}</p>
+                  <p className="text-[11px] text-zinc-400">{timeAgo(e.endedAt)}</p>
                   <p
-                    className={`text-[10px] font-semibold ${
-                      isPlayed(e.status) ? "text-emerald-400" : e.status === "SKIPPED" ? "text-amber-400" : "text-zinc-500"
+                    className={`text-[11px] font-semibold ${
+                      isPlayed(e.status) ? "text-emerald-400" : e.status === "SKIPPED" ? "text-amber-400" : "text-zinc-400"
                     }`}
                   >
                     {isPlayed(e.status) ? "Played" : e.status === "SKIPPED" ? "Skipped" : "Removed"}
@@ -92,7 +92,7 @@ function TopSupporters({ data, onChanged }: { data: HostTopSupportersResponse | 
   return (
     <div className="px-4 pb-4 space-y-3">
       {!data || data.items.length === 0 ? (
-        <p className="text-xs text-zinc-500">Artists who pay for priority with you will rank here.</p>
+        <p className="text-xs text-zinc-400">Artists who pay for priority with you will rank here.</p>
       ) : (
         <ol className="space-y-2">
           {data.items.map((s) => (
@@ -102,7 +102,7 @@ function TopSupporters({ data, onChanged }: { data: HostTopSupportersResponse | 
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-zinc-200 truncate">{s.artistName}</p>
-                <p className="text-[11px] text-zinc-500">
+                <p className="text-[11px] text-zinc-400">
                   {s.prioritySongs} priority song{s.prioritySongs === 1 ? "" : "s"}
                 </p>
               </div>
@@ -121,7 +121,7 @@ function TopSupporters({ data, onChanged }: { data: HostTopSupportersResponse | 
         />
         <span>
           Show on my station page {saving && <Loader2 className="inline h-3 w-3 animate-spin" />}
-          <span className="block text-[11px] text-zinc-500">
+          <span className="block text-[11px] text-zinc-400">
             Names only. Amounts stay private, and artists can opt out.
           </span>
         </span>
@@ -151,10 +151,10 @@ function Section({
         aria-expanded={open}
         className="w-full flex items-center gap-2 px-4 py-3 text-left"
       >
-        <ChevronDown className={`h-3.5 w-3.5 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`} />
+        <ChevronDown className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${open ? "" : "-rotate-90"}`} />
         {icon}
         <span className="text-xs font-bold uppercase tracking-wider text-zinc-300 flex-1">{title}</span>
-        {count !== undefined && <span className="text-[11px] text-zinc-500 tabular-nums">{count}</span>}
+        {count !== undefined && <span className="text-[11px] text-zinc-400 tabular-nums">{count}</span>}
       </button>
       {open && children}
     </section>
@@ -316,14 +316,14 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
             aria-selected={kind === k.id}
             onClick={() => setKind(k.id)}
             className={`h-8 rounded-md text-[11px] font-semibold ${
-              kind === k.id ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+              kind === k.id ? "bg-zinc-800 text-zinc-100" : "text-zinc-400 hover:text-zinc-300"
             }`}
           >
             {k.label}
           </button>
         ))}
       </div>
-      <p className="text-xs text-zinc-500 leading-relaxed">
+      <p className="text-xs text-zinc-400 leading-relaxed">
         {kindInfo.blurb} See-through background: add it as a browser source in OBS or TikTok Live Studio.
       </p>
 
@@ -368,7 +368,7 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
                 onClick={() => setLayout(l)}
                 aria-pressed={layout === l}
                 className={`px-3 rounded-md text-[11px] font-semibold capitalize ${
-                  layout === l ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+                  layout === l ? "bg-zinc-800 text-zinc-100" : "text-zinc-400 hover:text-zinc-300"
                 }`}
               >
                 {l}
@@ -393,7 +393,7 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
           </label>
         )}
       </div>
-      {kind === "now" && <p className="-mt-1 text-[11px] text-zinc-500">{current.blurb}</p>}
+      {kind === "now" && <p className="-mt-1 text-[11px] text-zinc-400">{current.blurb}</p>}
 
       {kind !== "alerts" ? (
         <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
@@ -461,7 +461,7 @@ function OverlayQuickLink({ stationSlug }: { stationSlug: string }) {
                 : "Send test alert"}
         </button>
       )}
-      <p className="text-[11px] text-zinc-500">
+      <p className="text-[11px] text-zinc-400">
         Browser source size: {size}.{kind === "alerts" ? " Turn on “Control audio via OBS” to hear the chime." : ""} Changing
         a setting means copying the new link into OBS.
       </p>

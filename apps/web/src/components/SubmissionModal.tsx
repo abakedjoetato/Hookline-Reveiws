@@ -762,7 +762,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                               {identity.artistName}
                             </span>
                             {identity.isDefault && (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-violet-500/20 text-violet-300 font-semibold border border-violet-500/30">
+                              <span className="text-[11px] px-1.5 py-0.2 rounded bg-violet-500/20 text-violet-300 font-semibold border border-violet-500/30">
                                 Default
                               </span>
                             )}

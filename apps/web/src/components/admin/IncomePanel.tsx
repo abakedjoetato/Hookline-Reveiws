@@ -164,7 +164,7 @@ function Row(props: { label: string; value: string; hint?: string; muted?: boole
     <div className="flex items-baseline justify-between gap-3 px-3 py-2">
       <dt className={props.strong ? "font-semibold text-zinc-100" : "text-zinc-400"}>
         {props.label}
-        {props.hint && <span className="ml-1.5 text-[10px] text-zinc-500">{props.hint}</span>}
+        {props.hint && <span className="ml-1.5 text-[11px] text-zinc-500">{props.hint}</span>}
       </dt>
       <dd
         className={`tabular-nums ${
@@ -224,7 +224,7 @@ function Trend(props: { points: AdminIncomePoint[]; mode: "daily" | "monthly"; o
           );
         })}
       </div>
-      <div className="flex justify-between text-[10px] text-zinc-500">
+      <div className="flex justify-between text-[11px] text-zinc-500">
         <span>{points[0] ? label(points[0].key) : ""}</span>
         <span>{points.length ? label(points[points.length - 1].key) : ""}</span>
       </div>

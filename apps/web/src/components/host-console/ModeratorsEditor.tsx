@@ -67,15 +67,15 @@ export function ModeratorsEditor() {
       </form>
       {error && <p className="text-xs text-rose-400">{error}</p>}
       {!mods ? (
-        <Loader2 className="h-4 w-4 animate-spin text-zinc-500" />
+        <Loader2 className="h-4 w-4 animate-spin text-zinc-400" />
       ) : mods.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-sm text-zinc-500">No moderators yet.</p>
+        <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-sm text-zinc-400">No moderators yet.</p>
       ) : (
         <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800" aria-label="Your moderators">
           {mods.map((m) => (
             <li key={m.userId} className="flex items-center justify-between gap-3 px-3 py-2">
               <span className="text-sm text-zinc-100">
-                {m.displayName} <span className="text-zinc-500">@{m.username}</span>
+                {m.displayName} <span className="text-zinc-400">@{m.username}</span>
               </span>
               <button
                 type="button"

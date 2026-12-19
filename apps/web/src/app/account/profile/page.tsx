@@ -106,7 +106,7 @@ export default function AccountProfilePage() {
               <h3 className="text-sm font-bold text-zinc-100">
                 Unlimited Artist Identities & Spotify Links
               </h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">
                 New
               </span>
             </div>
@@ -210,7 +210,7 @@ export default function AccountProfilePage() {
               <Music2 className="h-4 w-4 text-emerald-400" />
               Public Spotify Profile Link (Optional)
             </label>
-            <span className="text-[10px] text-emerald-500/80 font-medium">
+            <span className="text-[11px] text-emerald-500/80 font-medium">
               Adds &quot;Open on Spotify&quot; button in queue
             </span>
           </div>

@@ -8,6 +8,7 @@ import { Badge, Button } from "@platform/ui";
 import { Play, Pause, Trash2, Clock, Activity, Globe, Lock, Loader2 } from "lucide-react";
 import { TrackSummary } from "@platform/types";
 import { api } from "../lib/api";
+import { useConfirm } from "@/providers/ConfirmProvider";
 
 interface TrackItemProps {
   track: TrackSummary;
@@ -79,9 +80,17 @@ export const TrackItem: React.FC<TrackItemProps> = ({
     }
   };
 
+  const ask = useConfirm();
   const handleDelete = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm(`Are you sure you want to delete "${track.songName}"?`)) {
+    if (
+      !(await ask({
+        title: `Delete "${track.songName}"?`,
+        body: "It's removed from your library.",
+        confirmLabel: "Delete song",
+        danger: true,
+      }))
+    ) {
       return;
     }
     setIsDeleting(true);
@@ -204,17 +213,17 @@ export const TrackItem: React.FC<TrackItemProps> = ({
               {track.songName}
             </h4>
             {track.explicitContent && (
-              <span className="px-1.5 py-0.2 text-[10px] font-bold bg-zinc-800 text-zinc-300 rounded border border-zinc-700">
+              <span className="px-1.5 py-0.2 text-[11px] font-bold bg-zinc-800 text-zinc-300 rounded border border-zinc-700">
                 E
               </span>
             )}
             {track.externalUrl ? <TrackLinkChip url={track.externalUrl} size="xs" /> : getProcessingBadge()}
             {track.isPublic ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-emerald-500/10 text-emerald-400 rounded-full border border-emerald-500/25">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold bg-emerald-500/10 text-emerald-400 rounded-full border border-emerald-500/25">
                 <Globe className="h-2.5 w-2.5" /> Public
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-zinc-800/80 text-zinc-400 rounded-full border border-white/5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold bg-zinc-800/80 text-zinc-400 rounded-full border border-white/5">
                 <Lock className="h-2.5 w-2.5" /> Private
               </span>
             )}

@@ -570,7 +570,7 @@ function LiveInfo({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Now playing</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-500">Now playing</p>
           {track ? (
             <>
               <p className="truncate font-semibold text-zinc-50 text-glow">{track.songName}</p>
@@ -638,7 +638,7 @@ function OffAirInfo({ station, isHost, timeZone }: { station: StationSummary; is
   return (
     <div key={station.id} className="qt-rise-in -mt-1 space-y-4 text-center">
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-500">
           {station.nextLiveAt ? "Nobody's live. On next" : "Nobody's live right now"}
         </p>
         <p className="font-display text-2xl sm:text-3xl font-bold text-zinc-50 truncate">{station.stationName}</p>
@@ -660,7 +660,7 @@ function OffAirInfo({ station, isHost, timeZone }: { station: StationSummary; is
             className="aspect-[4/5] w-16 shrink-0 !rounded-lg"
           />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.2em] text-violet-300">
+            <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.2em] text-violet-300">
               <Sparkles className="h-3 w-3" /> Upcoming event
             </span>
             <span className="block truncate font-semibold text-zinc-50">{event.title?.trim() || `${hostName} live`}</span>

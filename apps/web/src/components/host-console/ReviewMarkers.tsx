@@ -107,7 +107,7 @@ export function MarkerPins({
             style={{ left: pct(m) }}
             className="group absolute top-0 -translate-x-1/2 h-5 w-6 flex items-start justify-center"
           >
-            <span className="mt-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-400 px-1 text-[9px] font-black leading-none text-zinc-950 shadow-[0_0_10px_var(--color-violet-500)] ring-1 ring-white/30 group-hover:scale-110 group-active:scale-95 transition-transform">
+            <span className="mt-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-400 px-1 text-[11px] font-black leading-none text-zinc-950 shadow-[0_0_10px_var(--color-violet-500)] ring-1 ring-white/30 group-hover:scale-110 group-active:scale-95 transition-transform">
               {i + 1}
             </span>
           </button>
@@ -161,7 +161,7 @@ export function MarkerControls({
       >
         <Flag className="h-3.5 w-3.5" />
         Mark {formatDuration(position)}
-        <kbd className="ml-1 hidden rounded border border-violet-300/30 px-1 text-[10px] font-mono text-violet-200/80 sm:inline">M</kbd>
+        <kbd className="ml-1 hidden rounded border border-violet-300/30 px-1 text-[11px] font-mono text-violet-200/80 sm:inline">M</kbd>
       </button>
       {markers.map((m, i) => (
         <span
@@ -174,7 +174,7 @@ export function MarkerControls({
             aria-label={`Jump to marker ${i + 1} at ${formatDuration(m)}`}
             className="flex h-full items-center gap-1.5 pl-2.5 pr-1.5 font-mono tabular-nums hover:text-white"
           >
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-400 px-1 text-[9px] font-black text-zinc-950">
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-400 px-1 text-[11px] font-black text-zinc-950">
               {i + 1}
             </span>
             {formatDuration(m)}
@@ -183,7 +183,7 @@ export function MarkerControls({
             type="button"
             onClick={() => onRemove(m)}
             aria-label={`Remove marker ${i + 1}`}
-            className="flex h-full items-center pl-1 pr-2 text-zinc-500 hover:text-rose-300"
+            className="flex h-full items-center pl-1 pr-2 text-zinc-400 hover:text-rose-300"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -193,7 +193,7 @@ export function MarkerControls({
         <button
           type="button"
           onClick={onClear}
-          className="h-9 rounded-lg px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-200"
+          className="h-9 rounded-lg px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-200"
         >
           Clear all
         </button>

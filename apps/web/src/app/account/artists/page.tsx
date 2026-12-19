@@ -279,7 +279,7 @@ export default function AccountArtistsPage() {
                       {identity.artistName}
                     </h3>
                     {identity.isDefault && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/40">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/40">
                         <Star className="h-3 w-3 fill-violet-300" /> Default Artist
                       </span>
                     )}

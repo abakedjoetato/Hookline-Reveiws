@@ -98,7 +98,7 @@ export function TrustedHostsPanel() {
                     <span className="text-sm font-semibold text-zinc-100">{h.stationName || h.displayName}</span>
                     <span className="text-xs text-zinc-500">@{h.username}</span>
                     {t.trusted && <TopHostPlaque size="xs" />}
-                    {t.source === "admin" && <span className="text-[10px] text-amber-300">set by admin</span>}
+                    {t.source === "admin" && <span className="text-[11px] text-amber-300">set by admin</span>}
                   </div>
                   <div className="mt-1 flex items-center gap-3 flex-wrap">
                     <Req ok={t.monthsHosting >= 3}>{t.monthsHosting} months hosting</Req>

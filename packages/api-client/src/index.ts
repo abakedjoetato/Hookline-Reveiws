@@ -216,8 +216,9 @@ export class ApiClient {
       ),
 
     /** Put a song from history back in the queue (end of its group). */
-    requeueEntry: (id: string, entryId: string) =>
-      this.post<{ success: boolean }>(`/live-sessions/${id}/queue/entries/${entryId}/requeue`, {}),
+    /** Puts a song from history back in the queue; undo: right after a skip or remove, back in its old spot */
+    requeueEntry: (id: string, entryId: string, opts: { undo?: boolean } = {}) =>
+      this.post<{ success: boolean }>(`/live-sessions/${id}/queue/entries/${entryId}/requeue`, opts.undo ? { undo: true } : {}),
     reorderEntry: (
       id: string,
       entryId: string,

@@ -204,15 +204,39 @@ export const Dialog: React.FC<DialogProps> = ({
 }) => {
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const titleId = React.useId();
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
 
-  // Escape key listener & focus management
+  // Escape closes; Tab stays inside the dialog; focus goes in on open and
+  // back to what had it on close (keyboard and screen reader users)
   React.useEffect(() => {
     if (!isOpen) return;
+    const before = document.activeElement as HTMLElement | null;
+    const focusables = () =>
+      Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const list = focusables();
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (!first || !last) return;
+      const inside = dialogRef.current?.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
       }
     };
 
@@ -220,12 +244,22 @@ export const Dialog: React.FC<DialogProps> = ({
     // Prevent background scrolling on mobile & desktop
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // Focus the dialog's own preferred control, else its first one (not the close button)
+    const t = setTimeout(() => {
+      const root = dialogRef.current;
+      if (!root || root.contains(document.activeElement)) return;
+      const preferred = root.querySelector<HTMLElement>("[data-autofocus]");
+      const list = focusables();
+      (preferred ?? list[1] ?? list[0])?.focus();
+    }, 0);
 
     return () => {
+      clearTimeout(t);
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = originalOverflow;
+      if (before && document.contains(before)) before.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

@@ -318,7 +318,7 @@ export function PlayerDeck({
               <OfflineArt onGoLive={onGoLive} />
             ) : loading ? (
               <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-zinc-600" />
+                <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
               </div>
             ) : (
               <Artwork
@@ -346,13 +346,13 @@ export function PlayerDeck({
                 <p className="text-sm text-zinc-300 truncate">
                   {track.artistName}
                   {track.submitterName && (
-                    <span className="text-zinc-500"> · submitted by {track.submitterName}</span>
+                    <span className="text-zinc-400"> · submitted by {track.submitterName}</span>
                   )}
                 </p>
                 <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
                   {track.isPriority !== undefined && (
                     <span
-                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(
+                      className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(
                         null,
                         track.isPriority,
                       )}`}
@@ -365,7 +365,7 @@ export function PlayerDeck({
                 </div>
                 {artistNote && (
                   <figure className="mx-auto mt-3 max-w-md rounded-xl border border-violet-500/25 bg-violet-500/[0.07] px-4 py-2.5 text-left">
-                    <figcaption className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-300">
+                    <figcaption className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-300">
                       <MessageSquareQuote className="h-3 w-3" /> Note from the artist
                     </figcaption>
                     <blockquote className="mt-1 text-sm text-zinc-200 whitespace-pre-line break-words">{artistNote}</blockquote>
@@ -373,7 +373,7 @@ export function PlayerDeck({
                 )}
               </>
             ) : (
-              <p className="text-sm text-zinc-500">
+              <p className="text-sm text-zinc-400">
                 {!isLive
                   ? "Go live to open your queue. Songs from your last live stay listed, and you can listen to any of them."
                   : waitingCount > 0
@@ -415,7 +415,7 @@ export function PlayerDeck({
                 />
                 <MarkerLines markers={markers.markers} duration={shownDuration} />
               </div>
-              <div className="flex justify-between text-[11px] font-mono text-zinc-500 tabular-nums">
+              <div className="flex justify-between text-[11px] font-mono text-zinc-400 tabular-nums">
                 <span>{formatDuration(position)}</span>
                 <span>-{formatDuration(Math.max(shownDuration - position, 0))}</span>
               </div>
@@ -492,7 +492,7 @@ export function PlayerDeck({
                   onClick={togglePlay}
                   disabled={!hasNativeAudio}
                   aria-label={isPlaying ? "Pause" : "Play"}
-                  className={`h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 to-violet-400 text-white flex items-center justify-center ring-1 ring-inset ring-white/25 glow-lg hover:glow-lg hover:scale-105 active:scale-95 disabled:from-zinc-800 disabled:via-zinc-800 disabled:to-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-all ${
+                  className={`h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 to-violet-400 text-white flex items-center justify-center ring-1 ring-inset ring-white/25 glow-lg hover:glow-lg hover:scale-105 active:scale-95 disabled:from-zinc-800 disabled:via-zinc-800 disabled:to-zinc-800 disabled:text-zinc-400 disabled:shadow-none transition-all ${
                     isPlaying ? "animate-[qt-pulse-ring_2s_ease-out_infinite]" : ""
                   }`}
                 >
@@ -555,11 +555,11 @@ export function PlayerDeck({
                 </span>
                 </>
                 ) : (
-                  <span className="text-xs text-zinc-500">Use your device's volume buttons.</span>
+                  <span className="text-xs text-zinc-400">Use your device's volume buttons.</span>
                 )}
               </div>
               {!hasNativeAudio && track && (
-                <p className="text-[11px] text-zinc-500 -mt-2">
+                <p className="text-[11px] text-zinc-400 -mt-2">
                   This is a link. It opens on {link?.label ?? "its own site"} in a new tab. Press the ✓ (Mark played) button when it's finished.
                 </p>
               )}

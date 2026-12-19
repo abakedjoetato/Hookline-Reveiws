@@ -485,7 +485,7 @@ export default function StationVanityPage() {
             <div className="rounded-2xl border glass p-3 text-center">
               <Users className="mx-auto h-4 w-4 text-violet-300" />
               <p className="mt-1 font-display text-xl font-bold tabular-nums text-zinc-50">{station.queueCount ?? 0}</p>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">In queue</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">In queue</p>
             </div>
             <div className="rounded-2xl border glass p-3 text-center">
               <Clock className="mx-auto h-4 w-4 text-violet-300" />
@@ -493,7 +493,7 @@ export default function StationVanityPage() {
                 {Math.floor(station.maxTrackDurationSeconds / 60)}m
                 {station.maxTrackDurationSeconds % 60 ? ` ${station.maxTrackDurationSeconds % 60}s` : ""}
               </p>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Max length</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Max length</p>
             </div>
             <div className="rounded-2xl border glass p-3 text-center">
               <ShieldCheck className="mx-auto h-4 w-4 text-violet-300" />
@@ -504,7 +504,7 @@ export default function StationVanityPage() {
               >
                 {station.explicitContentAllowed ? "Explicit OK" : "Clean only"}
               </p>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Content</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Content</p>
             </div>
           </div>
 

@@ -192,12 +192,12 @@ export function QueuePanel({
       <div className="p-3">
         <label className="relative block">
           <span className="sr-only">Filter queue</span>
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter by artist, title, tier…"
-            className="w-full h-9 pl-9 pr-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500"
+            className="w-full h-9 pl-9 pr-3 rounded-lg bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-violet-500"
           />
         </label>
       </div>
@@ -211,7 +211,7 @@ export function QueuePanel({
             body="Songs still waiting and your history carry over to your next broadcast."
           />
         ) : loading ? (
-          <div className="flex items-center justify-center py-16 text-zinc-500">
+          <div className="flex items-center justify-center py-16 text-zinc-400">
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
         ) : error && !data ? (
@@ -313,7 +313,7 @@ function TabButton({
       className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold uppercase tracking-wider border-b-2 -mb-px transition-colors ${
         active
           ? "border-violet-500 text-violet-300"
-          : "border-transparent text-zinc-500 hover:text-zinc-300"
+          : "border-transparent text-zinc-400 hover:text-zinc-300"
       }`}
     >
       {children}
@@ -347,7 +347,7 @@ function CardSizePicker({ value, onChange }: { value: CardSize; onChange: (size:
 
 function EmptyState({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
-    <div className="flex flex-col items-center text-center gap-2 py-14 px-4 text-zinc-500">
+    <div className="flex flex-col items-center text-center gap-2 py-14 px-4 text-zinc-400">
       {icon}
       <p className="text-sm font-semibold text-zinc-300">{title}</p>
       <p className="text-xs leading-relaxed max-w-[16rem]">{body}</p>
@@ -503,7 +503,7 @@ function QueueRow({
           <PositionBadge position={position} isNext={isNext} small />
           {drag && (
             <GripVertical
-              className="hidden lg:block -ml-1 h-3.5 w-3.5 shrink-0 text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing"
+              className="hidden lg:block -ml-1 h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing"
               aria-hidden
             />
           )}
@@ -517,10 +517,10 @@ function QueueRow({
             </div>
             <p className="text-[11px] leading-tight text-zinc-400 truncate">
               {entry.artistName}
-              <span className="text-zinc-600"> · from {entry.submitterName}</span>
+              <span className="text-zinc-400"> · from {entry.submitterName}</span>
             </p>
           </div>
-          <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0">
+          <span className="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0">
             {formatDuration(entry.durationSeconds)}
           </span>
           {menu(true)}
@@ -531,7 +531,7 @@ function QueueRow({
             <PositionBadge position={position} isNext={isNext} />
             {drag && (
               <GripVertical
-                className="hidden lg:block mt-1.5 -ml-1.5 h-4 w-4 shrink-0 text-zinc-600 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing"
+                className="hidden lg:block mt-1.5 -ml-1.5 h-4 w-4 shrink-0 text-zinc-400 group-hover:text-zinc-400 cursor-grab active:cursor-grabbing"
                 aria-hidden
               />
             )}
@@ -544,7 +544,7 @@ function QueueRow({
               </div>
               <p className="text-xs text-zinc-400 truncate">
                 {entry.artistName}
-                <span className="text-zinc-600"> · from {entry.submitterName}</span>
+                <span className="text-zinc-400"> · from {entry.submitterName}</span>
               </p>
               {entry.artistNote && (
                 <p className="mt-1 flex items-start gap-1 text-[11px] text-zinc-400 italic" title={entry.artistNote}>
@@ -554,16 +554,16 @@ function QueueRow({
               )}
               <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                 {isNext && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">
                     NEXT UP
                   </span>
                 )}
-                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
+                <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
                   {entry.tierName || (entry.isPriority ? "Priority" : "Free Line")}
                 </span>
                 {entry.songChangedAt && (
                   <span
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
                     title={changedTitle(entry.songChangedAt)}
                   >
                     <Repeat className="h-3 w-3 shrink-0" /> Changed by artist
@@ -571,7 +571,7 @@ function QueueRow({
                 )}
                 {entry.boostedBy && (
                   <span
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-200 max-w-[14rem]"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded border border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-200 max-w-[14rem]"
                     title={boostTitle(entry.boostedBy)}
                   >
                     {entry.boostedBy.random ? <Dices className="h-3 w-3 shrink-0" /> : <Rocket className="h-3 w-3 shrink-0" />}
@@ -583,7 +583,7 @@ function QueueRow({
                 )}
                 {entry.freeSkip && (
                   <span
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded border border-sky-600/40 bg-sky-500/10 text-sky-300"
                     title="Moved up for free with Free skip"
                   >
                     <Gift className="h-3 w-3 shrink-0" /> Free skip
@@ -591,7 +591,7 @@ function QueueRow({
                 )}
                 {entry.hostGrant && (
                   <span
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-emerald-600/40 bg-emerald-500/10 text-emerald-300 max-w-[12rem]"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded border border-emerald-600/40 bg-emerald-500/10 text-emerald-300 max-w-[12rem]"
                     title={grantTitle(entry.hostGrant.note)}
                   >
                     <HandCoins className="h-3 w-3 shrink-0" />
@@ -603,7 +603,7 @@ function QueueRow({
               </div>
             </div>
             <div className="shrink-0 flex flex-col items-end gap-1.5">
-              <span className="text-[11px] font-mono text-zinc-500 tabular-nums mt-0.5">
+              <span className="text-[11px] font-mono text-zinc-400 tabular-nums mt-0.5">
                 {formatDuration(entry.durationSeconds)}
               </span>
               {size === "medium" && menu(true)}
@@ -612,7 +612,7 @@ function QueueRow({
 
           {size === "large" && (
             <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-[10px] text-zinc-600 hidden lg:inline">Double-click to play · drag to reorder</span>
+              <span className="text-[11px] text-zinc-400 hidden lg:inline">Double-click to play · drag to reorder</span>
               {menu(false)}
             </div>
           )}
@@ -630,7 +630,7 @@ function PositionBadge({ position, isNext, small = false }: { position: number; 
     <span
       title={isNext ? "Next up" : undefined}
       className={`shrink-0 rounded-md flex items-center justify-center font-mono font-bold ${
-        small ? "h-6 w-6 text-[10px]" : "mt-0.5 h-7 w-7 text-[11px]"
+        small ? "h-6 w-6 text-[11px]" : "mt-0.5 h-7 w-7 text-[11px]"
       } ${isNext ? "bg-violet-600 text-white" : "bg-zinc-800 text-zinc-400"}`}
     >
       {position}
@@ -640,7 +640,7 @@ function PositionBadge({ position, isNext, small = false }: { position: number; 
 
 function ExplicitMark() {
   return (
-    <span className="shrink-0 text-[9px] font-bold px-1 rounded bg-zinc-700 text-zinc-200" title="Explicit">
+    <span className="shrink-0 text-[11px] font-bold px-1 rounded bg-zinc-700 text-zinc-200" title="Explicit">
       E
     </span>
   );
@@ -842,7 +842,7 @@ function RowMenu({
                 <span className={`mt-0.5 shrink-0 ${item.danger ? "text-rose-400" : "text-zinc-400"}`}>{item.icon}</span>
                 <span className="min-w-0">
                   <span className="block text-[13px] font-semibold leading-tight truncate">{item.label}</span>
-                  {item.hint && <span className="block text-[11px] text-zinc-500 leading-tight mt-0.5">{item.hint}</span>}
+                  {item.hint && <span className="block text-[11px] text-zinc-400 leading-tight mt-0.5">{item.hint}</span>}
                 </span>
               </button>
             ),
@@ -871,11 +871,11 @@ function NowPlayingRow({ entry, size }: { entry: HostQueueEntry; size: CardSize 
           <p className="text-[13px] font-semibold leading-tight text-zinc-100 truncate">{entry.songName}</p>
           <p className="text-[11px] leading-tight text-zinc-400 truncate">
             <span className="font-bold text-violet-200">Now playing</span> · {entry.artistName}
-            <span className="text-zinc-600"> · from {entry.submitterName}</span>
+            <span className="text-zinc-400"> · from {entry.submitterName}</span>
           </p>
         </div>
         <AiFlagBadge flag={entry.aiFlag} small />
-        <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0">
+        <span className="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0">
           {formatDuration(entry.durationSeconds)}
         </span>
       </article>
@@ -891,10 +891,10 @@ function NowPlayingRow({ entry, size }: { entry: HostQueueEntry; size: CardSize 
         <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
         <p className="text-xs text-zinc-400 truncate">
           {entry.artistName}
-          <span className="text-zinc-600"> · from {entry.submitterName}</span>
+          <span className="text-zinc-400"> · from {entry.submitterName}</span>
         </p>
         <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gradient-to-r from-violet-600 to-violet-400 text-white">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-1.5 py-0.5 rounded bg-gradient-to-r from-violet-600 to-violet-400 text-white">
             NOW PLAYING
             <span className="qt-bars !h-2.5" aria-hidden="true">
               <span />
@@ -902,13 +902,13 @@ function NowPlayingRow({ entry, size }: { entry: HostQueueEntry; size: CardSize 
               <span />
             </span>
           </span>
-          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
+          <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border ${tierTint(entry.colorSlot, entry.isPriority)}`}>
             {tier}
           </span>
           <AiFlagBadge flag={entry.aiFlag} />
         </div>
       </div>
-      <span className="text-[11px] font-mono text-zinc-500 tabular-nums shrink-0 mt-0.5">
+      <span className="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0 mt-0.5">
         {formatDuration(entry.durationSeconds)}
       </span>
     </article>
@@ -952,7 +952,7 @@ function HistoryRow({
         <QueueThumb entry={entry} size="h-8 w-8" />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium leading-tight text-zinc-200 truncate">{entry.songName}</p>
-          <p className="text-[11px] leading-tight text-zinc-500 truncate">
+          <p className="text-[11px] leading-tight text-zinc-400 truncate">
             <span className={`font-semibold ${label.className}`}>{label.text}</span> {timeAgo(entry.endedAt)} · {entry.artistName} · from{" "}
             {entry.submitterName}
           </p>
@@ -979,7 +979,7 @@ function HistoryRow({
       <QueueThumb entry={entry} size={size === "large" ? "h-12 w-12" : "h-9 w-9"} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-zinc-200 truncate">{entry.songName}</p>
-        <p className="text-xs text-zinc-500 truncate">
+        <p className="text-xs text-zinc-400 truncate">
           {entry.artistName} · from {entry.submitterName}
         </p>
         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
@@ -991,7 +991,7 @@ function HistoryRow({
       {listen}
       <div className="text-right shrink-0">
         <p className={`text-[11px] font-semibold ${label.className}`}>{label.text}</p>
-        <p className="text-[10px] text-zinc-500">{timeAgo(entry.endedAt)}</p>
+        <p className="text-[11px] text-zinc-400">{timeAgo(entry.endedAt)}</p>
         {canRequeue && (
           <button
             type="button"
@@ -1017,7 +1017,7 @@ function QueueThumb({ entry, size = "h-10 w-10" }: { entry: HostQueueEntry; size
         sources={[entry.artworkUrl, defaultArtworkUrl]}
         className="h-full w-full object-cover"
         fallback={
-          <span className="flex h-full w-full items-center justify-center text-zinc-500">
+          <span className="flex h-full w-full items-center justify-center text-zinc-400">
             <Music className="h-4 w-4" aria-hidden />
           </span>
         }

@@ -78,7 +78,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
               <span>
                 Window: <strong className="text-zinc-200">{data.period.formattedRange}</strong> ({data.period.timeZone})
               </span>
-              <span className="text-zinc-600">•</span>
+              <span className="text-zinc-500">•</span>
               <span className="text-zinc-400 italic">Resets Saturday at 00:00 America/New_York</span>
             </div>
           )}
@@ -153,7 +153,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
                     {style.icon}
                     <h4 className="text-sm sm:text-lg font-bold text-zinc-50 truncate">{item.songName}</h4>
                     {item.rank === 1 && (
-                      <span className="hidden sm:inline-flex shrink-0 items-center gap-1 text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span className="hidden sm:inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
                         <Flame className="h-3 w-3 fill-amber-400 text-amber-400" /> #1 Stream Track
                       </span>
                     )}
@@ -174,7 +174,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
                   <p className="font-display text-lg sm:text-2xl font-bold text-zinc-50 tabular-nums">
                     {item.qualifyingPlayCount}
                   </p>
-                  <p className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                  <p className="text-[11px] sm:text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
                     {item.qualifyingPlayCount === 1 ? "Play" : "Plays"}
                   </p>
                 </div>
@@ -200,7 +200,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
       ) : (
         <div className="p-8 rounded-2xl border border-dashed border-zinc-700/60 bg-zinc-900/30 text-center space-y-2.5">
           <div className="h-11 w-11 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-500 flex items-center justify-center mx-auto">
-            <Trophy className="h-5 w-5 text-zinc-600" />
+            <Trophy className="h-5 w-5 text-zinc-500" />
           </div>
           <h4 className="text-sm sm:text-base font-bold text-zinc-200">
             No Qualifying Plays This Week

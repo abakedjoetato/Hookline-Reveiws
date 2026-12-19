@@ -183,11 +183,11 @@ export default function LiveStationsPage() {
           <div className="flex items-center divide-x divide-white/10 rounded-2xl border glass">
             <div className="px-4 py-2.5 text-center">
               <p className="font-display text-2xl font-bold tabular-nums text-live">{liveCount}</p>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Live now</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Live now</p>
             </div>
             <div className="px-4 py-2.5 text-center">
               <p className="font-display text-2xl font-bold tabular-nums text-zinc-100">{stationCards.length}</p>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Stations</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Stations</p>
             </div>
           </div>
           <Button

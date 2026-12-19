@@ -228,7 +228,7 @@ export function UpNextList({
                 </span>
                 {showTier && it.isPriority && (
                   <span
-                    className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
                     style={{ background: c, color: "#0b0b10" }}
                   >
                     {it.tierName}

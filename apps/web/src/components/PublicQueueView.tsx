@@ -136,13 +136,13 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
 
       {hidden ? (
         <div className="px-5 py-10 text-center space-y-2">
-          <EyeOff className="h-6 w-6 text-zinc-600 mx-auto" />
+          <EyeOff className="h-6 w-6 text-zinc-500 mx-auto" />
           <p className="text-sm text-zinc-300 font-semibold">The host keeps this queue private</p>
           <p className="text-xs text-zinc-500">You can still submit a track. Watch the stream to hear when it plays.</p>
         </div>
       ) : waiting.length === 0 ? (
         <div className="px-5 py-10 text-center space-y-2">
-          <Music className="h-6 w-6 text-zinc-600 mx-auto" />
+          <Music className="h-6 w-6 text-zinc-500 mx-auto" />
           <p className="text-sm text-zinc-300 font-semibold">The queue is empty</p>
           <p className="text-xs text-zinc-500">Submit a track and it'll show up here.</p>
         </div>
@@ -166,7 +166,7 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-zinc-100 truncate">
                     {entry.songName}
-                    {mine && <span className="ml-2 text-[10px] font-bold text-violet-300 uppercase">Yours</span>}
+                    {mine && <span className="ml-2 text-[11px] font-bold text-violet-300 uppercase">Yours</span>}
                   </p>
                   <div className="flex items-center gap-1.5">
                     <p className="text-xs text-zinc-400 truncate">{entry.artistName}</p>
@@ -174,10 +174,10 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
                   </div>
                 </div>
                 {entry.status === "NEXT" && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">NEXT</span>
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">NEXT</span>
                 )}
                 {entry.tierName && (
-                  <span className={`hidden sm:inline text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierClass(entry.colorSlot, entry.isPriority)}`}>
+                  <span className={`hidden sm:inline text-[11px] font-semibold px-1.5 py-0.5 rounded border ${tierClass(entry.colorSlot, entry.isPriority)}`}>
                     {entry.tierName}
                   </span>
                 )}
@@ -204,7 +204,7 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
                     onClick={() => setReporting(entry)}
                     title="Report this song"
                     aria-label={`Report ${entry.songName}`}
-                    className="shrink-0 h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-600 hover:text-rose-300 hover:bg-rose-500/10"
+                    className="shrink-0 h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10"
                   >
                     <Flag className="h-3.5 w-3.5" />
                   </button>
