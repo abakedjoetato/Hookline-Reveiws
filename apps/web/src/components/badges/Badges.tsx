@@ -15,8 +15,7 @@ import {
   Star,
   StarHalf,
   Trophy,
-  Zap,
-} from "lucide-react";
+  Zap, Sparkles } from "lucide-react";
 
 /** Bronze → silver → gold → platinum → diamond */
 const TIER_STYLE: Record<BadgeTier, { ring: string; bg: string; text: string; name: string }> = {
@@ -37,6 +36,7 @@ const ICON: Record<BadgeCategory, React.ElementType> = {
   tips: Heart,
   "host-time": CalendarClock,
   "host-plays": Disc3,
+  picks: Sparkles,
   "top-host": Crown,
   rating: Star,
   custom: Award,

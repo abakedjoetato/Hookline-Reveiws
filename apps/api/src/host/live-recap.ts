@@ -48,6 +48,7 @@ export async function liveRecap(prisma: PrismaClient, stationId: string, liveSes
         id: true,
         countedPlayAt: true,
         movedToHistoryAt: true,
+        hostPickedAt: true,
         submission: {
           select: {
             isPriority: true,
@@ -101,6 +102,7 @@ export async function liveRecap(prisma: PrismaClient, stationId: string, liveSes
       tierName: e.submission.isPriority ? e.submission.priorityTierSnapshot?.name || "Priority" : null,
       colorSlot: e.submission.priorityTierSnapshot?.colorSlot ?? null,
       playedAt: (e.countedPlayAt ?? e.movedToHistoryAt)?.toISOString() ?? null,
+      hostPick: Boolean(e.hostPickedAt),
     })),
   };
 }

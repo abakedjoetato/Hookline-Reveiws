@@ -33,6 +33,7 @@ import {
 import { PrismaClient, generateUuidV7, PaymentStatus } from "@platform/database";
 import { LiveSessionStatus, QueueStatus, StreamingPlatform, WeeklyTop3Response, WeeklyTop3Item } from "@platform/types";
 import { getCurrentWeeklyPeriod } from "@platform/config";
+import { MAX_PICKS_PER_LIVE } from "@platform/types";
 import { SHOW_AI_FLAGS_KEY, type AiMusicFlagName } from "@platform/validation";
 import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
 import { appendQueueEvent } from "./queue-events";
@@ -639,6 +640,7 @@ export class LiveSessionsService {
         artworkUrl: artworkUrls.get(entry.id) ?? null,
         startAtSeconds: track?.startAtSeconds ?? null,
         credits: songCredits(track?.credits),
+        hostPick: Boolean(entry.hostPickedAt),
         ...(aiFlags
           ? {
               aiFlag:
@@ -649,7 +651,9 @@ export class LiveSessionsService {
       };
     };
 
+    const picksUsed = await this.prisma.queueEntry.count({ where: { liveSessionId: id, hostPickedAt: { not: null } } });
     return {
+      picksUsed,
       queueRevision: session.queueRevision,
       currentQueueEntryId: session.currentQueueEntryId,
       lastPlayedAt: session.lastPlaybackActivityAt?.toISOString() ?? null,
@@ -824,6 +828,65 @@ export class LiveSessionsService {
       currentQueueEntryId: session.currentQueueEntryId,
       currentTrack,
     };
+  }
+
+  /**
+   * Host's pick of the night: star (or unstar) a song from this live, up to
+   * MAX_PICKS_PER_LIVE per live. Picks count toward the artist's badges.
+   */
+  async setHostPick(userId: string, id: string, entryId: string, picked: boolean) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<any[]>`
+        SELECT id, "hostId" FROM "live_sessions" WHERE id = ${id}::uuid FOR UPDATE
+      `;
+      if (!locked.length) throw new NotFoundException("Live session not found");
+      if (locked[0].hostId !== userId) throw new ForbiddenException("You do not own this live session");
+      const entry = await tx.queueEntry.findUnique({ where: { id: entryId }, select: { id: true, liveSessionId: true, hostPickedAt: true } });
+      if (!entry || entry.liveSessionId !== id) throw new NotFoundException("Song not found");
+      if (picked === Boolean(entry.hostPickedAt)) return { changed: false };
+      if (picked) {
+        const used = await tx.queueEntry.count({ where: { liveSessionId: id, hostPickedAt: { not: null } } });
+        if (used >= MAX_PICKS_PER_LIVE) {
+          throw new ConflictException(`You've already picked ${MAX_PICKS_PER_LIVE} songs this live. Unstar one to pick this one.`);
+        }
+      }
+      await tx.queueEntry.update({ where: { id: entryId }, data: { hostPickedAt: picked ? new Date() : null } });
+      const updated = await tx.liveSession.update({
+        where: { id },
+        data: { queueRevision: { increment: 1 } },
+        select: { queueRevision: true },
+      });
+      return { changed: true, queueRevision: updated.queueRevision };
+    });
+    if (result.changed) this.events.emit(id, "queue.picksChanged", { queueRevision: result.queueRevision, entryId });
+    return { success: true };
+  }
+
+  /** The host's picks of the night in a live, for the station page */
+  async getPicks(id: string): Promise<import("@platform/types").LivePick[]> {
+    const rows = await this.prisma.queueEntry.findMany({
+      where: { liveSessionId: id, hostPickedAt: { not: null } },
+      orderBy: { hostPickedAt: "asc" },
+      take: MAX_PICKS_PER_LIVE,
+      select: {
+        id: true,
+        hostPickedAt: true,
+        submission: {
+          select: {
+            artistIdentityId: true,
+            trackSnapshot: { select: { songName: true, artistName: true } },
+            sourceTrack: { select: { songName: true } },
+          },
+        },
+      },
+    });
+    return rows.map((r) => ({
+      entryId: r.id,
+      songName: r.submission?.trackSnapshot?.songName || r.submission?.sourceTrack?.songName || "Untitled Track",
+      artistName: r.submission?.trackSnapshot?.artistName || "Unknown Artist",
+      artistIdentityId: r.submission?.artistIdentityId ?? null,
+      pickedAt: r.hostPickedAt!.toISOString(),
+    }));
   }
 
   /**

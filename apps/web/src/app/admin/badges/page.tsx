@@ -37,6 +37,7 @@ const GROUP_NAME: Record<string, string> = {
   tips: "Tips sent",
   "host-time": "Time hosting",
   "host-plays": "Songs played as a host",
+  picks: "Host's picks of the night",
   "top-host": "Top Host",
   rating: "Host rating",
 };
