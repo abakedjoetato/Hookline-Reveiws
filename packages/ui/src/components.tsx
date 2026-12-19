@@ -227,9 +227,9 @@ export const Dialog: React.FC<DialogProps> = ({
       }
       if (e.key !== "Tab") return;
       const list = focusables();
-      if (!list.length) return;
       const first = list[0];
       const last = list[list.length - 1];
+      if (!first || !last) return;
       const inside = dialogRef.current?.contains(document.activeElement);
       if (e.shiftKey && (document.activeElement === first || !inside)) {
         e.preventDefault();
