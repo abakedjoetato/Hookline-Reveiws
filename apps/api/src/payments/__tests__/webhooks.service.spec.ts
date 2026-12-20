@@ -334,6 +334,10 @@ describe("WebhooksService", () => {
         }),
       });
       expect(mockPrisma.userLiveSubmissionUsage.update).not.toHaveBeenCalled();
+      // A boost with a multi-song tier: its other slots are applied too
+      expect(mockPrisma.priorityBoost.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { paymentId: "pay_u", status: "PENDING" } }),
+      );
     });
   });
 

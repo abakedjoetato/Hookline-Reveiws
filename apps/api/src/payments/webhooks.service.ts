@@ -506,9 +506,11 @@ export class WebhooksService {
               });
           }
 
-          // Other slots in the purchase: lift a queued song or a random free-line song
-          await applyPriorityBoosts(tx, this.queueOrderingService, payment.id);
         }
+
+        // Other slots in the purchase (multi-song tiers, also on boosts):
+        // lift a queued song or a random free-line song
+        await applyPriorityBoosts(tx, this.queueOrderingService, payment.id);
 
         // Consume active reservation
         await tx.priorityTierReservation.updateMany({

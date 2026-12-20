@@ -904,8 +904,9 @@ export class SubmissionsService {
     // Moving a song up doesn't add one, so the per-artist limits don't apply
     const limitReasons: string[] = ["ARTIST_ACTIVE_LIMIT_REACHED", "ARTIST_TOTAL_LIMIT_REACHED"];
 
+    // Boosts can use multi-song tiers: the other slots lift more waiting songs
     const options = eligibility.priorityTiers
-      .filter((t) => (t.trackCount ?? 1) === 1)
+      .filter((t) => mode === "boost" || (t.trackCount ?? 1) === 1)
       .filter((t) => t.tierSnapshotId !== current?.id)
       .filter((t) => t.priceCents > valueCents)
       .map((t) => {
@@ -918,7 +919,7 @@ export class SubmissionsService {
           priceCents: t.priceCents,
           priorityRank: t.priorityRank,
           colorSlot: t.colorSlot ?? "TIER_COLOR_1",
-          trackCount: 1,
+          trackCount: mode === "boost" ? t.trackCount ?? 1 : 1,
           ...(t.regularPriceCents ? { regularPriceCents: t.regularPriceCents, saleEndsAt: t.saleEndsAt } : {}),
           costCents,
           available: tierOpen && bigEnough,
@@ -999,7 +1000,7 @@ export class SubmissionsService {
   async upgradeSubmission(
     userId: string,
     submissionId: string,
-    dto: { tierSnapshotId: string },
+    dto: { tierSnapshotId: string; boostQueueEntryIds?: string[]; randomFreeLineCount?: number; confirmEmptySlots?: boolean },
     idempotencyKey: string,
     mode: "own" | "boost" = "own",
   ): Promise<any> {
@@ -1033,6 +1034,8 @@ export class SubmissionsService {
         );
       }
       const amountCents = option.costCents;
+      // Multi-song tier on a boost: the other slots lift more waiting songs
+      const extraSlots = await this.boostExtraSlots(userId, submissionId, option.trackCount ?? 1, dto, mode);
 
       const submission = await this.prisma.submission.findUnique({
         where: { id: submissionId },
@@ -1158,6 +1161,20 @@ export class SubmissionsService {
           },
         });
 
+        // Applied when the payment completes (see priority-boosts.ts)
+        if (extraSlots.length) {
+          await tx.priorityBoost.createMany({
+            data: extraSlots.map((b) => ({
+              id: generateUuidV7(),
+              paymentId,
+              liveSessionId,
+              tierSnapshotId: dto.tierSnapshotId,
+              buyerUserId: userId,
+              ...b,
+            })),
+          });
+        }
+
         return { payment, paymentId, checkoutUrl: checkout.url, amountCents };
       });
 
@@ -1191,6 +1208,57 @@ export class SubmissionsService {
     };
   }
 
+  /**
+   * A boost with a multi-song tier: what fills its other slots. Each is another
+   * waiting song in this live (never the buyer's own, never the boosted song),
+   * or a random free-line song. Slots left empty need the buyer's OK.
+   */
+  private async boostExtraSlots(
+    userId: string,
+    submissionId: string,
+    trackCount: number,
+    dto: { boostQueueEntryIds?: string[]; randomFreeLineCount?: number; confirmEmptySlots?: boolean },
+    mode: "own" | "boost",
+  ): Promise<{ kind: "QUEUE_PICK" | "RANDOM_FREE_LINE"; targetQueueEntryId: string | null }[]> {
+    const picks = [...new Set(dto.boostQueueEntryIds ?? [])];
+    const random = Math.max(0, Math.floor(dto.randomFreeLineCount ?? 0));
+    const extra = Math.max(0, trackCount - 1);
+    if (mode !== "boost" || extra === 0) {
+      if (picks.length || random) throw new BadRequestException("This tier is for one song");
+      return [];
+    }
+    if (picks.length + random > extra) {
+      throw new BadRequestException(`This tier covers ${trackCount} songs, so you can add up to ${extra} more`);
+    }
+    if (picks.length + random < extra && !dto.confirmEmptySlots) {
+      throw new BadRequestException("Fill the other song slots, or confirm leaving them empty");
+    }
+    const boosted = await this.prisma.submission.findUnique({
+      where: { id: submissionId },
+      select: { liveSessionId: true, queueEntry: { select: { id: true } } },
+    });
+    if (picks.length) {
+      const entries = await this.prisma.queueEntry.findMany({
+        where: { id: { in: picks } },
+        include: { submission: { include: OWNERSHIP_INCLUDE } },
+      });
+      for (const id of picks) {
+        const e = entries.find((x) => x.id === id);
+        if (!e || e.liveSessionId !== boosted?.liveSessionId || !["QUEUED", "NEXT"].includes(e.status)) {
+          throw new BadRequestException("One of the songs you picked isn't waiting in this queue any more");
+        }
+        if (e.id === boosted?.queueEntry?.id) throw new BadRequestException("That song is already the one you're boosting");
+        if (ownsSong(userId, e.submission)) {
+          throw new BadRequestException("Boosts are for other people's songs. Move your own up from My Submissions.");
+        }
+      }
+    }
+    return [
+      ...picks.map((targetQueueEntryId) => ({ kind: "QUEUE_PICK" as const, targetQueueEntryId })),
+      ...Array.from({ length: random }, () => ({ kind: "RANDOM_FREE_LINE" as const, targetQueueEntryId: null })),
+    ];
+  }
+
   /** Boost someone else's waiting song: the tiers you can move it to, and the cost */
   async getBoostOptions(userId: string, queueEntryId: string): Promise<import("@platform/types").BoostOptions> {
     const entry = await this.prisma.queueEntry.findUnique({ where: { id: queueEntryId }, select: { submissionId: true } });
@@ -1207,7 +1275,12 @@ export class SubmissionsService {
   }
 
   /** Pay to move someone else's waiting song up to a tier */
-  async boostQueueEntry(userId: string, queueEntryId: string, dto: { tierSnapshotId: string }, idempotencyKey: string) {
+  async boostQueueEntry(
+    userId: string,
+    queueEntryId: string,
+    dto: { tierSnapshotId: string; boostQueueEntryIds?: string[]; randomFreeLineCount?: number; confirmEmptySlots?: boolean },
+    idempotencyKey: string,
+  ) {
     const entry = await this.prisma.queueEntry.findUnique({ where: { id: queueEntryId }, select: { submissionId: true } });
     if (!entry) throw new NotFoundException("That song isn't in the queue");
     return this.upgradeSubmission(userId, entry.submissionId, dto, idempotencyKey, "boost");
