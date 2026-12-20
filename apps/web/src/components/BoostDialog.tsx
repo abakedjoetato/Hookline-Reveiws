@@ -16,13 +16,25 @@ const money = (c: number) => `$${(c / 100).toFixed(2)}`;
  * boosted here (the server checks): move those up from My Submissions.
  * The host sees who boosted it.
  */
-export function BoostDialog({ entry, onClose }: { entry: PublicQueueEntry | null; onClose: () => void }) {
+export function BoostDialog({
+  entry,
+  onClose,
+  others = [],
+}: {
+  entry: PublicQueueEntry | null;
+  onClose: () => void;
+  /** Other waiting songs (not yours) that a multi-song tier's extra slots can lift */
+  others?: PublicQueueEntry[];
+}) {
   const router = useRouter();
   const { user } = useAuth();
   const [data, setData] = React.useState<BoostOptions | null>(null);
   const [pick, setPick] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // Multi-song tiers: each extra slot is "" (empty), "random" (a random free-line song) or a queue entry id
+  const [slots, setSlots] = React.useState<string[]>([]);
+  const [confirmEmpty, setConfirmEmpty] = React.useState(false);
   const idem = React.useRef<string>("");
 
   React.useEffect(() => {
@@ -41,14 +53,40 @@ export function BoostDialog({ entry, onClose }: { entry: PublicQueueEntry | null
       .catch((e: any) => setError(e?.message || "Couldn't load boost options"));
   }, [entry, user]);
 
+  const chosen = data?.options.find((o) => o.tierSnapshotId === pick) ?? null;
+  const extraCount = Math.max(0, (chosen?.trackCount ?? 1) - 1);
+  React.useEffect(() => {
+    setSlots(Array.from({ length: extraCount }, () => ""));
+    setConfirmEmpty(false);
+  }, [pick, extraCount]);
+
   if (!entry) return null;
+
+  const emptySlots = slots.filter((s) => !s).length;
+  // Songs a slot can lift: below the chosen tier, not already picked in another slot
+  const candidates = (slot: number) =>
+    others.filter(
+      (o) => o.priorityRank < (chosen?.priorityRank ?? 0) && !slots.some((s, i) => i !== slot && s === o.id),
+    );
 
   const pay = async () => {
     if (!pick) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await api.liveSessions.boostEntry(entry.liveSessionId, entry.id, pick, idem.current);
+      const r = await api.liveSessions.boostEntry(
+        entry.liveSessionId,
+        entry.id,
+        pick,
+        idem.current,
+        extraCount
+          ? {
+              boostQueueEntryIds: slots.filter((s) => s && s !== "random"),
+              randomFreeLineCount: slots.filter((s) => s === "random").length,
+              confirmEmptySlots: confirmEmpty,
+            }
+          : undefined,
+      );
       if (r.checkoutUrl) goToCheckout(r.checkoutUrl);
       else onClose();
     } catch (e: any) {
@@ -121,6 +159,11 @@ export function BoostDialog({ entry, onClose }: { entry: PublicQueueEntry | null
                     <span className="flex items-center gap-2">
                       <span className="h-3 w-3 rounded-full" style={{ background: tierHex(o.colorSlot) }} />
                       <span className="text-sm font-semibold text-zinc-100">{o.name}</span>
+                      {(o.trackCount ?? 1) > 1 && (
+                        <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-bold uppercase text-zinc-300">
+                          {o.trackCount} songs
+                        </span>
+                      )}
                     </span>
                     <span className="text-sm font-bold text-zinc-100 tabular-nums">
                       {o.available ? money(o.costCents) : o.reason === "LINE_FULL" ? "Full" : "Closed"}
@@ -129,11 +172,55 @@ export function BoostDialog({ entry, onClose }: { entry: PublicQueueEntry | null
                 ))}
               </div>
             )}
+            {extraCount > 0 && (
+              <div className="space-y-2 rounded-lg border border-zinc-800 p-3">
+                <p className="text-xs text-zinc-300">
+                  {chosen?.name} covers {extraCount + 1} songs. This one is the first; pick what the other{" "}
+                  {extraCount === 1 ? "slot lifts" : `${extraCount} slots lift`}.
+                </p>
+                {slots.map((value, i) => (
+                  <label key={i} className="block space-y-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Song {i + 2}</span>
+                    <select
+                      value={value}
+                      onChange={(e) => {
+                        const next = [...slots];
+                        next[i] = e.target.value;
+                        setSlots(next);
+                      }}
+                      className="h-10 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-sm text-zinc-100"
+                    >
+                      <option value="">Leave empty</option>
+                      <option value="random">A random free-line song</option>
+                      {candidates(i).map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.songName} · {o.artistName}
+                          {o.tierName ? ` (${o.tierName})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                {emptySlots > 0 && (
+                  <label className="flex items-start gap-2 text-xs text-amber-200">
+                    <input
+                      type="checkbox"
+                      checked={confirmEmpty}
+                      onChange={(e) => setConfirmEmpty(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-fuchsia-500"
+                    />
+                    <span>
+                      Leave {emptySlots === 1 ? "1 slot" : `${emptySlots} slots`} empty. You still pay the full tier price.
+                    </span>
+                  </label>
+                )}
+              </div>
+            )}
             {error && <p className="text-sm text-rose-400">{error}</p>}
             <button
               type="button"
               onClick={pay}
-              disabled={!pick || busy}
+              disabled={!pick || busy || (emptySlots > 0 && !confirmEmpty)}
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-fuchsia-600 text-sm font-bold text-white hover:bg-fuchsia-500 disabled:opacity-50"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}

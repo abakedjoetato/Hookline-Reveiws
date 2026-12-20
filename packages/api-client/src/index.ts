@@ -133,10 +133,17 @@ export class ApiClient {
     getBoostOptions: (id: string, entryId: string) =>
       this.get<import("@platform/types").BoostOptions>(`/live-sessions/${id}/queue/entries/${entryId}/boost-options`),
     /** Pay to move someone else's waiting song up; returns the checkout page */
-    boostEntry: (id: string, entryId: string, tierSnapshotId: string, idempotencyKey: string) =>
+    boostEntry: (
+      id: string,
+      entryId: string,
+      tierSnapshotId: string,
+      idempotencyKey: string,
+      /** Multi-song tiers: what fills the other slots */
+      extras?: { boostQueueEntryIds?: string[]; randomFreeLineCount?: number; confirmEmptySlots?: boolean },
+    ) =>
       this.post<{ checkoutUrl: string | null; paymentId: string; amountCents: number }>(
         `/live-sessions/${id}/queue/entries/${entryId}/boost`,
-        { tierSnapshotId },
+        { tierSnapshotId, ...(extras ?? {}) },
         { headers: { "idempotency-key": idempotencyKey } },
       ),
     /** Your songs waiting in this live, with place in line and rough wait */

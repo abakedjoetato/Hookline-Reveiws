@@ -214,7 +214,12 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
           })}
         </ol>
       )}
-      <BoostDialog entry={boosting} onClose={() => setBoosting(null)} />
+      <BoostDialog
+        entry={boosting}
+        onClose={() => setBoosting(null)}
+        // Songs a multi-song tier's other slots can lift: waiting, and not yours
+        others={waiting.filter((e) => !highlightIds?.has(e.id) && e.id !== boosting?.id)}
+      />
       <ReportDialog
         open={Boolean(reporting)}
         onClose={() => setReporting(null)}
