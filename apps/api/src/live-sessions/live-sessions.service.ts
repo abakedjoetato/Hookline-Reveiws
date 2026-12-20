@@ -994,7 +994,7 @@ export class LiveSessionsService {
   private async hostMediaLinks(
     snap: { mediaVersionId: string | null; artworkS3Key: string | null } | null,
     sourceTrackId: string,
-  ): Promise<{ audioUrl?: string; artworkUrl?: string | null; loudnessLufs?: number | null }> {
+  ): Promise<{ audioUrl?: string; artworkUrl?: string | null; loudnessLufs?: number | null; truePeakDb?: number | null }> {
     const media = snap?.mediaVersionId
       ? await this.prisma.trackMediaVersion.findUnique({ where: { id: snap.mediaVersionId } })
       : await this.prisma.trackMediaVersion.findFirst({ where: { trackId: sourceTrackId, isCurrent: true } });
@@ -1010,6 +1010,7 @@ export class LiveSessionsService {
     return {
       audioUrl: audioKey ? await this.storage!.createPresignedDownload(audioKey, 2 * 60 * 60) : undefined,
       loudnessLufs: media?.loudnessLufs ?? null,
+      truePeakDb: media?.truePeakDb ?? null,
       artworkUrl: artLink(artworkKey),
     };
   }
