@@ -117,6 +117,10 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [showUploader, setShowUploader] = React.useState(false);
+  // Uploading here: the line it goes to ("FREE" or a tier's id), picked before uploading
+  const [uploadLine, setUploadLine] = React.useState<string>("FREE");
+  const uploadLineRef = React.useRef(uploadLine);
+  uploadLineRef.current = uploadLine;
   // A song just uploaded here that the server is still checking
   const [checkingSong, setCheckingSong] = React.useState(false);
   // A song just uploaded here being sent to the host on its own
@@ -203,9 +207,10 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
 
   /**
    * Sends a song just uploaded here, so finishing the upload finishes the
-   * submit. It goes to the free line under the artist typed while uploading.
-   * Paid lines take them to pay, so when only those are open (or the send
-   * fails) the song waits on the line picker, already chosen, for their press.
+   * submit, on the line picked before uploading: the free line sends it in;
+   * a paid line goes straight to paying (a multi-song line first asks for its
+   * other songs). If that line isn't open any more (or the send fails), the
+   * song waits on the line step for their press.
    */
   const sendUploadedTrack = async (track: TrackSummary, artists: ArtistIdentitySummary[], run: number) => {
     const artistId =
@@ -228,6 +233,53 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
         return;
       }
       setEligibility(fresh);
+      const wanted = uploadLineRef.current;
+      if (wanted !== "FREE") {
+        // A paid line picked before uploading: straight to paying for it
+        const tier = fresh.priorityTiers?.find((t) => t.tierSnapshotId === wanted) ?? null;
+        if (!tier || !tier.available) {
+          const other = fresh.priorityTiers?.find((t) => t.available) ?? null;
+          if (other) {
+            setIsFreeSubmission(false);
+            setSelectedTier(other);
+          } else if (fresh.free?.available) {
+            setIsFreeSubmission(true);
+            setSelectedTier(fresh.free);
+          }
+          waitForPress(
+            `Your song is uploaded, but ${tier?.name ?? "that line"} isn't open for it right now${
+              tier?.reason ? ` (${reasonText(tier.reason).toLowerCase()})` : ""
+            }. Pick another way to send it below.`,
+          );
+          return;
+        }
+        setIsFreeSubmission(false);
+        setSelectedTier(tier);
+        if ((tier.trackCount ?? 1) > 1) {
+          // Its other slots are picked on the line step, then they pay
+          waitForPress(`Your song is uploaded. ${tier.name} covers ${tier.trackCount} songs: pick the others below, then pay.`);
+          return;
+        }
+        const paid = await api.liveSessions.createSubmission(
+          sessionId,
+          {
+            sourceTrackId: track.id,
+            artistIdentityId: artistId,
+            tierSnapshotId: tier.tierSnapshotId,
+            ...(noteRef.current.trim() ? { noteToHost: noteRef.current.trim() } : {}),
+          },
+          newIdempotencyKey(),
+        );
+        if (run !== checkRun.current) return;
+        if (paid.checkoutUrl) {
+          setStep("PAYMENT");
+          goToCheckout(paid.checkoutUrl);
+          return;
+        }
+        onSubmissionSuccess();
+        setStep("SUCCESS");
+        return;
+      }
       if (!fresh.free?.available) {
         const firstPaid = fresh.priorityTiers?.find((t) => t.available) ?? null;
         if (firstPaid) {
@@ -467,6 +519,21 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   };
 
   const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+  // Uploading here: keep the picked line on one that's open (free first)
+  React.useEffect(() => {
+    if (!showUploader || !eligibility) return;
+    const open = (id: string) =>
+      id === "FREE"
+        ? Boolean(eligibility.free?.available)
+        : Boolean(eligibility.priorityTiers?.find((t) => t.tierSnapshotId === id)?.available);
+    if (open(uploadLine)) return;
+    if (eligibility.free?.available) setUploadLine("FREE");
+    else {
+      const first = eligibility.priorityTiers?.find((t) => t.available);
+      if (first?.tierSnapshotId) setUploadLine(first.tierSnapshotId);
+    }
+  }, [showUploader, eligibility, uploadLine]);
 
   // The picked song is already waiting in this live: it can't join the free
   // line again, and paying moves that same entry up instead of adding a copy.
@@ -1081,14 +1148,26 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                     Choose Existing
                   </Button>
                 </div>
-                <p className="text-xs text-zinc-400">
-                  Once your song finishes uploading, it's sent to the host's free line for you. If only paid lines are
-                  open, you'll pick one next.
-                </p>
+                <UploadLinePicker
+                  eligibility={eligibility}
+                  value={uploadLine}
+                  onChange={setUploadLine}
+                  reasonText={reasonText}
+                  formatCents={formatCents}
+                />
                 <TrackUploader
                   onSuccess={handleTrackUploadSuccess}
                   onCancel={() => setShowUploader(false)}
-                  actionLabels={{ file: "Upload and Submit", link: "Add and Submit" }}
+                  actionLabels={
+                    uploadLine === "FREE"
+                      ? { file: "Upload and Submit", link: "Add and Submit" }
+                      : (() => {
+                          const t = eligibility?.priorityTiers?.find((x) => x.tierSnapshotId === uploadLine);
+                          return (t?.trackCount ?? 1) > 1
+                            ? { file: "Upload and Continue", link: "Add and Continue" }
+                            : { file: `Upload and Pay ${formatCents(t?.priceCents ?? 0)}`, link: `Add and Pay ${formatCents(t?.priceCents ?? 0)}` };
+                        })()
+                  }
                   extraFields={
                     <>
                     <div className="space-y-1.5">
@@ -1248,5 +1327,94 @@ function HostInfo({ liveTitle, moreInfo }: { liveTitle?: string | null; moreInfo
         </div>
       )}
     </section>
+  );
+}
+
+/** Lines the host turned off: shown, but can't be picked */
+const CLOSED_BY_HOST = new Set(["TIER_DISABLED", "FREE_LINE_DISABLED", "SUBMISSIONS_DISABLED"]);
+
+/**
+ * Uploading in the Submit window: pick the line first. Free line sends it in
+ * when the upload finishes; a paid line goes straight to paying for it.
+ * Closed or full lines are shown greyed out with why, and can't be picked.
+ */
+function UploadLinePicker({
+  eligibility,
+  value,
+  onChange,
+  reasonText,
+  formatCents,
+}: {
+  eligibility: SubmissionEligibilityResponse | null;
+  value: string;
+  onChange: (v: string) => void;
+  reasonText: (r: string) => string;
+  formatCents: (c: number) => string;
+}) {
+  if (!eligibility) return null;
+  const rows: { id: string; name: string; price: string; note: string | null; open: boolean; why: string | null }[] = [];
+  if (eligibility.free) {
+    const r = eligibility.free.reason;
+    rows.push({
+      id: "FREE",
+      name: "Free line",
+      price: "Free",
+      note: "Sent in as soon as it finishes uploading",
+      open: Boolean(eligibility.free.available),
+      why: eligibility.free.available ? null : r && CLOSED_BY_HOST.has(r) ? "Closed by the host" : r ? reasonText(r) : "Not open",
+    });
+  }
+  for (const t of eligibility.priorityTiers ?? []) {
+    if (!t.tierSnapshotId) continue;
+    const r = t.reason;
+    rows.push({
+      id: t.tierSnapshotId,
+      name: t.name,
+      price: formatCents(t.priceCents),
+      note:
+        (t.trackCount ?? 1) > 1
+          ? `${t.trackCount} songs, one payment: you'll pick the others next`
+          : "Skips ahead of the free line. You pay when it finishes uploading",
+      open: Boolean(t.available),
+      why: t.available ? null : r && CLOSED_BY_HOST.has(r) ? "Closed by the host" : r ? reasonText(r) : "Not open",
+    });
+  }
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-zinc-300">How to send it</legend>
+      <div role="radiogroup" aria-label="How to send it" className="space-y-1.5">
+        {rows.map((row) => (
+          <label
+            key={row.id}
+            className={`flex items-start gap-3 rounded-lg border px-3 py-2 ${
+              !row.open
+                ? "cursor-not-allowed border-zinc-800 opacity-50"
+                : value === row.id
+                  ? "cursor-pointer border-violet-500 bg-violet-950/30"
+                  : "cursor-pointer border-zinc-800 hover:border-zinc-700"
+            }`}
+          >
+            <input
+              type="radio"
+              name="upload-line"
+              value={row.id}
+              checked={value === row.id}
+              disabled={!row.open}
+              onChange={() => row.open && onChange(row.id)}
+              className="mt-1 h-4 w-4 accent-violet-500"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-zinc-100">{row.name}</span>
+                <span className="text-sm font-bold text-violet-300">{row.price}</span>
+              </span>
+              <span className={`block text-[11px] ${row.open ? "text-zinc-400" : "text-amber-400"}`}>
+                {row.open ? row.note : row.why}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
