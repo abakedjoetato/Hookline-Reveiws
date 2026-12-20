@@ -19,6 +19,11 @@ if (process.env.NODE_ENV !== "production") {
 }
 const apiOrigin = process.env.API_INTERNAL_URL || "http://localhost:4000";
 
+// This build's own id: the deployed commit when the build can see it, plus
+// the build time, so every deploy gets a new one. Pages compare it with /build-id to notice a
+// newer version is live (see UpdateWatcher).
+const buildId = `${(process.env.RAILWAY_GIT_COMMIT_SHA || "local").slice(0, 12)}-${Date.now().toString(36)}`;
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -36,7 +41,8 @@ const nextConfig = {
   turbopack: { root: path.join(here, "../..") },
   poweredByHeader: false,
   // The API address the /api rewrites were built with, for the /version check
-  env: { BUILD_API_ORIGIN: apiOrigin },
+  env: { BUILD_API_ORIGIN: apiOrigin, NEXT_PUBLIC_BUILD_ID: buildId },
+  generateBuildId: async () => buildId,
   // Never ship source maps to browsers: visitors only get minified bundles,
   // not the original TypeScript. (Next's default, pinned so it can't drift.)
   productionBrowserSourceMaps: false,
