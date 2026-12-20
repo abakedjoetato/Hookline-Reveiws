@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { UpdateWatcher } from "@/components/UpdateWatcher";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "./globals.css";
@@ -9,6 +10,11 @@ import { AuthProvider } from "@/providers/AuthProvider";
 import { ConfirmProvider } from "@/providers/ConfirmProvider";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { PwaSupport } from "@/components/PwaSupport";
+
+// Every page is made fresh for each visit (never a saved copy), so a refresh
+// after an update always gets the new version. Code files keep long caching:
+// their names change with every build.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "TheQueue — Get your music played on live streams",
@@ -70,6 +76,7 @@ export default function RootLayout({
             <ConfirmProvider>
               <SiteChrome>{children}</SiteChrome>
               <PwaSupport />
+              <UpdateWatcher />
             </ConfirmProvider>
           </AuthProvider>
         </ThemeProvider>
