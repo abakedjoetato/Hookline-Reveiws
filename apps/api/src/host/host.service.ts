@@ -44,6 +44,7 @@ import type {
   HostApplicationHistoryEntry,
   HostApplicationSummary,
   HostOnboardingStatus,
+  EvenVolumeSettings,
   HostStationDetail,
   HostSkipSaleStatus,
   HostStationSettings,
@@ -142,6 +143,13 @@ function toCountryCode(country: string | null | undefined): string | undefined {
   };
   return map[c.toLowerCase()];
 }
+
+/** Station settings keys for even volume in the host's player */
+const EVEN_VOLUME_KEYS = {
+  enabled: "player.even_volume",
+  level: "player.even_volume_level",
+  boostQuiet: "player.even_volume_boost",
+} as const;
 
 @Injectable()
 export class HostService {
@@ -998,6 +1006,20 @@ export class HostService {
     await this.prisma.station.update({ where: { id: stationId }, data: { overlayTestAlertAt: new Date() } });
   }
 
+  /** The station's even volume settings (on, Normal, quiet songs turned up, unless changed) */
+  private async evenVolume(stationId: string): Promise<EvenVolumeSettings> {
+    const rows = await this.prisma.stationSetting.findMany({
+      where: { stationId, key: { in: Object.values(EVEN_VOLUME_KEYS) } },
+    });
+    const get = (k: string) => rows.find((r) => r.key === k)?.value;
+    const level = get(EVEN_VOLUME_KEYS.level);
+    return {
+      enabled: get(EVEN_VOLUME_KEYS.enabled) !== "false",
+      level: level === "QUIET" || level === "LOUD" ? level : "NORMAL",
+      boostQuiet: get(EVEN_VOLUME_KEYS.boostQuiet) !== "false",
+    };
+  }
+
   async getStation(userId: string): Promise<HostStationDetail> {
     const { hostProfile, station } = await this.requireApprovedHost(userId);
     const live = await this.activeSessionFor(station.id);
@@ -1070,6 +1092,7 @@ export class HostService {
       liveTitle: await this.liveTitle(station.id),
       freeSkipTierId: await this.freeSkipTierId(station.id),
       showTopSupporters: await supportersShownPublicly(this.prisma, station.id),
+      evenVolume: await this.evenVolume(station.id),
       showAiFlags: await this.aiFlagsShown(station.id),
       songAlerts: await this.songAlertsOn(station.id),
       queueRules: await loadQueueRules(this.prisma, station.id),
@@ -1214,6 +1237,27 @@ export class HostService {
           ),
         );
       }
+    }
+
+    // Even volume in the host's player: each part saved on its own
+    if (input.evenVolume) {
+      const ev = input.evenVolume;
+      const writes = (
+        [
+          [EVEN_VOLUME_KEYS.enabled, ev.enabled === undefined ? undefined : String(ev.enabled)],
+          [EVEN_VOLUME_KEYS.level, ev.level],
+          [EVEN_VOLUME_KEYS.boostQuiet, ev.boostQuiet === undefined ? undefined : String(ev.boostQuiet)],
+        ] as const
+      )
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) =>
+          this.prisma.stationSetting.upsert({
+            where: { stationId_key: { stationId: station.id, key } },
+            create: { id: generateUuidV7(), stationId: station.id, key, value: value! },
+            update: { value: value! },
+          }),
+        );
+      if (writes.length) await this.prisma.$transaction(writes);
     }
 
     // Top supporters on the station page (on unless the host turns it off)

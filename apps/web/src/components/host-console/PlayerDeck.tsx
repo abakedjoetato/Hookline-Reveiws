@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { HostEntryListen, HostQueueEntry, PublicLiveSessionDetail } from "@platform/types";
+import type { EvenVolumeSettings, HostEntryListen, HostQueueEntry, PublicLiveSessionDetail } from "@platform/types";
 import { detectTrackLink } from "@platform/validation";
 import {
   CheckCircle2,
@@ -29,6 +29,7 @@ import { AiFlagBadge } from "./AiFlagBadge";
 import { MarkerControls, MarkerLines, MarkerPins, useReviewMarkers } from "./ReviewMarkers";
 import { useTheme } from "@/providers/ThemeProvider";
 import { PLAYER_COMMAND_EVENT } from "./CommandPalette";
+import { DEFAULT_EVEN_VOLUME, dbToGain, describeGain, evenVolumeGainDb } from "@/lib/even-volume";
 
 const VOLUME_KEY = "thequeue.console.volume";
 const AUTOLOAD_KEY = "thequeue.console.autoload";
@@ -39,16 +40,6 @@ const TIMED_KEY = "thequeue.console.timedPlaySeconds";
 const FADE_MS = 2000;
 /** Timed play lengths the host can pick, in seconds (0 = off) */
 const TIMED_CHOICES = [0, 60, 90, 120, 180];
-
-/** Even volume brings loud songs down to this loudness (LUFS); quieter ones play as they are */
-const EVEN_TARGET_LUFS = -16;
-
-/** How much to turn a song down (0.1 to 1) so it plays near the target loudness */
-export function evenVolumeFactor(lufs: number | null | undefined): number {
-  if (lufs === null || lufs === undefined || !Number.isFinite(lufs)) return 1;
-  const gainDb = Math.min(0, EVEN_TARGET_LUFS - lufs);
-  return Math.max(0.1, Math.pow(10, gainDb / 20));
-}
 
 function readPref(key: string, fallback: number): number {
   try {
@@ -85,6 +76,10 @@ interface PlayerDeckProps {
   /** Offline: a song from the last live's queue or history the host is listening to */
   preview?: HostEntryListen | null;
   onClosePreview?: () => void;
+  /** The station's even volume settings (saved for the station); without them, the player's own switch is used */
+  evenVolumeSettings?: EvenVolumeSettings;
+  /** Saves a change to the station's even volume settings */
+  onEvenVolumeChange?: (patch: Partial<EvenVolumeSettings>) => void;
 }
 
 /**
@@ -110,6 +105,8 @@ export function PlayerDeck({
   aiFlag,
   preview,
   onClosePreview,
+  evenVolumeSettings,
+  onEvenVolumeChange,
 }: PlayerDeckProps) {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const loadedKeyRef = React.useRef<string | null>(null);
@@ -157,7 +154,18 @@ export function PlayerDeck({
   }, []);
   const [muted, setMuted] = React.useState(false);
   const [autoload, setAutoload] = React.useState(false);
-  const [evenVolume, setEvenVolume] = React.useState(true);
+  // Even volume: the station's settings, or (without them) this browser's own switch
+  const [localEven, setLocalEven] = React.useState(true);
+  const even: EvenVolumeSettings = evenVolumeSettings ?? { ...DEFAULT_EVEN_VOLUME, enabled: localEven };
+  const evenVolume = even.enabled;
+  const evenDb = evenVolumeGainDb(track?.loudnessLufs, (track as { truePeakDb?: number | null } | null)?.truePeakDb, even);
+  // The browser's own audio processing (gain + limiter), so quiet songs can be
+  // turned up, not just loud ones down. Built on first play; if a song's audio
+  // can't be processed, the player falls back to turning loud songs down only.
+  const ctxRef = React.useRef<AudioContext | null>(null);
+  const gainRef = React.useRef<GainNode | null>(null);
+  const corsOkRef = React.useRef(true);
+  const [processing, setProcessing] = React.useState(false);
   const [fadeOn, setFadeOn] = React.useState(false);
   const [timedSeconds, setTimedSeconds] = React.useState(0);
   const [timeUp, setTimeUp] = React.useState(false);
@@ -171,7 +179,7 @@ export function PlayerDeck({
   React.useEffect(() => {
     setVolume(readPref(VOLUME_KEY, 0.8));
     setAutoload(readPref(AUTOLOAD_KEY, 0) === 1);
-    setEvenVolume(readPref(EVEN_KEY, 1) === 1);
+    setLocalEven(readPref(EVEN_KEY, 1) === 1);
     setFadeOn(readPref(FADE_KEY, 0) === 1);
     setTimedSeconds(readPref(TIMED_KEY, 0));
   }, []);
@@ -254,8 +262,10 @@ export function PlayerDeck({
     if (!audio) return;
     audio.volume = baseVolume() * fadeRef.current;
     audio.muted = muted;
+    const ctx = ctxRef.current;
+    if (gainRef.current && ctx) gainRef.current.gain.setTargetAtTime(dbToGain(evenDb), ctx.currentTime, 0.05);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [volume, muted, evenVolume, track?.loudnessLufs]);
+  }, [volume, muted, evenDb, processing]);
 
   const onEndedRef = React.useRef<() => void>(() => {});
   onEndedRef.current = () => {
@@ -263,8 +273,42 @@ export function PlayerDeck({
     if (isLive && autoload && waitingCount > 0) onLoadNext();
   };
 
-  /** The volume the song plays at: the slider, turned down by even volume */
-  const baseVolume = () => Math.min(1, volume * (evenVolume ? evenVolumeFactor(track?.loudnessLufs) : 1));
+  /**
+   * The audio element's volume: the slider. Even volume happens in the audio
+   * processing when it's running; otherwise loud songs are turned down here
+   * (a page can't turn anything up past 100%).
+   */
+  const baseVolume = () => Math.min(1, volume * (gainRef.current ? 1 : Math.min(1, dbToGain(evenDb))));
+
+  /** Sets up the audio processing (needs a tap or click to start) */
+  const startProcessing = () => {
+    const audio = audioRef.current;
+    if (!audio || !corsOkRef.current) return;
+    try {
+      if (!ctxRef.current) {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        const source = ctx.createMediaElementSource(audio);
+        const gain = ctx.createGain();
+        // Limiter: holds boosted songs (and hot masters) just under clipping
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -1.5;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.003;
+        limiter.release.value = 0.25;
+        source.connect(gain).connect(limiter).connect(ctx.destination);
+        gain.gain.value = dbToGain(evenDb);
+        ctxRef.current = ctx;
+        gainRef.current = gain;
+        setProcessing(true);
+      }
+      if (ctxRef.current.state === "suspended") void ctxRef.current.resume();
+    } catch {
+      // Not available here: even volume falls back to turning loud songs down
+    }
+  };
 
   /** Ramps the volume from where it is to `to` (0 or 1) over FADE_MS, then calls `done` */
   const fadeTo = (to: 0 | 1, done?: () => void) => {
@@ -313,6 +357,7 @@ export function PlayerDeck({
         }
         if (timedFromRef.current === null || timeUp) timedFromRef.current = audio.currentTime;
         setTimeUp(false);
+        startProcessing();
         await audio.play();
         if (fadeOn) fadeTo(1);
         setPlayError(null);
@@ -394,7 +439,11 @@ export function PlayerDeck({
   };
 
   const toggleEvenVolume = () => {
-    setEvenVolume((on) => {
+    if (onEvenVolumeChange && evenVolumeSettings) {
+      onEvenVolumeChange({ enabled: !evenVolumeSettings.enabled });
+      return;
+    }
+    setLocalEven((on) => {
       writePref(EVEN_KEY, on ? 0 : 1);
       return !on;
     });
@@ -422,12 +471,30 @@ export function PlayerDeck({
       <audio
         ref={audioRef}
         preload="auto"
-        onPlay={() => setIsPlaying(true)}
+        // Lets the browser process the audio (even volume can turn quiet songs up)
+        crossOrigin="anonymous"
+        onPlay={() => {
+          setIsPlaying(true);
+          // Started some other way (e.g. a keyboard media key): wake the audio processing too
+          if (ctxRef.current?.state === "suspended") void ctxRef.current.resume();
+        }}
         onPause={() => setIsPlaying(false)}
         onTimeUpdate={(e) => onTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
         onEnded={() => onEndedRef.current()}
-        onError={() => media.audioUrl && setPlayError("This audio file couldn't be loaded.")}
+        onError={(e) => {
+          const audio = e.currentTarget;
+          // Audio that can't be processed: before the processing is set up,
+          // load it plainly instead (even volume then only turns loud songs down)
+          if (media.audioUrl && !gainRef.current && audio.crossOrigin) {
+            corsOkRef.current = false;
+            audio.removeAttribute("crossorigin");
+            audio.src = media.audioUrl;
+            audio.load();
+            return;
+          }
+          if (media.audioUrl) setPlayError("This audio file couldn't be loaded.");
+        }}
         className="hidden"
       />
 
@@ -722,7 +789,13 @@ export function PlayerDeck({
                   title={
                     evenVolume
                       ? track?.loudnessLufs !== undefined && track?.loudnessLufs !== null
-                        ? `Even volume on: this song plays at ${Math.round(evenVolumeFactor(track.loudnessLufs) * 100)}% to match the others`
+                        ? evenDb > 0 && !gainRef.current && !corsOkRef.current
+                          ? "Even volume on: this song is quieter than the others, but it can't be turned up in this browser"
+                          : Math.round(evenDb) === 0 || (evenDb > 0 && !gainRef.current && !processing)
+                            ? evenDb > 0
+                              ? `Even volume on: this song will be turned up ${Math.round(evenDb)} dB when it plays`
+                              : "Even volume on: this song already matches the others"
+                            : `Even volume on: this song is ${describeGain(evenDb)} to match the others`
                         : "Even volume on: this song hasn't been measured yet, so it plays as it is"
                       : "Even volume off: every song plays as it was uploaded"
                   }

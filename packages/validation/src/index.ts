@@ -888,6 +888,14 @@ export const updateStationSchema = z.object({
   freeSkipTierId: z.string().uuid().nullable().optional(),
   // Show "Top supporters" on the station page
   showTopSupporters: z.boolean().optional(),
+  // Even volume in the host's player; any part can be sent on its own
+  evenVolume: z
+    .object({
+      enabled: z.boolean().optional(),
+      level: z.enum(["QUIET", "NORMAL", "LOUD"]).optional(),
+      boostQuiet: z.boolean().optional(),
+    })
+    .optional(),
   // Host only: show the private AI music flags in the console (off unless turned on)
   showAiFlags: z.boolean().optional(),
   // Artists get bell alerts when their song is up next, playing, played or skipped

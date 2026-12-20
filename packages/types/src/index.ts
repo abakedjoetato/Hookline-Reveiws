@@ -351,6 +351,8 @@ export interface PublicLiveSessionDetail {
     isPriority?: boolean;
     /** Host only: the uploaded song's measured loudness (LUFS), for even volume; null until measured */
     loudnessLufs?: number | null;
+    /** Host only: the song's measured true peak (dBTP): how far it can be turned up before clipping */
+    truePeakDb?: number | null;
     /** Host only: where the artist says the best part begins, in seconds */
     startAtSeconds?: number | null;
     /** Host only: who made the song */
@@ -1117,6 +1119,8 @@ export interface HostStationSettings {
   freeSkipTierId: string | null;
   /** Show "Top supporters" on the station page */
   showTopSupporters: boolean;
+  /** Even volume in the host's player (saved for the station, so it follows the host to any device) */
+  evenVolume: EvenVolumeSettings;
   /** Show the private AI music flags in the console (off by default) */
   showAiFlags: boolean;
   /** Send artists bell alerts when their song is up next, playing, played or skipped (on by default) */
@@ -2961,4 +2965,17 @@ export interface PublicCollabInfo {
   leadStationName: string;
   leadSlug: string;
   hosts: Array<{ stationName: string; slug: string; hostName: string }>;
+}
+
+/** Even volume levels: the loudness (LUFS) songs are brought to */
+export const EVEN_VOLUME_LEVELS = { QUIET: -18, NORMAL: -16, LOUD: -14 } as const;
+export type EvenVolumeLevel = keyof typeof EVEN_VOLUME_LEVELS;
+
+export interface EvenVolumeSettings {
+  /** On by default */
+  enabled: boolean;
+  /** How loud songs are brought to (Normal by default) */
+  level: EvenVolumeLevel;
+  /** Also turn quiet songs up (on by default); off = only loud songs are turned down */
+  boostQuiet: boolean;
 }
