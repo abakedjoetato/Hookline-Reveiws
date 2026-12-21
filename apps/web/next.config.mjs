@@ -40,6 +40,10 @@ const nextConfig = {
   // Turbopack (the default bundler) needs the same monorepo root
   turbopack: { root: path.join(here, "../..") },
   poweredByHeader: false,
+  // Next normally redirects "/socket.io/" to "/socket.io", which the live
+  // connection can't follow (the API only answers "/socket.io/"), so pages
+  // kept retrying forever and fell back to slow checks. Keep slashes as sent.
+  skipTrailingSlashRedirect: true,
   // The API address the /api rewrites were built with, for the /version check
   env: { BUILD_API_ORIGIN: apiOrigin, NEXT_PUBLIC_BUILD_ID: buildId },
   generateBuildId: async () => buildId,
@@ -56,6 +60,7 @@ const nextConfig = {
   async rewrites() {
     return [
       { source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` },
+      { source: "/socket.io/", destination: `${apiOrigin}/socket.io/` },
       { source: "/socket.io/:path*", destination: `${apiOrigin}/socket.io/:path*` },
     ];
   },
