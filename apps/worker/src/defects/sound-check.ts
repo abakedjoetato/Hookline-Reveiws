@@ -16,7 +16,9 @@ export interface SoundCheckTimings {
   idleMs: number;
 }
 
-const DEFAULT_TIMINGS: SoundCheckTimings = { gapMs: 2_000, idleMs: 20_000 };
+// Checking for a newly loaded song is one small query, so look often: the
+// marks should show up a few seconds after the host presses play
+const DEFAULT_TIMINGS: SoundCheckTimings = { gapMs: 1_000, idleMs: 3_000 };
 /** A song longer than this isn't decoded (the station limit is 10 minutes) */
 const MAX_SECONDS = 20 * 60;
 const DECODE_TIMEOUT_MS = 4 * 60_000;
@@ -82,10 +84,10 @@ export function analyseStream(
 }
 
 /**
- * Sound check (beta): finds audible defects in songs waiting or playing in
- * the lives of hosts an admin has given sound check to. One song at a time in
- * the background; each file is checked once. Nothing is scanned for anyone
- * else.
+ * Sound check (beta): finds audible defects in the song a host is playing,
+ * for hosts an admin has given sound check to. Only songs that actually get
+ * played are checked (never ones still waiting, which may drop out of the
+ * queue); each file is checked once. Nothing is scanned for anyone else.
  */
 export class SoundCheckScanner {
   private readonly timings: SoundCheckTimings;
@@ -135,13 +137,11 @@ export class SoundCheckScanner {
     const entries: { submission: { sourceTrackId: string; trackSnapshot: { mediaVersionId: string | null; sourceType: string } | null } }[] =
       await db.queueEntry.findMany({
         where: {
-          status: { in: ["QUEUED", "NEXT", "PLAYING"] },
+          status: "PLAYING",
           liveSession: { status: { in: ["LIVE", "PAUSED"] }, station: { host: { soundCheckEnabled: true } } },
         },
-        // The song playing first, then the ones coming up soonest
-        orderBy: [{ status: "desc" }, { priorityRank: "desc" }, { sortOrder: "asc" }],
         select: { submission: { select: { sourceTrackId: true, trackSnapshot: { select: { mediaVersionId: true, sourceType: true } } } } },
-        take: 300,
+        take: 50,
       });
     const uploads = entries.filter((e) => (e.submission.trackSnapshot?.sourceType ?? "UPLOADED_AUDIO") === "UPLOADED_AUDIO");
     if (!uploads.length) return null;

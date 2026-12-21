@@ -112,10 +112,11 @@ describe("sound check scanner", () => {
     submission: { sourceTrackId: trackId, trackSnapshot: { mediaVersionId, sourceType } },
   });
 
-  it("only looks at lives of hosts an admin gave sound check to", async () => {
+  it("only checks the song being played, in lives of hosts an admin gave sound check to", async () => {
     const prisma = fakePrisma({ entries: [], versions: [] });
     const s = new SoundCheckScanner(prisma, { getObjectStream: async () => null as any }, logger);
     expect(await s.nextToCheck()).toBeNull();
+    expect(prisma.calls[0].where.status).toBe("PLAYING");
     expect(prisma.calls[0].where.liveSession.station.host).toEqual({ soundCheckEnabled: true });
   });
 

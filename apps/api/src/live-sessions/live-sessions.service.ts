@@ -539,12 +539,15 @@ export class LiveSessionsService {
 
   /**
    * Each submission's sound check: the check of the file that was sent (or
-   * the song's current file when the snapshot doesn't say). Links have none;
-   * files not checked yet are PENDING (the worker is on them).
+   * the song's current file when the snapshot doesn't say). Links have none.
+   * Only played songs are checked: the one playing shows PENDING until the
+   * worker is done with it; songs still waiting get nothing.
    */
   private async soundChecksFor(
-    subs: { id: string; sourceTrackId: string; trackSnapshot: { mediaVersionId: string | null; sourceType?: string | null } | null; sourceTrack?: { sourceType?: string | null } | null }[],
+    entries: { status: string; submission: { id: string; sourceTrackId: string; trackSnapshot: { mediaVersionId: string | null; sourceType?: string | null } | null; sourceTrack?: { sourceType?: string | null } | null } }[],
   ): Promise<Map<string, import("@platform/types").SoundCheckInfo>> {
+    const subs = entries.map((e) => e.submission);
+    const playing = new Set(entries.filter((e) => e.status === QueueStatus.PLAYING).map((e) => e.submission.id));
     const out = new Map<string, import("@platform/types").SoundCheckInfo>();
     if (!subs.length) return out;
     const currentVersions = await this.prisma.trackMediaVersion.findMany({
@@ -569,7 +572,9 @@ export class LiveSessionsService {
       }
       const v = versionOf(sub);
       const check = v ? byVersion.get(v) : undefined;
-      if (!check) out.set(sub.id, { status: "PENDING" });
+      if (!check) {
+        if (playing.has(sub.id)) out.set(sub.id, { status: "PENDING" });
+      }
       else if (check.status === "DONE") out.set(sub.id, { status: "DONE", summary: check.summary as any });
       else out.set(sub.id, { status: "FAILED" });
     }
@@ -649,7 +654,7 @@ export class LiveSessionsService {
     // Sound check (beta): only for the host's own console, and only when an admin gave it to them
     const soundChecks =
       opts.includeAiFlags && (await this.soundCheckOn(session.hostId))
-        ? await this.soundChecksFor([...active, ...history].map((e) => e.submission as any))
+        ? await this.soundChecksFor([...active, ...history] as any)
         : null;
 
     // Each song's artwork at its lasting address; none means the site's default artwork shows

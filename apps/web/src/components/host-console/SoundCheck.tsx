@@ -57,7 +57,7 @@ function tierLine(c: { light: number; medium: number; heavy: number }) {
 }
 
 function badgeTitle(info: SoundCheckInfo) {
-  if (info.status === "PENDING") return "Sound check: scanning this song. Only you can see this.";
+  if (info.status === "PENDING") return "Sound check: checking the song you're playing. Only you can see this.";
   if (info.status === "FAILED") return "Sound check couldn't read this file. Only you can see this.";
   const s = info.summary;
   if (!s) return "Sound check";
@@ -122,7 +122,7 @@ export function SoundCheckPanel({
   if (info.status === "PENDING")
     return (
       <p className="w-full flex items-center gap-1.5 text-[11px] text-zinc-400">
-        <Loader2 className="h-3 w-3 animate-spin" /> Sound check is scanning this song…
+        <Loader2 className="h-3 w-3 animate-spin" /> Sound check is checking this song (a few seconds)…
       </p>
     );
   if (info.status === "FAILED" || !info.summary)
