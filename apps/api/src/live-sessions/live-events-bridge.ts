@@ -4,7 +4,7 @@ import { LiveSessionsEventService, type QueueChangeReason } from "./live-session
 
 /** Must match apps/worker/src/live-notify.ts */
 const LIVE_EVENTS_CHANNEL = "thequeue:live-events";
-const WORKER_REASONS = new Set<QueueChangeReason>(["artwork-ready", "ai-flag", "song-ready"]);
+const WORKER_REASONS = new Set<QueueChangeReason>(["artwork-ready", "ai-flag", "sound-check", "song-ready"]);
 
 /**
  * Passes the worker's live messages (a waiting song's artwork, file or AI

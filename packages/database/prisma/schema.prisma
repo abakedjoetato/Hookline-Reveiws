@@ -747,6 +747,11 @@ model HostProfile {
   trustOverrideSetAt  DateTime?
   trustOverrideSetById String?   @db.Uuid
 
+  // Sound check (beta): auto-marks audible defects in songs this host plays. Admin-granted only.
+  soundCheckEnabled     Boolean   @default(false)
+  soundCheckSetAt       DateTime?
+  soundCheckSetById     String?   @db.Uuid
+
   // Public host page slug support
   hostSlug            String
   normalizedHostSlug  String    @unique
@@ -2642,6 +2647,30 @@ model TrackAiMusicCheck {
   @@index([trackId])
   @@index([sha256Hash])
   @@map("track_ai_music_checks")
+}
+
+/// Sound check of one uploaded song file: audible defects (clicks, vocal
+/// shimmer, metallic ringing, clipping, dropouts), each graded by how well a
+/// listener can hear it. One row per file; only scanned for hosts an admin has
+/// given sound check to, and shown only to them.
+model TrackSoundCheck {
+  id               String    @id @db.Uuid
+  mediaVersionId   String    @unique @db.Uuid
+  trackId          String    @db.Uuid
+  /// DONE or FAILED
+  status           String    @db.VarChar(12)
+  /// Detector version, so songs can be re-checked when grading changes
+  detectorVersion  Int
+  durationSeconds  Float?
+  /// Counts per type and tier, shimmer coverage, verdict (see SoundCheckSummary)
+  summary          Json?
+  /// Every audible defect: { type, tier, at, duration, score, detail }
+  defects          Json?
+  error            String?   @db.VarChar(300)
+  checkedAt        DateTime  @default(now())
+
+  @@index([trackId])
+  @@map("track_sound_checks")
 }
 
 /// Pass the queue: a host offers their waiting free-line songs to another live host

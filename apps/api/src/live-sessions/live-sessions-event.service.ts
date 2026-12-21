@@ -17,6 +17,7 @@ export type QueueChangeReason =
   | "reported"
   | "artwork-ready"
   | "ai-flag"
+  | "sound-check"
   | "song-ready"
   | "passed-in"
   | "passed-out";

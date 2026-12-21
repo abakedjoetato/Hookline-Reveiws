@@ -2,29 +2,48 @@
 
 import * as React from "react";
 import { Flag, X } from "lucide-react";
+import type { SoundCheckMark } from "@platform/types";
 import { formatDuration } from "./useConsoleData";
 
+/**
+ * A marker on the song's timeline: one the host placed, or an automatic one
+ * from sound check (a Heavy defect, with the reason it's marked).
+ */
+export interface ReviewMarker {
+  at: number;
+  /** Placed by sound check, not the host */
+  auto?: boolean;
+  /** Auto markers: e.g. "Heavy click" */
+  label?: string;
+  /** Auto markers: why it's marked */
+  note?: string;
+}
+
 const STORAGE_PREFIX = "thequeue.console.markers.";
+/** Auto markers the host removed, so they stay gone for this song */
+const DISMISSED_PREFIX = "thequeue.console.markers-dismissed.";
 const MAX_MARKERS = 40;
 /** Two marks closer than this are treated as the same spot */
 const SAME_SPOT_SECONDS = 0.75;
 
-function readMarkers(key: string | null): number[] {
+function readMarkers(key: string | null, prefix = STORAGE_PREFIX): number[] {
   if (!key) return [];
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_PREFIX + key);
+    const raw = window.sessionStorage.getItem(prefix + key);
     const list = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(list) ? list.filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0) : [];
+    return Array.isArray(list)
+      ? list.filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0)
+      : [];
   } catch {
     return [];
   }
 }
 
-function writeMarkers(key: string | null, list: number[]) {
+function writeMarkers(key: string | null, list: number[], prefix = STORAGE_PREFIX) {
   if (!key) return;
   try {
-    if (list.length) window.sessionStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(list));
-    else window.sessionStorage.removeItem(STORAGE_PREFIX + key);
+    if (list.length) window.sessionStorage.setItem(prefix + key, JSON.stringify(list));
+    else window.sessionStorage.removeItem(prefix + key);
   } catch {
     /* storage unavailable: markers stay in memory */
   }
@@ -36,6 +55,7 @@ function dropOtherSongs(keep: string | null) {
     for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
       const k = window.sessionStorage.key(i);
       if (k && k.startsWith(STORAGE_PREFIX) && k !== STORAGE_PREFIX + keep) window.sessionStorage.removeItem(k);
+      if (k && k.startsWith(DISMISSED_PREFIX) && k !== DISMISSED_PREFIX + keep) window.sessionStorage.removeItem(k);
     }
   } catch {
     /* ignore */
@@ -43,26 +63,40 @@ function dropOtherSongs(keep: string | null) {
 }
 
 /**
- * The host's review markers for the loaded song. They're kept for this tab
- * only (a refresh keeps them) and cleared as soon as a different song loads.
+ * The host's review markers for the loaded song, plus sound check's automatic
+ * ones (Heavy defects, each with a note saying why). The host's own markers
+ * are kept for this tab only (a refresh keeps them) and cleared as soon as a
+ * different song loads; an automatic marker the host removes stays removed for
+ * that song.
  */
-export function useReviewMarkers(songKey: string | null) {
-  const [markers, setMarkers] = React.useState<number[]>([]);
+export function useReviewMarkers(songKey: string | null, autoMarks?: SoundCheckMark[] | null) {
+  const [manual, setManual] = React.useState<number[]>([]);
+  const [dismissed, setDismissed] = React.useState<number[]>([]);
 
   React.useEffect(() => {
     dropOtherSongs(songKey);
-    setMarkers(readMarkers(songKey).sort((a, b) => a - b));
+    setManual(readMarkers(songKey).sort((a, b) => a - b));
+    setDismissed(readMarkers(songKey, DISMISSED_PREFIX));
   }, [songKey]);
 
   const update = React.useCallback(
     (next: (list: number[]) => number[]) =>
-      setMarkers((list) => {
+      setManual((list) => {
         const out = next(list).sort((a, b) => a - b);
         writeMarkers(songKey, out);
         return out;
       }),
     [songKey],
   );
+
+  const markers = React.useMemo<ReviewMarker[]>(() => {
+    const auto: ReviewMarker[] = songKey
+      ? (autoMarks ?? [])
+          .filter((m) => Number.isFinite(m.at) && m.at >= 0 && !dismissed.includes(m.at))
+          .map((m) => ({ at: m.at, auto: true, label: m.label, note: m.note }))
+      : [];
+    return [...manual.map((at) => ({ at })), ...auto].sort((a, b) => a.at - b.at);
+  }, [manual, dismissed, autoMarks, songKey]);
 
   const add = React.useCallback(
     (seconds: number) =>
@@ -74,10 +108,48 @@ export function useReviewMarkers(songKey: string | null) {
       }),
     [update],
   );
-  const remove = React.useCallback((seconds: number) => update((list) => list.filter((m) => m !== seconds)), [update]);
-  const clear = React.useCallback(() => update(() => []), [update]);
+  const remove = React.useCallback(
+    (m: ReviewMarker) => {
+      if (!m.auto) {
+        update((list) => list.filter((x) => x !== m.at));
+        return;
+      }
+      setDismissed((list) => {
+        const out = list.includes(m.at) ? list : [...list, m.at];
+        writeMarkers(songKey, out, DISMISSED_PREFIX);
+        return out;
+      });
+    },
+    [update, songKey],
+  );
+  const clear = React.useCallback(() => {
+    update(() => []);
+    const all = (autoMarks ?? []).map((m) => m.at);
+    setDismissed(all);
+    writeMarkers(songKey, all, DISMISSED_PREFIX);
+  }, [update, autoMarks, songKey]);
+  /** Brings back automatic markers the host removed */
+  const restoreAuto = React.useCallback(() => {
+    setDismissed([]);
+    writeMarkers(songKey, [], DISMISSED_PREFIX);
+  }, [songKey]);
 
-  return { markers, add, remove, clear, full: markers.length >= MAX_MARKERS };
+  return {
+    markers,
+    add,
+    remove,
+    clear,
+    restoreAuto,
+    hiddenAuto: (autoMarks ?? []).filter((m) => dismissed.includes(m.at)).length,
+    full: manual.length >= MAX_MARKERS,
+  };
+}
+
+/** Tooltip / screen reader text for a marker */
+function markerTitle(m: ReviewMarker, i: number) {
+  return m.auto
+    ? `${m.label ?? "Sound check"} at ${formatDuration(m.at)}: ${m.note ?? ""}`
+    : `Jump to marker ${i + 1} (${formatDuration(m.at)})`;
 }
 
 /**
@@ -89,7 +161,7 @@ export function MarkerPins({
   duration,
   onJump,
 }: {
-  markers: number[];
+  markers: ReviewMarker[];
   duration: number;
   onJump: (seconds: number) => void;
 }) {
@@ -97,35 +169,49 @@ export function MarkerPins({
   const pct = (m: number) => `${Math.min(100, Math.max(0, (m / duration) * 100))}%`;
   return (
     <div className="relative h-5 w-full">
-        {markers.map((m, i) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => onJump(m)}
-            title={`Jump to marker ${i + 1} (${formatDuration(m)})`}
-            aria-label={`Jump to marker ${i + 1} at ${formatDuration(m)}`}
-            style={{ left: pct(m) }}
-            className="group absolute top-0 -translate-x-1/2 h-5 w-6 flex items-start justify-center"
+      {markers.map((m, i) => (
+        <button
+          key={`${m.auto ? "a" : "m"}${m.at}`}
+          type="button"
+          onClick={() => onJump(m.at)}
+          title={markerTitle(m, i)}
+          aria-label={
+            m.auto ? `${markerTitle(m, i)}. Jump there.` : `Jump to marker ${i + 1} at ${formatDuration(m.at)}`
+          }
+          style={{ left: pct(m.at) }}
+          className="group absolute top-0 -translate-x-1/2 h-5 w-6 flex items-start justify-center"
+        >
+          <span
+            className={`mt-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] font-black leading-none text-zinc-950 ring-1 ring-white/30 group-hover:scale-110 group-active:scale-95 transition-transform ${
+              m.auto
+                ? "bg-rose-400 shadow-[0_0_10px_var(--color-rose-500)]"
+                : "bg-violet-400 shadow-[0_0_10px_var(--color-violet-500)]"
+            }`}
           >
-            <span className="mt-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-400 px-1 text-[11px] font-black leading-none text-zinc-950 shadow-[0_0_10px_var(--color-violet-500)] ring-1 ring-white/30 group-hover:scale-110 group-active:scale-95 transition-transform">
-              {i + 1}
-            </span>
-          </button>
-        ))}
+            {i + 1}
+          </span>
+        </button>
+      ))}
     </div>
   );
 }
 
 /** Thin lines over the seek bar itself. They don't catch taps, so dragging still works. */
-export function MarkerLines({ markers, duration }: { markers: number[]; duration: number }) {
+export function MarkerLines({ markers, duration }: { markers: ReviewMarker[]; duration: number }) {
   if (!markers.length || !duration) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
       {markers.map((m) => (
         <span
-          key={m}
-          style={{ left: `${Math.min(100, Math.max(0, (m / duration) * 100))}%` }}
-          className="absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-200/90 shadow-[0_0_6px_var(--color-violet-400)]"
+          key={`${m.auto ? "a" : "m"}${m.at}`}
+          style={{
+            left: `${Math.min(100, Math.max(0, (m.at / duration) * 100))}%`,
+          }}
+          className={`absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+            m.auto
+              ? "bg-rose-300/90 shadow-[0_0_6px_var(--color-rose-400)]"
+              : "bg-violet-200/90 shadow-[0_0_6px_var(--color-violet-400)]"
+          }`}
         />
       ))}
     </div>
@@ -142,12 +228,12 @@ export function MarkerControls({
   onRemove,
   onClear,
 }: {
-  markers: number[];
+  markers: ReviewMarker[];
   position: number;
   full: boolean;
   onAdd: () => void;
   onJump: (seconds: number) => void;
-  onRemove: (seconds: number) => void;
+  onRemove: (marker: ReviewMarker) => void;
   onClear: () => void;
 }) {
   return (
@@ -161,28 +247,40 @@ export function MarkerControls({
       >
         <Flag className="h-3.5 w-3.5" />
         Mark {formatDuration(position)}
-        <kbd className="ml-1 hidden rounded border border-violet-300/30 px-1 text-[11px] font-mono text-violet-200/80 sm:inline">M</kbd>
+        <kbd className="ml-1 hidden rounded border border-violet-300/30 px-1 text-[11px] font-mono text-violet-200/80 sm:inline">
+          M
+        </kbd>
       </button>
       {markers.map((m, i) => (
         <span
-          key={m}
-          className="inline-flex h-9 items-center rounded-lg border border-zinc-700/70 bg-zinc-900/70 text-xs text-zinc-200"
+          key={`${m.auto ? "a" : "m"}${m.at}`}
+          title={m.auto ? markerTitle(m, i) : undefined}
+          className={`inline-flex h-9 items-center rounded-lg border text-xs text-zinc-200 ${
+            m.auto ? "border-rose-500/40 bg-rose-500/[0.08]" : "border-zinc-700/70 bg-zinc-900/70"
+          }`}
         >
           <button
             type="button"
-            onClick={() => onJump(m)}
-            aria-label={`Jump to marker ${i + 1} at ${formatDuration(m)}`}
+            onClick={() => onJump(m.at)}
+            aria-label={
+              m.auto ? `${markerTitle(m, i)}. Jump there.` : `Jump to marker ${i + 1} at ${formatDuration(m.at)}`
+            }
             className="flex h-full items-center gap-1.5 pl-2.5 pr-1.5 font-mono tabular-nums hover:text-white"
           >
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-400 px-1 text-[11px] font-black text-zinc-950">
+            <span
+              className={`flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] font-black text-zinc-950 ${
+                m.auto ? "bg-rose-400" : "bg-violet-400"
+              }`}
+            >
               {i + 1}
             </span>
-            {formatDuration(m)}
+            {formatDuration(m.at)}
+            {m.auto && m.label && <span className="font-sans font-semibold text-rose-200">{m.label}</span>}
           </button>
           <button
             type="button"
             onClick={() => onRemove(m)}
-            aria-label={`Remove marker ${i + 1}`}
+            aria-label={m.auto ? `Remove the automatic marker ${i + 1}` : `Remove marker ${i + 1}`}
             className="flex h-full items-center pl-1 pr-2 text-zinc-400 hover:text-rose-300"
           >
             <X className="h-3.5 w-3.5" />

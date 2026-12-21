@@ -889,6 +889,10 @@ export class ApiClient {
         { override, reason },
       ),
 
+    /** Sound check (beta): give a host automatic defect markers, or take it away */
+    setHostSoundCheck: (hostProfileId: string, enabled: boolean, reason?: string) =>
+      this.put<{ success: boolean; soundCheckEnabled: boolean }>(`/admin/hosts/${hostProfileId}/sound-check`, { enabled, reason }),
+
     getCustomization: () =>
       this.get<import("@platform/types").AdminCustomizationConfig>(
         "/admin/customization",

@@ -10,7 +10,7 @@ import type { AppLogger } from "@platform/logger";
  */
 export const LIVE_EVENTS_CHANNEL = "thequeue:live-events";
 
-export type TrackChangeReason = "artwork-ready" | "ai-flag" | "song-ready";
+export type TrackChangeReason = "artwork-ready" | "ai-flag" | "sound-check" | "song-ready";
 
 export class LiveNotifier {
   constructor(

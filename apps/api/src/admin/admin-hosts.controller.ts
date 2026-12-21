@@ -8,6 +8,7 @@ import {
   Body,
   UseGuards,
   Req,
+  BadRequestException,
 } from "@nestjs/common";
 import { SessionGuard } from "../auth/guards/session.guard";
 import { AuthorizationGuard } from "../auth/guards/authorization.guard";
@@ -43,6 +44,18 @@ export class AdminHostsController {
       req.user.id,
       body.reason || "Host reinstated by administrator",
     );
+  }
+
+  /** Sound check (beta): auto-marks audible defects in songs this host plays */
+  @Put("hosts/:id/sound-check")
+  @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
+  async setSoundCheck(
+    @Req() req: RequestWithUser,
+    @Param("id") id: string,
+    @Body() body: { enabled?: unknown; reason?: string },
+  ) {
+    if (typeof body?.enabled !== "boolean") throw new BadRequestException("Say whether sound check is on or off");
+    return this.hostsService.setSoundCheck(id, req.user.id, body.enabled, body?.reason);
   }
 
   /** Trusted ("Top Host"): AUTO = earned, ALWAYS = permanent (overrides requirements), NEVER */

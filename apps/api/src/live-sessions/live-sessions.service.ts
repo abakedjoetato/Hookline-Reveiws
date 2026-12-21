@@ -528,6 +528,59 @@ export class LiveSessionsService {
     return flags;
   }
 
+  /** Admin gave this host sound check (beta) */
+  private async soundCheckOn(hostUserId: string): Promise<boolean> {
+    const profile = await (this.prisma as any).hostProfile.findUnique({
+      where: { userId: hostUserId },
+      select: { soundCheckEnabled: true },
+    });
+    return Boolean(profile?.soundCheckEnabled);
+  }
+
+  /**
+   * Each submission's sound check: the check of the file that was sent (or
+   * the song's current file when the snapshot doesn't say). Links have none.
+   * Only played songs are checked: the one playing shows PENDING until the
+   * worker is done with it; songs still waiting get nothing.
+   */
+  private async soundChecksFor(
+    entries: { status: string; submission: { id: string; sourceTrackId: string; trackSnapshot: { mediaVersionId: string | null; sourceType?: string | null } | null; sourceTrack?: { sourceType?: string | null } | null } }[],
+  ): Promise<Map<string, import("@platform/types").SoundCheckInfo>> {
+    const subs = entries.map((e) => e.submission);
+    const playing = new Set(entries.filter((e) => e.status === QueueStatus.PLAYING).map((e) => e.submission.id));
+    const out = new Map<string, import("@platform/types").SoundCheckInfo>();
+    if (!subs.length) return out;
+    const currentVersions = await this.prisma.trackMediaVersion.findMany({
+      where: { trackId: { in: subs.map((s) => s.sourceTrackId) }, isCurrent: true },
+      select: { id: true, trackId: true },
+    });
+    const currentByTrack = new Map(currentVersions.map((v) => [v.trackId, v.id]));
+    const versionOf = (s: (typeof subs)[number]) => s.trackSnapshot?.mediaVersionId ?? currentByTrack.get(s.sourceTrackId) ?? null;
+    const ids = subs.map(versionOf).filter((v): v is string => Boolean(v));
+    const checks: { mediaVersionId: string; status: string; summary: unknown }[] = ids.length
+      ? await (this.prisma as any).trackSoundCheck.findMany({
+          where: { mediaVersionId: { in: ids } },
+          select: { mediaVersionId: true, status: true, summary: true },
+        })
+      : [];
+    const byVersion = new Map(checks.map((c) => [c.mediaVersionId, c]));
+    for (const sub of subs) {
+      const sourceType = sub.trackSnapshot?.sourceType ?? sub.sourceTrack?.sourceType ?? "UPLOADED_AUDIO";
+      if (sourceType !== "UPLOADED_AUDIO") {
+        out.set(sub.id, { status: "LINK" });
+        continue;
+      }
+      const v = versionOf(sub);
+      const check = v ? byVersion.get(v) : undefined;
+      if (!check) {
+        if (playing.has(sub.id)) out.set(sub.id, { status: "PENDING" });
+      }
+      else if (check.status === "DONE") out.set(sub.id, { status: "DONE", summary: check.summary as any });
+      else out.set(sub.id, { status: "FAILED" });
+    }
+    return out;
+  }
+
   async getHostQueue(
     userId: string,
     id: string,
@@ -598,6 +651,12 @@ export class LiveSessionsService {
         ? await this.aiFlagsFor([...active, ...history].map((e) => e.submission as any))
         : null;
 
+    // Sound check (beta): only for the host's own console, and only when an admin gave it to them
+    const soundChecks =
+      opts.includeAiFlags && (await this.soundCheckOn(session.hostId))
+        ? await this.soundChecksFor([...active, ...history] as any)
+        : null;
+
     // Each song's artwork at its lasting address; none means the site's default artwork shows
     const artworkUrls = new Map<string, string>();
     for (const e of [...active, ...history]) {
@@ -652,6 +711,7 @@ export class LiveSessionsService {
                 ((snap?.sourceType ?? track?.sourceType ?? "UPLOADED_AUDIO") !== "UPLOADED_AUDIO" ? "LINK" : null),
             }
           : {}),
+        ...(soundChecks ? { soundCheck: soundChecks.get(sub.id) ?? null } : {}),
       };
     };
 

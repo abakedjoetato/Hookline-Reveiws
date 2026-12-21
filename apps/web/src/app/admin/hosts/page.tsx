@@ -1,6 +1,7 @@
 "use client";
 
 import { TrustedHostsPanel } from "@/components/admin/TrustedHostsPanel";
+import { SoundCheckHostsPanel } from "@/components/admin/SoundCheckHostsPanel";
 
 import * as React from "react";
 import Link from "next/link";
@@ -331,6 +332,8 @@ export default function AdminHostsPage() {
       </div>
 
       <TrustedHostsPanel />
+
+      <SoundCheckHostsPanel />
 
       {/* Applications List */}
       {applications.length === 0 ? (
