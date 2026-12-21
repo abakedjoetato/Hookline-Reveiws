@@ -27,6 +27,7 @@ import { formatDuration, tierTint } from "./useConsoleData";
 import { SongArt } from "@/components/SongArt";
 import { AiFlagBadge } from "./AiFlagBadge";
 import { MarkerControls, MarkerLines, MarkerPins, useReviewMarkers } from "./ReviewMarkers";
+import { SoundCheckPanel } from "./SoundCheck";
 import { useTheme } from "@/providers/ThemeProvider";
 import { PLAYER_COMMAND_EVENT } from "./CommandPalette";
 import { DEFAULT_EVEN_VOLUME, dbToGain, describeGain, evenVolumeGainDb } from "@/lib/even-volume";
@@ -73,6 +74,8 @@ interface PlayerDeckProps {
   artistNote?: string | null;
   /** The host's private AI music flag for the song playing (only when AI flags are on) */
   aiFlag?: HostQueueEntry["aiFlag"];
+  /** Sound check of the loaded song (only when an admin gave the host sound check) */
+  soundCheck?: HostQueueEntry["soundCheck"];
   /** Offline: a song from the last live's queue or history the host is listening to */
   preview?: HostEntryListen | null;
   onClosePreview?: () => void;
@@ -103,6 +106,7 @@ export function PlayerDeck({
   onGoLive,
   artistNote,
   aiFlag,
+  soundCheck,
   preview,
   onClosePreview,
   evenVolumeSettings,
@@ -406,7 +410,11 @@ export function PlayerDeck({
 
   // Review markers: spots the host flags on this song's timeline. They're
   // cleared as soon as a different song loads.
-  const markers = useReviewMarkers(media.key && media.audioUrl ? media.key : null);
+  // Sound check's Heavy defects come in as automatic markers, each with its reason.
+  const markers = useReviewMarkers(
+    media.key && media.audioUrl ? media.key : null,
+    soundCheck?.status === "DONE" ? soundCheck.summary?.marks : null,
+  );
   const addMarkerHere = React.useCallback(() => {
     const audio = audioRef.current;
     markers.add(audio ? audio.currentTime : position);
@@ -623,6 +631,7 @@ export function PlayerDeck({
                 onRemove={markers.remove}
                 onClear={markers.clear}
               />
+              <SoundCheckPanel info={soundCheck} onJump={seek} hiddenAuto={markers.hiddenAuto} onRestoreAuto={markers.restoreAuto} />
             </div>
           )}
 

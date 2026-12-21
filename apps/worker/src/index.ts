@@ -25,6 +25,7 @@ import { ArtworkProcessor } from "./processors/artwork.processor";
 import { MediaDeletionProcessor } from "./processors/media-deletion.processor";
 import { AiMusicChecker } from "./processors/ai-music-check";
 import { AiMusicBackCheck } from "./processors/ai-music-backcheck";
+import { SoundCheckScanner } from "./defects/sound-check";
 
 const logger = createLogger("worker");
 
@@ -85,6 +86,11 @@ const artworkProcessor = new ArtworkProcessor(storageService, prisma, logger);
 const liveNotifyRedis = new Redis(redisUrl, { ...connectionConfig, lazyConnect: true });
 const liveNotifier = new LiveNotifier(prisma, liveNotifyRedis, logger);
 aiMusicChecker.onSaved = (trackId) => void liveNotifier.trackChanged(trackId, "ai-flag");
+// Sound check (beta): audible defects in songs waiting in the lives of hosts
+// an admin gave it to, one song at a time; their console updates when each is in
+const soundCheck = new SoundCheckScanner(prisma, storageService, logger);
+soundCheck.onSaved = (trackId) => void liveNotifier.trackChanged(trackId, "sound-check");
+soundCheck.start();
 // Even volume for songs uploaded before it: measured one at a time
 const loudnessBackfill = new LoudnessBackfill(prisma, storageService, logger);
 loudnessBackfill.start();
@@ -247,6 +253,7 @@ async function gracefulShutdown(signal: string) {
   logger.info(`Received ${signal}. Starting graceful shutdown...`);
   aiMusicBackCheck.stop();
   loudnessBackfill.stop();
+  soundCheck.stop();
 
   healthServer.close(() => {
     logger.info("Internal health server closed");

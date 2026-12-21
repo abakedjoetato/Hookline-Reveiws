@@ -787,6 +787,12 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
             isLive={isLive}
             artistNote={queue.data?.active.find((e) => e.id === currentEntryId)?.artistNote ?? null}
             aiFlag={queue.data?.active.find((e) => e.id === currentEntryId)?.aiFlag ?? null}
+            soundCheck={(() => {
+              // The song in the deck: the one playing, or (offline) the one being listened to
+              const id = !isLive && preview ? preview.entryId : currentEntryId;
+              const all = [...(queue.data?.active ?? []), ...(queue.data?.history ?? [])];
+              return all.find((e) => e.id === id)?.soundCheck ?? null;
+            })()}
             session={nowPlaying.data}
             loading={nowPlaying.loading}
             waitingCount={waitingCount}

@@ -396,6 +396,48 @@ export interface HostQueueEntry extends PublicQueueEntry {
    * not checked yet, or the check failed. Never sent to listeners.
    */
   aiFlag?: "HUMAN" | "AI_GENERATED" | "AI_VOCAL" | "AI_INSTRUMENTAL" | "LINK" | null;
+  /**
+   * Host only, and only when an admin has given them sound check: audible
+   * defects found in the uploaded file. Absent when the host doesn't have it.
+   */
+  soundCheck?: SoundCheckInfo | null;
+}
+
+export type SoundDefectType = "CLICK" | "SHIMMER" | "RINGING" | "CLIPPING" | "DROPOUT";
+export type SoundDefectTier = "UNHEARD" | "LIGHT" | "MEDIUM" | "HEAVY";
+
+/** An automatic review marker: a Heavy defect, with the reason in plain words */
+export interface SoundCheckMark {
+  /** Seconds into the song */
+  at: number;
+  type: SoundDefectType;
+  /** Short label, e.g. "Heavy click" */
+  label: string;
+  /** Why it's marked, e.g. "+14 dB over hearing · right channel, razor-sharp edge" */
+  note: string;
+}
+
+export interface SoundCheckSummary {
+  /** Heard defects (Light and up) per type, by tier */
+  counts: Record<SoundDefectType, { light: number; medium: number; heavy: number }>;
+  /** Defects the music masks (not heard) */
+  masked: number;
+  /** Share of the song (0-100) with audible vocal/cymbal shimmer */
+  shimmerPercent: number;
+  /** The worst shimmer stretch */
+  shimmerLevel: "NONE" | "LIGHT" | "MEDIUM" | "HEAVY";
+  verdict: "CLEAN" | "MINOR" | "NOTICEABLE" | "HEAVY";
+  /** Heavy defects, as automatic markers (at most 25) */
+  marks: SoundCheckMark[];
+}
+
+/**
+ * Sound check of a queue entry's file. PENDING: waiting to be scanned;
+ * LINK: sent as a link, nothing to scan; FAILED: the file couldn't be read.
+ */
+export interface SoundCheckInfo {
+  status: "PENDING" | "DONE" | "FAILED" | "LINK";
+  summary?: SoundCheckSummary | null;
 }
 
 /** One change in a live's queue log, for catching up after a missed message */
@@ -1779,6 +1821,8 @@ export interface AdminHostSummary {
   createdAt: string;
   /** Trusted ("Top Host") */
   trust?: HostTrustStatus;
+  /** Admin gave this host sound check (beta) */
+  soundCheckEnabled?: boolean;
 }
 
 export interface AdminStationSummary {

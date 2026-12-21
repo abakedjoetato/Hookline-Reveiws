@@ -93,6 +93,7 @@ export class AdminHostsService {
         },
         totalEarningsCents,
         createdAt: u.createdAt.toISOString(),
+        soundCheckEnabled: Boolean((profile as any)?.soundCheckEnabled),
       };
     });
 
@@ -233,6 +234,29 @@ export class AdminHostsService {
     });
 
     return { success: true, message: "Host reinstated successfully" };
+  }
+
+  /**
+   * Sound check (beta): auto-marks audible defects (clicks, shimmer, ringing,
+   * clipping, dropouts) in songs this host plays. Only an admin can give it.
+   */
+  async setSoundCheck(hostProfileId: string, adminUserId: string, enabled: boolean, reason?: string) {
+    const profile = await this.prisma.hostProfile.findUnique({ where: { id: hostProfileId } });
+    if (!profile) throw new NotFoundException("Host profile not found");
+    await this.prisma.$transaction(async (tx) => {
+      await tx.hostProfile.update({
+        where: { id: hostProfileId },
+        data: { soundCheckEnabled: enabled, soundCheckSetAt: new Date(), soundCheckSetById: adminUserId },
+      });
+      await this.auditLogsService.logAction({
+        actingAdminUserId: adminUserId,
+        actionType: enabled ? "HOST_SOUND_CHECK_ON" : "HOST_SOUND_CHECK_OFF",
+        targetEntityType: "HostProfile",
+        targetEntityId: hostProfileId,
+        reason: reason || `Sound check turned ${enabled ? "on" : "off"}`,
+      });
+    });
+    return { success: true, soundCheckEnabled: enabled };
   }
 
   /**

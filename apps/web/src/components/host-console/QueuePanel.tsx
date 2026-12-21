@@ -4,6 +4,7 @@ import { tierHex } from "@/lib/overlay-styles";
 import * as React from "react";
 import type { HostQueueEntry, HostQueueResponse } from "@platform/types";
 import { AiFlagBadge } from "./AiFlagBadge";
+import { SoundCheckBadge } from "./SoundCheck";
 import {
   ArrowUpToLine,
   CheckCircle2,
@@ -694,6 +695,7 @@ function QueueRow({
               <p className="text-[13px] font-semibold leading-tight text-zinc-100 truncate">{entry.songName}</p>
               {entry.explicitContent && <ExplicitMark />}
               <AiFlagBadge flag={entry.aiFlag} small />
+              <SoundCheckBadge info={entry.soundCheck} small />
               <BadgeIcons entry={entry} />
             </div>
             <p className="text-[11px] leading-tight text-zinc-400 truncate">
@@ -722,6 +724,7 @@ function QueueRow({
                 <p className="text-sm font-semibold text-zinc-100 truncate">{entry.songName}</p>
                 {entry.explicitContent && <ExplicitMark />}
                 <AiFlagBadge flag={entry.aiFlag} />
+                <SoundCheckBadge info={entry.soundCheck} />
               </div>
               <p className="text-xs text-zinc-400 truncate">
                 {entry.artistName}
@@ -1110,6 +1113,7 @@ function NowPlayingRow({ entry, size, star }: { entry: HostQueueEntry; size: Car
         </div>
         {star}
         <AiFlagBadge flag={entry.aiFlag} small />
+        <SoundCheckBadge info={entry.soundCheck} small />
         <span className="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0">
           {formatDuration(entry.durationSeconds)}
         </span>
@@ -1141,6 +1145,7 @@ function NowPlayingRow({ entry, size, star }: { entry: HostQueueEntry; size: Car
             {tier}
           </span>
           <AiFlagBadge flag={entry.aiFlag} />
+          <SoundCheckBadge info={entry.soundCheck} />
         </div>
       </div>
       <span className="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0 mt-0.5">
@@ -1196,6 +1201,7 @@ function HistoryRow({
         </div>
         {star}
         <AiFlagBadge flag={entry.aiFlag} small />
+        <SoundCheckBadge info={entry.soundCheck} small />
         {listen}
         {canRequeue && (
           <button
@@ -1222,6 +1228,7 @@ function HistoryRow({
         </p>
         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
           <AiFlagBadge flag={entry.aiFlag} />
+          <SoundCheckBadge info={entry.soundCheck} />
           <TrackLinkChip url={entry.externalUrl} size="xs" />
           <ArtistLinkChip url={entry.spotifyUrl} artistName={entry.artistName} size="xs" />
         </div>
