@@ -43,7 +43,14 @@ export class ApiClient {
     this.instance.interceptors.response.use(
       (response) => response,
       (error) => {
-        const rawMessage = error.response?.data?.message;
+        let rawMessage = error.response?.data?.message;
+        // The sign-in check's own wording means nothing to people: say what happened
+        if (
+          error.response?.status === 401 &&
+          (rawMessage === "Authentication required" || rawMessage === "Session invalid or expired")
+        ) {
+          rawMessage = "You've been signed out. Sign in again, then try once more.";
+        }
         const parsedError = {
           message:
             (Array.isArray(rawMessage) ? rawMessage[0] : rawMessage) ||
