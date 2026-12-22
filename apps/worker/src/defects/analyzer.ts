@@ -14,7 +14,7 @@
  * Detector version, the same number the Suno Defect Detector desktop app shows,
  * so a song graded here and in the app gets the same result.
  */
-export const DETECTOR_VERSION = "2.2.0";
+export const DETECTOR_VERSION = "2.3.0";
 
 export type DefectType = "CLICK" | "SHIMMER" | "RINGING" | "CLIPPING" | "DROPOUT";
 export type DefectTier = "UNHEARD" | "LIGHT" | "MEDIUM" | "HEAVY";
@@ -85,6 +85,12 @@ export interface DefectSettings {
   clickBreakIso: number;
   /** More high end after than before (dB) = the start of a hit, not a click */
   clickOnsetDb: number;
+  /** snaps/ticks: dB above the high end before AND after; tier steps; longest; how alone */
+  tickMinDb: number;
+  tickMediumDb: number;
+  tickHeavyDb: number;
+  tickMaxMs: number;
+  tickAloneSec: number;
 }
 
 export const DEFAULT_DEFECT_SETTINGS: DefectSettings = {
@@ -130,6 +136,11 @@ export const DEFAULT_DEFECT_SETTINGS: DefectSettings = {
   clickBreakSnr: 12,
   clickBreakIso: 5,
   clickOnsetDb: 6,
+  tickMinDb: 10,
+  tickMediumDb: 15,
+  tickHeavyDb: 20,
+  tickMaxMs: 3,
+  tickAloneSec: 0.5,
 };
 
 /** Raw score → tier, for the types graded against hearing */
@@ -648,10 +659,11 @@ export class DefectAnalyzer {
     );
   }
 
-  private add(d: Defect) {
+  private add(d: Defect, graded = false) {
     d.at = Math.round(Math.max(0, d.at) * 1000) / 1000;
     d.duration = Math.round(d.duration * 1000) / 1000;
-    if (d.type === "CLICK" || d.type === "SHIMMER" || d.type === "RINGING") d.score = overHearing(this.s, d.type, d.score);
+    if (graded) d.score = Math.round(d.score * 10) / 10;
+    else if (d.type === "CLICK" || d.type === "SHIMMER" || d.type === "RINGING") d.score = overHearing(this.s, d.type, d.score);
     else d.score = Math.round(d.score);
     this.defects.push(d);
   }
@@ -792,7 +804,78 @@ export class DefectAnalyzer {
         break;
       }
     }
+    this.tickScan(start, end);
+    if (final) this.flushTicks(Infinity);
     this.nextScan = end;
+  }
+
+  // ---------------------------------------------------------------- snaps / ticks (detector 2.3)
+  // The pops heard in Suno songs "like scissors, a finger snap, a Snapple lid": a bright burst of
+  // 1-3 ms standing far above the high end both BEFORE and AFTER it (a drum hit keeps going; a
+  // snap is gone). Snaps in quick rolls (stutters, glitch hats) are music, so only lone ones count.
+  // Tuned on "I heard a click" captures: 5 of 8 presses, ~2.5 flags per normal song vs 13 on the bad one.
+  private pendingTicks: { t: number; db: number; widthMs: number }[] = [];
+  private recentTicks: number[] = [];
+  private lastTickPeak = -1e12;
+
+  private tickScan(start: number, end: number) {
+    const sr = this.sampleRate, s = this.s;
+    const ms = Math.max(1, Math.trunc(sr / 1000)), half = 5 * ms, len = this.len;
+    const h0 = this.hb[0]!, h1 = this.hb[1]!;
+    const E = (a: number, b: number) => this.energy(0, a, b) + this.energy(1, a, b);
+    for (let gi = start; gi < end; gi++) {
+      const i = gi - this.baseIndex;
+      if (i - 26 * ms < 0 || i + 26 * ms > len) continue;
+      const v = Math.max(Math.abs(h0[i]!), Math.abs(h1[i]!));
+      if (v < 1e-3) continue;
+      let isMax = true;
+      for (let k = i - half; k <= i + half; k++) {
+        if (k === i) continue;
+        const o = Math.max(Math.abs(h0[k]!), Math.abs(h1[k]!));
+        if (o > v || (o === v && k < i)) { isMax = false; break; }
+      }
+      if (!isMax || gi - this.lastTickPeak < half) continue;
+      this.lastTickPeak = gi;
+      const tick = E(i - Math.trunc(ms / 2), i + 2 * ms) / (2.5 * ms);
+      const pre = E(i - 25 * ms, i - 3 * ms) / (22 * ms);
+      const post = E(i + 5 * ms, i + 25 * ms) / (20 * ms);
+      const db = 10 * Math.log10(tick / (Math.max(pre, post) + 1e-14));
+      if (db < s.tickMinDb) continue;
+      const w = Math.max(1, Math.trunc(ms / 4)), s0 = i - 5 * ms, s1 = i + 5 * ms;
+      const env: number[] = [];
+      let peak = 0;
+      for (let k = s0; k < s1; k++) {
+        const a = Math.trunc(w / 2);
+        const e = Math.sqrt(E(k - a, k + a + 1) / (w + 1));
+        env.push(e);
+        if (e > peak) peak = e;
+      }
+      const widthMs = env.filter((e) => e > 0.25 * peak).length / ms;
+      const t = gi / sr;
+      this.recentTicks.push(t);
+      if (widthMs <= s.tickMaxMs) this.pendingTicks.push({ t, db, widthMs });
+    }
+    this.flushTicks(this.streamPos / sr - 0.6);
+  }
+
+  private flushTicks(upTo: number) {
+    const s = this.s;
+    const keep: { t: number; db: number; widthMs: number }[] = [];
+    for (const p of this.pendingTicks) {
+      if (p.t > upTo) { keep.push(p); continue; }
+      if (this.recentTicks.some((t) => t !== p.t && Math.abs(t - p.t) < s.tickAloneSec)) continue;
+      const tier: DefectTier = p.db >= s.tickHeavyDb ? "HEAVY" : p.db >= s.tickMediumDb ? "MEDIUM" : "LIGHT";
+      this.add({
+        type: "CLICK",
+        tier,
+        at: p.t,
+        duration: 0,
+        score: p.db,
+        detail: `snap / tick (${p.widthMs.toFixed(1)} ms, ${p.db.toFixed(0)} dB above the music around it)`,
+      }, true);
+    }
+    this.pendingTicks = keep;
+    if (Number.isFinite(upTo)) this.recentTicks = this.recentTicks.filter((t) => t >= upTo - 2);
   }
 
   private lpcSeg: Float64Array | null = null;
