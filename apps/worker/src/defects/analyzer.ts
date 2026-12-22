@@ -10,6 +10,12 @@
  * stereo float samples with push(); finish() returns every defect found.
  */
 
+/**
+ * Detector version, the same number the Suno Defect Detector desktop app shows,
+ * so a song graded here and in the app gets the same result.
+ */
+export const DETECTOR_VERSION = "2.3.0";
+
 export type DefectType = "CLICK" | "SHIMMER" | "RINGING" | "CLIPPING" | "DROPOUT";
 export type DefectTier = "UNHEARD" | "LIGHT" | "MEDIUM" | "HEAVY";
 
@@ -33,6 +39,8 @@ const TIER_ORDER: DefectTier[] = ["UNHEARD", "LIGHT", "MEDIUM", "HEAVY"];
 export const tierRank = (t: DefectTier) => TIER_ORDER.indexOf(t);
 
 export interface DefectSettings {
+  /** Metallic ringing check (off since detector 2.2: not useful) */
+  detectRinging: boolean;
   /** + makes every hearing-based grade pickier, - more relaxed (dB) */
   earOffsetDb: number;
   listenSplAt0dBFS: number;
@@ -63,6 +71,8 @@ export interface DefectSettings {
   dropDb: number;
   dropMinPrevDbfs: number;
   dropMaxSec: number;
+  dropSameSoundDb: number;
+  dropSameSoundZeroDb: number;
   highPassHz: number;
   lowPassHz: number;
   candidateDb: number;
@@ -70,9 +80,21 @@ export interface DefectSettings {
   maxRingMs: number;
   maxWidthMs: number;
   maxLeadIn: number;
+  /** A click must break the waveform: prediction error at the spot vs. around it */
+  clickBreakSnr: number;
+  clickBreakIso: number;
+  /** More high end after than before (dB) = the start of a hit, not a click */
+  clickOnsetDb: number;
+  /** snaps/ticks: dB above the high end before AND after; tier steps; longest; how alone */
+  tickMinDb: number;
+  tickMediumDb: number;
+  tickHeavyDb: number;
+  tickMaxMs: number;
+  tickAloneSec: number;
 }
 
 export const DEFAULT_DEFECT_SETTINGS: DefectSettings = {
+  detectRinging: false,
   earOffsetDb: 0,
   listenSplAt0dBFS: 92,
   maskOffsetDb: -6,
@@ -101,7 +123,9 @@ export const DEFAULT_DEFECT_SETTINGS: DefectSettings = {
   clipHeavy: 256,
   dropDb: 25,
   dropMinPrevDbfs: -40,
-  dropMaxSec: 0.3,
+  dropMaxSec: 0.08,
+  dropSameSoundDb: 5,
+  dropSameSoundZeroDb: 12,
   highPassHz: 3000,
   lowPassHz: 15000,
   candidateDb: 4,
@@ -109,6 +133,14 @@ export const DEFAULT_DEFECT_SETTINGS: DefectSettings = {
   maxRingMs: 1.0,
   maxWidthMs: 0.8,
   maxLeadIn: 0.35,
+  clickBreakSnr: 12,
+  clickBreakIso: 5,
+  clickOnsetDb: 6,
+  tickMinDb: 10,
+  tickMediumDb: 15,
+  tickHeavyDb: 20,
+  tickMaxMs: 3,
+  tickAloneSec: 0.5,
 };
 
 /** Raw score → tier, for the types graded against hearing */
@@ -364,7 +396,7 @@ class SpectralWatcher {
     this.ringPos = (this.ringPos + 1) % this.ring.length;
     this.pos++;
     if (++this.sinceS >= this.hopS && this.pos >= this.nS) { this.sinceS = 0; this.shimmerFrame(); }
-    if (++this.sinceR >= this.hopR && this.pos >= this.nR) { this.sinceR = 0; this.ringFrame(); }
+    if (this.s.detectRinging && ++this.sinceR >= this.hopR && this.pos >= this.nR) { this.sinceR = 0; this.ringFrame(); }
   }
 
   finish() {
@@ -581,6 +613,21 @@ export class DefectAnalyzer {
   private dipStart = 0;
   private dipMin = 0;
   private streamPos = 0;
+  // band levels (low/mid/high) of the last 32 frames, to check the same sound carries on after a gap
+  private dB = [0, 0, 0];
+  private dLp!: Biquad;
+  private dHp!: Biquad;
+  private readonly dBands: Float64Array[] = Array.from({ length: 32 }, () => new Float64Array(3));
+  private dBandN = 0;
+  private dipBefore = new Float64Array(3);
+  private dipDur = 0;
+  private dipDepth = 0;
+  private dipWasZero = false;
+  private postFrames = -1;
+  private readonly postSum = new Float64Array(3);
+  private postFirst = 0;
+  private zeroRun = 0;
+  private zeroStart = 0;
 
   constructor(readonly sampleRate: number, settings: Partial<DefectSettings> = {}) {
     const sr = sampleRate;
@@ -605,15 +652,18 @@ export class DefectAnalyzer {
     this.wInt = Math.trunc((this.s.integrationMs / 1000) * sr);
     this.wCtx = Math.max(this.wBg, this.wGuard + 3 * this.hear.n) + 4;
     this.dLen = Math.max(1, Math.trunc(0.005 * sr));
+    this.dLp = Biquad.lowPass(sr, 300, 0.707);
+    this.dHp = Biquad.highPass(sr, 3000, 0.707);
     this.spec = new SpectralWatcher(sr, this.s, (type, tier, at, duration, score, detail) =>
       this.add({ type, tier, at, duration, score, detail }),
     );
   }
 
-  private add(d: Defect) {
+  private add(d: Defect, graded = false) {
     d.at = Math.round(Math.max(0, d.at) * 1000) / 1000;
     d.duration = Math.round(d.duration * 1000) / 1000;
-    if (d.type === "CLICK" || d.type === "SHIMMER" || d.type === "RINGING") d.score = overHearing(this.s, d.type, d.score);
+    if (graded) d.score = Math.round(d.score * 10) / 10;
+    else if (d.type === "CLICK" || d.type === "SHIMMER" || d.type === "RINGING") d.score = overHearing(this.s, d.type, d.score);
     else d.score = Math.round(d.score);
     this.defects.push(d);
   }
@@ -634,8 +684,17 @@ export class DefectAnalyzer {
       this.spec.push(l, r);
       this.clip(0, l);
       this.clip(1, r);
+      const mono = 0.5 * (l + r), lo = this.dLp.run(mono), hi = this.dHp.run(mono), mid = mono - lo - hi;
       this.dAcc += 0.5 * (l * l + r * r);
-      if (++this.dN === this.dLen) { this.dropFrame(10 * Math.log10(this.dAcc / this.dN + 1e-20)); this.dAcc = 0; this.dN = 0; }
+      this.dB[0] = this.dB[0]! + lo * lo; this.dB[1] = this.dB[1]! + mid * mid; this.dB[2] = this.dB[2]! + hi * hi;
+      // sample-accurate: the sound going dead silent (both sides) in the middle of music
+      if (Math.abs(l) < 0.001 && Math.abs(r) < 0.001) { if (this.zeroRun++ === 0) this.zeroStart = this.streamPos; }
+      else { if (this.zeroRun > 0) this.zeroRunEnded(); this.zeroRun = 0; }
+      if (++this.dN === this.dLen) {
+        const n = this.dN, lg = (v: number) => 10 * Math.log10(v / n + 1e-20);
+        this.dropFrame(lg(this.dAcc), lg(this.dB[0]!), lg(this.dB[1]!), lg(this.dB[2]!));
+        this.dAcc = 0; this.dB = [0, 0, 0]; this.dN = 0;
+      }
       this.streamPos++;
     }
     this.scan(false);
@@ -714,36 +773,19 @@ export class DefectAnalyzer {
         }
         if (!isMax) continue;
         if (gi - this.lastEmit < wNms) continue;
-        // a click is alone: nothing within +-25 ms (outside +-2 ms) nearly as big
-        let side = 0;
-        for (let k = Math.max(0, i - wBg); k < i - wGuard; k++) { const o = Math.abs(h[k]!); if (o > side) side = o; }
-        for (let k = i + wGuard; k < Math.min(len, i + wBg); k++) { const o = Math.abs(h[k]!); if (o > side) side = o; }
-        if (side >= s.maxNeighbour * v) continue;
-        // and over fast: musical transients ring longer
-        let ringEnd = i;
-        const rl = Math.min(len, i + Math.trunc(0.003 * sr));
-        for (let k = i; k < rl; k++) if (Math.abs(h[k]!) > 0.3 * v) ringEnd = k;
-        if (((ringEnd - i) * 1000) / sr >= s.maxRingMs) continue;
-        // burst width on a 0.2 ms RMS envelope, with a clean lead-in
-        const hw = Math.trunc(0.005 * sr), sm = Math.max(1, Math.trunc(0.0002 * sr));
-        const s0 = Math.max(sm, i - hw), s1 = Math.min(len - sm, i + hw);
-        if (s1 - s0 < 8) continue;
-        const env = new Float64Array(s1 - s0);
-        let kmax = 0, emax = 0;
-        for (let k = s0; k < s1; k++) {
-          const e = Math.sqrt(this.energy(c, k - Math.floor(sm / 2), k + Math.floor(sm / 2) + 1) / (sm + 1));
-          env[k - s0] = e;
-          if (e > emax) { emax = e; kmax = k - s0; }
+        // Tuned on 44 real songs with planted clicks (detector 2.2): the old shape tests (alone,
+        // over fast, narrow) threw away real clicks under busy music, so the decision is now:
+        // 1. not the start of a hit: after a hit there is suddenly a lot more high end
+        {
+          const g = Math.trunc(0.001 * sr), w = Math.trunc(0.012 * sr);
+          if (i - g - w >= 0 && i + g + w <= len) {
+            const onsetDb = 10 * Math.log10((this.energy(c, i + g, i + g + w) / w + 1e-14) / (this.energy(c, i - g - w, i - g) / w + 1e-14));
+            if (onsetDb > s.clickOnsetDb) continue;
+          }
         }
-        const bgr = Math.sqrt(bg);
-        const th = Math.max(0.3 * emax, 2 * bgr);
-        let a = kmax, b = kmax;
-        while (a > 0 && env[a]! > th) a--;
-        while (b < env.length - 1 && env[b]! > th) b++;
-        const widthMs = ((b - a) * 1000) / sr;
-        let preMax = 0;
-        for (let k = 0; k < Math.max(1, a - sm); k++) if (env[k]! > preMax) preMax = env[k]!;
-        if (widthMs >= s.maxWidthMs || preMax >= Math.max(s.maxLeadIn * emax, 2.5 * bgr)) continue;
+        // 2. it breaks the waveform: it jumps off what the music before predicts, for a sample or two
+        const brk = this.breaks(c, i);
+        if (brk.snr < s.clickBreakSnr || brk.iso < s.clickBreakIso) continue;
         // how sharp the edge is
         let rb = i;
         while (rb > i - this.wRise && rb > 0 && Math.abs(h[rb]!) > 0.1 * v) rb--;
@@ -762,7 +804,145 @@ export class DefectAnalyzer {
         break;
       }
     }
+    this.tickScan(start, end);
+    if (final) this.flushTicks(Infinity);
     this.nextScan = end;
+  }
+
+  // ---------------------------------------------------------------- snaps / ticks (detector 2.3)
+  // The pops heard in Suno songs "like scissors, a finger snap, a Snapple lid": a bright burst of
+  // 1-3 ms standing far above the high end both BEFORE and AFTER it (a drum hit keeps going; a
+  // snap is gone). Snaps in quick rolls (stutters, glitch hats) are music, so only lone ones count.
+  // Tuned on "I heard a click" captures: 5 of 8 presses, ~2.5 flags per normal song vs 13 on the bad one.
+  private pendingTicks: { t: number; db: number; widthMs: number }[] = [];
+  private recentTicks: number[] = [];
+  private lastTickPeak = -1e12;
+
+  private tickScan(start: number, end: number) {
+    const sr = this.sampleRate, s = this.s;
+    const ms = Math.max(1, Math.trunc(sr / 1000)), half = 5 * ms, len = this.len;
+    const h0 = this.hb[0]!, h1 = this.hb[1]!;
+    const E = (a: number, b: number) => this.energy(0, a, b) + this.energy(1, a, b);
+    for (let gi = start; gi < end; gi++) {
+      const i = gi - this.baseIndex;
+      if (i - 26 * ms < 0 || i + 26 * ms > len) continue;
+      const v = Math.max(Math.abs(h0[i]!), Math.abs(h1[i]!));
+      if (v < 1e-3) continue;
+      let isMax = true;
+      for (let k = i - half; k <= i + half; k++) {
+        if (k === i) continue;
+        const o = Math.max(Math.abs(h0[k]!), Math.abs(h1[k]!));
+        if (o > v || (o === v && k < i)) { isMax = false; break; }
+      }
+      if (!isMax || gi - this.lastTickPeak < half) continue;
+      this.lastTickPeak = gi;
+      const tick = E(i - Math.trunc(ms / 2), i + 2 * ms) / (2.5 * ms);
+      const pre = E(i - 25 * ms, i - 3 * ms) / (22 * ms);
+      const post = E(i + 5 * ms, i + 25 * ms) / (20 * ms);
+      const db = 10 * Math.log10(tick / (Math.max(pre, post) + 1e-14));
+      if (db < s.tickMinDb) continue;
+      const w = Math.max(1, Math.trunc(ms / 4)), s0 = i - 5 * ms, s1 = i + 5 * ms;
+      const env: number[] = [];
+      let peak = 0;
+      for (let k = s0; k < s1; k++) {
+        const a = Math.trunc(w / 2);
+        const e = Math.sqrt(E(k - a, k + a + 1) / (w + 1));
+        env.push(e);
+        if (e > peak) peak = e;
+      }
+      const widthMs = env.filter((e) => e > 0.25 * peak).length / ms;
+      const t = gi / sr;
+      this.recentTicks.push(t);
+      if (widthMs <= s.tickMaxMs) this.pendingTicks.push({ t, db, widthMs });
+    }
+    this.flushTicks(this.streamPos / sr - 0.6);
+  }
+
+  private flushTicks(upTo: number) {
+    const s = this.s;
+    const keep: { t: number; db: number; widthMs: number }[] = [];
+    for (const p of this.pendingTicks) {
+      if (p.t > upTo) { keep.push(p); continue; }
+      if (this.recentTicks.some((t) => t !== p.t && Math.abs(t - p.t) < s.tickAloneSec)) continue;
+      const tier: DefectTier = p.db >= s.tickHeavyDb ? "HEAVY" : p.db >= s.tickMediumDb ? "MEDIUM" : "LIGHT";
+      this.add({
+        type: "CLICK",
+        tier,
+        at: p.t,
+        duration: 0,
+        score: p.db,
+        detail: `snap / tick (${p.widthMs.toFixed(1)} ms, ${p.db.toFixed(0)} dB above the music around it)`,
+      }, true);
+    }
+    this.pendingTicks = keep;
+    if (Number.isFinite(upTo)) this.recentTicks = this.recentTicks.filter((t) => t >= upTo - 2);
+  }
+
+  private lpcSeg: Float64Array | null = null;
+  private lpcRes: Float64Array | null = null;
+  private readonly lpcA = new Float64Array(64);
+  private readonly lpcTmp = new Float64Array(64);
+  private readonly lpcR = new Float64Array(65);
+
+  /**
+   * Linear-prediction test: fit the music just before the spot, predict through it,
+   * and measure whether the prediction error spikes for a few samples only (a click)
+   * or not (a musical sound). snr = error peak vs. its RMS around; iso = vs. its max around.
+   */
+  private breaks(c: number, i: number): { snr: number; iso: number } {
+    const sr = this.sampleRate, order = 32;
+    const ctx = pow2Near(0.021 * sr), look = Math.trunc(0.005 * sr), search = Math.max(4, Math.trunc(0.0005 * sr));
+    if (!this.lpcSeg || this.lpcSeg.length !== ctx) {
+      this.lpcSeg = new Float64Array(ctx);
+      this.lpcRes = new Float64Array(2 * (look + search) + 1);
+    }
+    const seg = this.lpcSeg, res = this.lpcRes!, A = this.lpcA, T = this.lpcTmp, R = this.lpcR;
+    const keep = { snr: 99, iso: 99 }; // too close to the edge to judge: keep it
+    const a0 = i - search - look - ctx, end = i + search + look;
+    if (a0 - order < 0 || end >= this.len) return keep;
+    const x = this.raw[c]!;
+    for (let k = 0; k < ctx; k++) seg[k] = x[a0 + k]! * (0.5 - 0.5 * Math.cos((2 * Math.PI * k) / (ctx - 1)));
+    for (let lag = 0; lag <= order; lag++) {
+      let acc = 0;
+      for (let k = lag; k < ctx; k++) acc += seg[k]! * seg[k - lag]!;
+      R[lag] = acc;
+    }
+    if (R[0]! <= 1e-12) return keep;
+    R[0] = R[0]! * 1.0001;
+    // Levinson-Durbin: x[n] ~ sum a[j] x[n-1-j]
+    let err = R[0]!;
+    A.fill(0);
+    for (let m = 0; m < order; m++) {
+      let acc = R[m + 1]!;
+      for (let j = 0; j < m; j++) acc -= A[j]! * R[m - j]!;
+      const kk = acc / err;
+      for (let j = 0; j < m; j++) T[j] = A[j]! - kk * A[m - 1 - j]!;
+      for (let j = 0; j < m; j++) A[j] = T[j]!;
+      A[m] = kk;
+      err *= 1 - kk * kk;
+      if (err <= 0) return keep;
+    }
+    const s0 = i - search - look;
+    for (let n = 0; n < res.length; n++) {
+      const idx = s0 + n;
+      let pred = 0;
+      for (let j = 0; j < order; j++) pred += A[j]! * x[idx - 1 - j]!;
+      res[n] = x[idx]! - pred;
+    }
+    const centre = search + look;
+    let bestN = centre, best = 0;
+    for (let n = centre - search; n <= centre + search; n++) if (Math.abs(res[n]!) > best) { best = Math.abs(res[n]!); bestN = n; }
+    const guard = Math.max(6, Math.trunc(0.00025 * sr));
+    let sideMax = 0, sideSq = 0, sideN = 0;
+    for (let n = 0; n < res.length; n++) {
+      if (Math.abs(n - bestN) <= guard) continue;
+      const v = Math.abs(res[n]!);
+      if (v > sideMax) sideMax = v;
+      sideSq += v * v;
+      sideN++;
+    }
+    if (sideN === 0) return keep;
+    return { snr: best / (Math.sqrt(sideSq / sideN) + 1e-12), iso: best / (sideMax + 1e-12) };
   }
 
   /** How far the click at buffer index i rises above what the music around it hides */
@@ -819,20 +999,28 @@ export class DefectAnalyzer {
     this.add({ type: "CLIPPING", tier, at: st, duration: Math.max(0, this.clipLast - st), score: n, detail: `${n} squared-off samples (longest run ${this.clipMaxRun})` });
   }
 
-  private dropFrame(db: number) {
+  /**
+   * A real dropout: the sound cuts out in an instant, for a split second, and the SAME
+   * sound carries on afterwards (same balance of lows/mids/highs, no new hit). A stop in
+   * the music fades or ends a phrase and comes back with a new hit or another sound.
+   */
+  private dropFrame(db: number, b0: number, b1: number, b2: number) {
     const fs = this.dLen / this.sampleRate;
-    if (this.dipFrames >= 0) {
+    if (this.postFrames >= 0) {
+      // collecting what comes after the gap
+      if (this.postFrames === 0) this.postFirst = db;
+      this.postSum[0] = this.postSum[0]! + b0; this.postSum[1] = this.postSum[1]! + b1; this.postSum[2] = this.postSum[2]! + b2;
+      this.postFrames++;
+      if (this.postFrames >= 6) { this.judgeDropout(); this.postFrames = -1; }
+    } else if (this.dipFrames >= 0) {
       this.dipFrames++;
       this.dipMin = Math.min(this.dipMin, db);
       if (db > this.dipRef - 12) {
         const dur = (this.dipFrames - 1) * fs;
-        const depth = Math.min(90, this.dipRef - this.dipMin);
-        if (db - this.dipMin > 15) {
-          // came back suddenly
-          let tier: DefectTier = dur >= 0.05 ? "HEAVY" : dur >= 0.01 ? "MEDIUM" : "LIGHT";
-          if (this.dipRef < -30 && tier !== "LIGHT") tier = TIER_ORDER[tierRank(tier) - 1]!;
-          const ms = Math.round(dur * 1000);
-          this.add({ type: "DROPOUT", tier, at: this.dipStart, duration: dur, score: depth, detail: `sound cut out for ${ms} ms (${this.dipMin < -90 ? "dead silence" : `${Math.round(depth)} dB down`})` });
+        if (db - this.dipMin > 15 && dur <= this.s.dropMaxSec) {
+          // came back suddenly: check what follows
+          this.dipDur = dur; this.dipDepth = Math.min(90, this.dipRef - this.dipMin); this.dipWasZero = false;
+          this.postFrames = 1; this.postFirst = db; this.postSum[0] = b0; this.postSum[1] = b1; this.postSum[2] = b2;
         }
         this.dipFrames = -1;
       } else if (this.dipFrames * fs > this.s.dropMaxSec) this.dipFrames = -1; // a real stop in the music
@@ -841,14 +1029,62 @@ export class DefectAnalyzer {
       for (let k = 0; k < 4; k++) prevAvg += this.dHist[k]!;
       prevAvg /= 4;
       const last = this.dHist[(this.dHistN - 1) % 4]!;
-      if (last > this.s.dropMinPrevDbfs && last > prevAvg - 6 && db < last - this.s.dropDb) {
-        this.dipFrames = 1;
-        this.dipRef = last;
-        this.dipMin = db;
+      // a steady level, then gone within one 5 ms frame
+      if (last > this.s.dropMinPrevDbfs && Math.abs(last - prevAvg) < 4 && db < last - this.s.dropDb) {
+        this.dipFrames = 1; this.dipRef = last; this.dipMin = db;
         this.dipStart = (this.streamPos - this.dLen) / this.sampleRate;
+        this.dipBefore = new Float64Array(3);
+        let n = 0;
+        for (let k = 2; k <= 7 && k <= this.dBandN; k++) {
+          const f = this.dBands[(this.dBandN - k) % 32]!;
+          for (let q = 0; q < 3; q++) this.dipBefore[q] = this.dipBefore[q]! + f[q]!;
+          n++;
+        }
+        if (n === 0) this.dipFrames = -1;
+        else for (let q = 0; q < 3; q++) this.dipBefore[q] = this.dipBefore[q]! / n;
       }
     }
     this.dHist[this.dHistN % 4] = db;
     this.dHistN++;
+    const cur = this.dBands[this.dBandN % 32]!;
+    cur[0] = b0; cur[1] = b1; cur[2] = b2;
+    this.dBandN++;
+  }
+
+  /** A dead-silent run just ended: between 1 and 80 ms inside loud music it may be a dropout */
+  private zeroRunEnded() {
+    const dur = this.zeroRun / this.sampleRate;
+    if (dur < 0.001 || dur > this.s.dropMaxSec || this.postFrames >= 0) return;
+    const framesBack = Math.ceil((this.streamPos - this.zeroStart) / this.dLen) + 1;
+    if (this.dBandN < framesBack + 4 || framesBack + 4 > 32) return;
+    const before = new Float64Array(3);
+    let lv = 0;
+    for (let k = framesBack; k < framesBack + 4; k++) {
+      const f = this.dBands[(this.dBandN - 1 - k + 3200) % 32]!;
+      for (let q = 0; q < 3; q++) before[q] = before[q]! + f[q]!;
+      lv += 10 * Math.log10(10 ** (f[0]! / 10) + 10 ** (f[1]! / 10) + 10 ** (f[2]! / 10));
+    }
+    for (let q = 0; q < 3; q++) before[q] = before[q]! / 4;
+    lv /= 4;
+    if (lv < this.s.dropMinPrevDbfs) return; // it was already quiet
+    this.dipBefore = before; this.dipRef = lv; this.dipMin = -120; this.dipDur = dur; this.dipDepth = 90;
+    this.dipStart = this.zeroStart / this.sampleRate; this.dipFrames = -1; this.dipWasZero = true;
+    this.postFrames = 0; this.postSum.fill(0);
+  }
+
+  private judgeDropout() {
+    let diff = 0;
+    for (let q = 0; q < 3; q++) diff = Math.max(diff, Math.abs(this.postSum[q]! / 6 - this.dipBefore[q]!));
+    // dead-silent gaps never happen by themselves mid-music, so they get more leeway than dips
+    const sameSound = diff <= (this.dipWasZero ? this.s.dropSameSoundZeroDb : this.s.dropSameSoundDb);
+    const newHit = this.postFirst > this.dipRef + 3; // comes back louder than it left: a new hit
+    if (!sameSound || newHit) return;
+    let tier: DefectTier = this.dipDur >= 0.03 ? "HEAVY" : this.dipDur >= 0.01 ? "MEDIUM" : "LIGHT";
+    if (this.dipRef < -30 && tier !== "LIGHT") tier = TIER_ORDER[tierRank(tier) - 1]!;
+    const ms = Math.round(this.dipDur * 1000);
+    this.add({
+      type: "DROPOUT", tier, at: this.dipStart, duration: this.dipDur, score: this.dipDepth,
+      detail: `sound cut out for ${ms} ms mid-note (${this.dipMin < -90 ? "dead silence" : `${Math.round(this.dipDepth)} dB down`})`,
+    });
   }
 }

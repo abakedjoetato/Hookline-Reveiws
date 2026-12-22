@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DefectAnalyzer } from "../../defects/analyzer";
+import { DefectAnalyzer, DETECTOR_VERSION } from "../../defects/analyzer";
 import { summarize } from "../../defects/summary";
 import { SoundCheckScanner } from "../../defects/sound-check";
 
@@ -75,6 +75,38 @@ describe("sound check analyser", () => {
     expect(d).toHaveLength(1);
     expect(d[0]!.tier).toBe("HEAVY");
     expect(Math.abs(d[0]!.at - 5)).toBeLessThan(0.02);
+  });
+
+  it("doesn't call a musical stop a dropout (the music comes back with something new)", () => {
+    const s = song(12);
+    // 60 ms of silence, then a new, louder sound: a stop and a new hit
+    const at = Math.round(5 * SR) * 2;
+    s.fill(0, at, at + Math.round(0.06 * SR) * 2);
+    for (let i = at + Math.round(0.06 * SR) * 2; i < s.length; i++) s[i] = s[i]! * 3 + (i % 2 === 0 ? 0.05 : -0.05) * Math.sin(i * 0.9);
+    expect(analyse(s).filter((x) => x.type === "DROPOUT")).toEqual([]);
+  });
+
+  it("catches a lone snap (scissors / finger-snap pop) but not a roll of them", () => {
+    const burst = (x: Float32Array, at: number) => {
+      const i0 = Math.round(at * SR);
+      for (let k = 0; k < 48; k++) {
+        const v = 0.25 * Math.exp(-k / 12) * (k % 2 ? 1 : -1); // ~1 ms bright crackle
+        x[(i0 + k) * 2]! += v;
+        x[(i0 + k) * 2 + 1]! += v;
+      }
+    };
+    const lone = song(6);
+    burst(lone, 3);
+    const snaps = analyse(lone).filter((d) => d.type === "CLICK" && d.detail.startsWith("snap"));
+    expect(snaps.length).toBe(1);
+    expect(Math.abs(snaps[0]!.at - 3)).toBeLessThan(0.01);
+    const roll = song(6, 7);
+    for (let t = 2; t < 3; t += 0.1) burst(roll, t);
+    expect(analyse(roll).filter((d) => d.detail.startsWith("snap")).length).toBe(0);
+  });
+
+  it("stamps the detector version on the summary", () => {
+    expect(summarize([], 10).detectorVersion).toBe(DETECTOR_VERSION);
   });
 
   it("catches squared-off clipping", () => {

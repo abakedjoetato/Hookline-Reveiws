@@ -429,6 +429,8 @@ export interface SoundCheckSummary {
   verdict: "CLEAN" | "MINOR" | "NOTICEABLE" | "HEAVY";
   /** Heavy defects, as automatic markers (at most 25) */
   marks: SoundCheckMark[];
+  /** Detector version that graded it, e.g. "2.3.0" (same number as the desktop app) */
+  detectorVersion?: string;
 }
 
 /**
