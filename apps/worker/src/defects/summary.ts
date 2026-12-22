@@ -1,8 +1,8 @@
 import type { SoundCheckMark, SoundCheckSummary, SoundDefectType } from "@platform/types";
-import type { Defect } from "./analyzer";
+import { DETECTOR_VERSION, type Defect } from "./analyzer";
 
 /** Bump when grading changes, so songs get checked again */
-export const SOUND_CHECK_DETECTOR_VERSION = 1;
+export const SOUND_CHECK_DETECTOR_VERSION = 2;
 export const MAX_MARKS = 25;
 /** Heavy defects closer than this become one marker */
 const SAME_SPOT_SECONDS = 0.75;
@@ -89,5 +89,6 @@ export function summarize(defects: Defect[], durationSeconds: number): SoundChec
     shimmerLevel,
     verdict,
     marks: kept,
+    detectorVersion: DETECTOR_VERSION,
   };
 }

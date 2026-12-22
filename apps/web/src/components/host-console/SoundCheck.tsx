@@ -27,11 +27,11 @@ const VERDICT: Record<SoundCheckSummary["verdict"], { label: string; tint: strin
     tint: "bg-emerald-500/15 text-emerald-200 border-emerald-500/40",
   },
   MINOR: {
-    label: "Minor defects",
+    label: "Minor",
     tint: "bg-yellow-500/15 text-yellow-100 border-yellow-500/40",
   },
   NOTICEABLE: {
-    label: "Noticeable defects",
+    label: "Minor defects",
     tint: "bg-amber-500/15 text-amber-200 border-amber-500/40",
   },
   HEAVY: {
@@ -67,7 +67,7 @@ function badgeTitle(info: SoundCheckInfo) {
       return line ? `${TYPE_NAMES[t][1]}: ${line}` : "";
     })
     .filter(Boolean);
-  return `Sound check: ${VERDICT[s.verdict].label}${heard.length ? `. ${heard.join("; ")}` : ""}. Only you can see this.`;
+  return `Sound check${s.detectorVersion ? ` v${s.detectorVersion}` : ""}: ${VERDICT[s.verdict].label}${heard.length ? `. ${heard.join("; ")}` : ""}. Only you can see this.`;
 }
 
 /**
@@ -96,7 +96,7 @@ export function SoundCheckBadge({ info, small = false }: { info?: SoundCheckInfo
       title={badgeTitle(info)}
     >
       <AudioWaveform className="h-3 w-3" />
-      {s.verdict === "HEAVY" ? `${heavy} heavy` : v.label.replace(" defects", "")}
+      {s.verdict === "HEAVY" ? `${heavy} heavy` : v.label}
       {s.shimmerLevel === "MEDIUM" || s.shimmerLevel === "HEAVY" ? " · shimmer" : ""}
     </span>
   );
@@ -139,6 +139,9 @@ export function SoundCheckPanel({
       <header className="flex items-center gap-2 flex-wrap">
         <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
           <AudioWaveform className="h-3.5 w-3.5" /> Sound check
+          {s.detectorVersion && (
+            <span className="font-mono normal-case tracking-normal text-zinc-500">v{s.detectorVersion}</span>
+          )}
         </span>
         <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border ${v.tint}`}>{v.label}</span>
         <span className="text-[11px] text-zinc-500" title="Defects the music around them hides from the ear">

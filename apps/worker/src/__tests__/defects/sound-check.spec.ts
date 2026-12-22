@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DefectAnalyzer } from "../../defects/analyzer";
+import { DefectAnalyzer, DETECTOR_VERSION } from "../../defects/analyzer";
 import { summarize } from "../../defects/summary";
 import { SoundCheckScanner } from "../../defects/sound-check";
 
@@ -75,6 +75,19 @@ describe("sound check analyser", () => {
     expect(d).toHaveLength(1);
     expect(d[0]!.tier).toBe("HEAVY");
     expect(Math.abs(d[0]!.at - 5)).toBeLessThan(0.02);
+  });
+
+  it("doesn't call a musical stop a dropout (the music comes back with something new)", () => {
+    const s = song(12);
+    // 60 ms of silence, then a new, louder sound: a stop and a new hit
+    const at = Math.round(5 * SR) * 2;
+    s.fill(0, at, at + Math.round(0.06 * SR) * 2);
+    for (let i = at + Math.round(0.06 * SR) * 2; i < s.length; i++) s[i] = s[i]! * 3 + (i % 2 === 0 ? 0.05 : -0.05) * Math.sin(i * 0.9);
+    expect(analyse(s).filter((x) => x.type === "DROPOUT")).toEqual([]);
+  });
+
+  it("stamps the detector version on the summary", () => {
+    expect(summarize([], 10).detectorVersion).toBe(DETECTOR_VERSION);
   });
 
   it("catches squared-off clipping", () => {
