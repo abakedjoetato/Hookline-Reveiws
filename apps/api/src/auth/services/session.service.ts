@@ -80,7 +80,7 @@ export class SessionService {
 
   async validateSessionWithId(
     rawToken: string,
-  ): Promise<{ user: AuthenticatedUser; sessionId: string }> {
+  ): Promise<{ user: AuthenticatedUser; sessionId: string; renewCookieSeconds?: number }> {
     const tokenHash = hashToken(rawToken);
 
     const session = await this.sessionRepository.findByTokenHash(tokenHash);
@@ -111,6 +111,14 @@ export class SessionService {
     );
     this.sessionRepository.updateLastSeen(session.id, nextIdle).catch(() => {});
 
+    // The browser keeps the sign-in cookie for a fixed time from when it was
+    // last sent. Send it again (at most about once an hour) so someone active
+    // all week isn't signed out 7 days after signing in, mid-live.
+    const renewed = nextIdle.getTime() - session.idleExpiresAt.getTime() > 60 * 60 * 1000;
+    const renewCookieSeconds = renewed
+      ? Math.max(0, Math.floor((nextIdle.getTime() - now.getTime()) / 1000))
+      : undefined;
+
     // Resolve permissions once per request
     const roles = user.roleAssignments.map((r: any) => r.role as Role);
     const overrides = user.permissionAssignments.map((p: any) => ({
@@ -122,6 +130,7 @@ export class SessionService {
 
     return {
       sessionId: session.id,
+      renewCookieSeconds,
       user: {
         id: user.id,
         email: user.email,

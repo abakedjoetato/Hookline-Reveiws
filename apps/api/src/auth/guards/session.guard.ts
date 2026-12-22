@@ -44,9 +44,17 @@ export class SessionGuard implements CanActivate {
 
     try {
       // validateSession also resolves and attaches roles and effective permissions!
-      const { user, sessionId } = await this.sessionService.validateSessionWithId(rawToken);
+      const { user, sessionId, renewCookieSeconds } =
+        await this.sessionService.validateSessionWithId(rawToken);
       (request as any).user = user;
       (request as any).sessionId = sessionId;
+      if (renewCookieSeconds) {
+        // Sign-in/out handlers run after this and replace the header if needed
+        context
+          .switchToHttp()
+          .getResponse()
+          .setHeader("Set-Cookie", this.cookieService.createSessionCookie(rawToken, renewCookieSeconds));
+      }
       return true;
     } catch (error) {
       if (isOptional) {
