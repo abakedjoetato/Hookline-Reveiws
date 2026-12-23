@@ -809,19 +809,6 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
             onGoLive={() => setShowGoLive(true)}
             preview={preview}
             onClosePreview={() => setPreview(null)}
-            evenVolumeSettings={station.hostSettings?.evenVolume}
-            onEvenVolumeChange={(patch) => {
-              const before = station;
-              const current = station.hostSettings?.evenVolume;
-              if (!station.hostSettings || !current) return;
-              // Applies at once; saved for the station so it follows the host to any device
-              const next = { ...current, ...patch };
-              onStationChange({ ...station, hostSettings: { ...station.hostSettings, evenVolume: next } });
-              api.host
-                .updateStation({ evenVolume: next })
-                .then(onStationChange)
-                .catch(() => onStationChange(before));
-            }}
           />
           </LiveModule>
         </div>
