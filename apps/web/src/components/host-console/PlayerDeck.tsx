@@ -170,6 +170,13 @@ export function PlayerDeck({
   const gainRef = React.useRef<GainNode | null>(null);
   const corsOkRef = React.useRef(true);
   const [processing, setProcessing] = React.useState(false);
+  // When a file won't play through the audio processing, the player swaps in a
+  // fresh audio element that plays it plainly (no even-volume boost) instead
+  const [plainAudio, setPlainAudio] = React.useState(false);
+  const [audioGen, setAudioGen] = React.useState(0);
+  const recoverRef = React.useRef<{ key: string | null; step: number }>({ key: null, step: 0 });
+  const playAfterRecoverRef = React.useRef(false);
+  const pendingSeekRef = React.useRef(0);
   const [fadeOn, setFadeOn] = React.useState(false);
   const [timedSeconds, setTimedSeconds] = React.useState(0);
   const [timeUp, setTimeUp] = React.useState(false);
@@ -244,7 +251,9 @@ export function PlayerDeck({
     const audio = audioRef.current;
     if (!audio) return;
     if (loadedKeyRef.current === media.key && audio.src) return;
+    const sameSong = loadedKeyRef.current === media.key || recoverRef.current.key === media.key;
     loadedKeyRef.current = media.key;
+    if (!sameSong) recoverRef.current = { key: media.key, step: 0 };
     timedFromRef.current = null;
     setTimeUp(false);
     fadeRef.current = 1;
@@ -259,7 +268,7 @@ export function PlayerDeck({
       audio.load();
       setIsPlaying(false);
     }
-  }, [media.key, media.audioUrl]);
+  }, [media.key, media.audioUrl, audioGen]);
 
   React.useEffect(() => {
     const audio = audioRef.current;
@@ -269,7 +278,7 @@ export function PlayerDeck({
     const ctx = ctxRef.current;
     if (gainRef.current && ctx) gainRef.current.gain.setTargetAtTime(dbToGain(evenDb), ctx.currentTime, 0.05);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [volume, muted, evenDb, processing]);
+  }, [volume, muted, evenDb, processing, audioGen]);
 
   const onEndedRef = React.useRef<() => void>(() => {});
   onEndedRef.current = () => {
@@ -350,6 +359,48 @@ export function PlayerDeck({
     });
   };
 
+  /**
+   * A file that won't load or play: first try a fresh link (the old one may
+   * have expired), then play it plainly on a new audio element, outside the
+   * audio processing, which some files and browsers refuse. Returns false
+   * once there's nothing left to try.
+   */
+  const recover = (playAfter: boolean): boolean => {
+    const audio = audioRef.current;
+    if (!audio || !media.audioUrl) return false;
+    if (recoverRef.current.key !== media.key) recoverRef.current = { key: media.key, step: 0 };
+    const r = recoverRef.current;
+    const resumeAt = audio.currentTime || 0;
+    if (r.step === 0) {
+      r.step = 1;
+      const fresh = track && !track.externalUrl ? track.audioUrl ?? null : null;
+      if (fresh && fresh !== media.audioUrl) {
+        playAfterRecoverRef.current = playAfter;
+        pendingSeekRef.current = resumeAt;
+        loadedKeyRef.current = null;
+        setMedia((m) => ({ ...m, audioUrl: fresh }));
+        return true;
+      }
+    }
+    if (r.step === 1) {
+      r.step = 2;
+      if (plainAudio) return false;
+      // Leave the audio processing on this page and play plainly
+      corsOkRef.current = false;
+      gainRef.current = null;
+      void ctxRef.current?.close().catch(() => {});
+      ctxRef.current = null;
+      setProcessing(false);
+      setPlainAudio(true);
+      playAfterRecoverRef.current = playAfter;
+      pendingSeekRef.current = resumeAt;
+      loadedKeyRef.current = null;
+      setAudioGen((g) => g + 1);
+      return true;
+    }
+    return false;
+  };
+
   const togglePlay = async () => {
     const audio = audioRef.current;
     if (!audio || !media.audioUrl) return;
@@ -365,8 +416,14 @@ export function PlayerDeck({
         await audio.play();
         if (fadeOn) fadeTo(1);
         setPlayError(null);
-      } catch {
-        setPlayError("The browser blocked playback. Press play again.");
+      } catch (err) {
+        const name = (err as { name?: string })?.name;
+        // Blocked by the browser's autoplay rules: a press of play fixes it
+        if (name === "NotAllowedError") setPlayError("The browser blocked playback. Press play again.");
+        // The file itself wouldn't play: try a fresh link, then plain playback
+        else if (name !== "AbortError" && !recover(true)) {
+          setPlayError("This song's file couldn't be played. Try reloading the page.");
+        }
       }
     } else {
       pauseNow(fadeOn);
@@ -477,10 +534,25 @@ export function PlayerDeck({
     <section className="flex flex-col min-h-0 h-full" aria-label="Player">
       {/* Persistent audio element: never conditionally rendered */}
       <audio
+        key={audioGen}
         ref={audioRef}
         preload="auto"
         // Lets the browser process the audio (even volume can turn quiet songs up)
-        crossOrigin="anonymous"
+        crossOrigin={plainAudio ? undefined : "anonymous"}
+        onCanPlay={(e) => {
+          const audio = e.currentTarget;
+          if (pendingSeekRef.current > 0) {
+            audio.currentTime = pendingSeekRef.current;
+            pendingSeekRef.current = 0;
+          }
+          if (playAfterRecoverRef.current) {
+            playAfterRecoverRef.current = false;
+            audio.volume = baseVolume();
+            audio.muted = muted;
+            setPlayError(null);
+            audio.play().catch(() => setPlayError("Press play to start this song."));
+          }
+        }}
         onPlay={() => {
           setIsPlaying(true);
           // Started some other way (e.g. a keyboard media key): wake the audio processing too
@@ -501,7 +573,9 @@ export function PlayerDeck({
             audio.load();
             return;
           }
-          if (media.audioUrl) setPlayError("This audio file couldn't be loaded.");
+          if (media.audioUrl && !recover(isPlaying || playAfterRecoverRef.current)) {
+            setPlayError("This song's file couldn't be played. Try reloading the page.");
+          }
         }}
         className="hidden"
       />
