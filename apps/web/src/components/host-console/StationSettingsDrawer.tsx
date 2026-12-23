@@ -365,56 +365,6 @@ function SettingsForm({
               label="Take songs without an account"
               hint="People can send a song link to your free line with just their name and email, after a quick human check. No uploads and no paid priority for guests. Your per-person limits apply to each email, and guests show as (guest) in your queue."
             />
-            <fieldset className="space-y-3 rounded-xl border border-zinc-800 p-4">
-              <legend className="px-1 text-sm font-bold text-zinc-100">Even volume</legend>
-              <Toggle
-                checked={form.evenVolume.enabled}
-                onChange={(v) => set("evenVolume", { ...form.evenVolume, enabled: v })}
-                label="Even out song volume in your player"
-                hint="Every uploaded song is measured, and your player brings it to the same loudness so a quiet demo and a loud master sound about the same on stream. Songs played from YouTube or SoundCloud play as they are. You can also switch this from the Even button in your player."
-              />
-              {form.evenVolume.enabled && (
-                <>
-                  <div role="radiogroup" aria-label="Even volume level" className="space-y-1.5">
-                    <p className="text-sm font-medium text-zinc-200">Level</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          ["QUIET", "Quiet", "-18 LUFS"],
-                          ["NORMAL", "Normal", "-16 LUFS"],
-                          ["LOUD", "Loud", "-14 LUFS"],
-                        ] as const
-                      ).map(([value, name, lufs]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          role="radio"
-                          aria-checked={form.evenVolume.level === value}
-                          onClick={() => set("evenVolume", { ...form.evenVolume, level: value })}
-                          className={`rounded-lg border px-3 py-2 text-left ${
-                            form.evenVolume.level === value
-                              ? "border-violet-500 bg-violet-500/15 text-violet-100"
-                              : "border-zinc-700 text-zinc-300 hover:border-zinc-500"
-                          }`}
-                        >
-                          <span className="block text-sm font-semibold">{name}</span>
-                          <span className="block text-[11px] text-zinc-400">{lufs}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-xs text-zinc-400">
-                      How loud songs are brought to. Normal suits most streams; Loud is close to Spotify and YouTube.
-                    </p>
-                  </div>
-                  <Toggle
-                    checked={form.evenVolume.boostQuiet}
-                    onChange={(v) => set("evenVolume", { ...form.evenVolume, boostQuiet: v })}
-                    label="Turn quiet songs up too"
-                    hint="Quiet songs are raised to the level (at most 12 dB), with a limiter so they never clip. Off: only loud songs are turned down."
-                  />
-                </>
-              )}
-            </fieldset>
             <ControlKeysPanel />
           </div>
         </>
