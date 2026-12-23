@@ -11,16 +11,32 @@ import { AlertTriangle, RotateCw } from "lucide-react";
  */
 export class LiveModule extends React.Component<
   { name: string; children: React.ReactNode },
-  { failed: boolean; attempt: number }
+  { failed: boolean; attempt: number; detail: string; autoTries: number[] }
 > {
-  state = { failed: false, attempt: 0 };
+  state = { failed: false, attempt: 0, detail: "", autoTries: [] as number[] };
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown) {
+    const e = error as { name?: string; message?: string } | null;
+    return { failed: true, detail: `${e?.name ?? "Error"}: ${e?.message ?? String(error)}`.slice(0, 300) };
   }
 
   componentDidCatch(error: unknown) {
     console.error(`Host console: the ${this.props.name} stopped`, error);
+    // Bring it back by itself, up to twice a minute, so a one-off hiccup
+    // doesn't need a press mid-show
+    const now = Date.now();
+    const recent = this.state.autoTries.filter((t) => now - t < 60_000);
+    if (recent.length < 2) {
+      if (this.retryTimer) clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => {
+        this.setState((s) => ({ failed: false, attempt: s.attempt + 1, autoTries: [...recent, Date.now()] }));
+      }, 1500);
+    }
+  }
+
+  componentWillUnmount() {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
   }
 
   render() {
@@ -40,6 +56,11 @@ export class LiveModule extends React.Component<
         >
           <RotateCw className="h-3.5 w-3.5" /> Reload the {this.props.name}
         </button>
+        {this.state.detail && (
+          <p className="max-w-sm break-words font-mono text-[10px] text-zinc-500 select-all" title="Send this to support">
+            {this.state.detail}
+          </p>
+        )}
       </div>
     );
   }
