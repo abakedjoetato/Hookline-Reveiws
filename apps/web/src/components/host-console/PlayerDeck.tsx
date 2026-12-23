@@ -565,6 +565,9 @@ export function PlayerDeck({
                   )}
                   <ArtistLinkChip url={track.spotifyUrl} artistName={track.artistName} size="xs" />
                   <AiFlagBadge flag={aiFlag} />
+                  {aiFlag && aiFlag !== "LINK" && (
+                    <span className="text-[10px] text-zinc-500">Automatic check, can make mistakes</span>
+                  )}
                 </div>
                 {artistNote && (
                   <figure className="mx-auto mt-3 max-w-md rounded-xl border border-violet-500/25 bg-violet-500/[0.07] px-4 py-2.5 text-left">

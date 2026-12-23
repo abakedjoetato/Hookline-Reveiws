@@ -351,7 +351,7 @@ function SettingsForm({
               checked={form.showAiFlags}
               onChange={(v) => set("showAiFlags", v)}
               label="Show AI music flags"
-              hint="Each uploaded song is checked once and marked Human, AI Generated, AI Vocal or AI Instrumental in your queue, history and player. Only you see these. Songs sent as links aren't checked and show a blue Link tag."
+              hint="Each uploaded song is checked once and marked Human, AI Generated, AI Vocal or AI Instrumental in your queue, history and player. Only you see these. Songs sent as links aren't checked and show a blue Link tag. The check is automatic and not perfect: it can make mistakes, so treat a flag as a hint, not proof."
             />
             <Toggle
               checked={form.songAlerts}

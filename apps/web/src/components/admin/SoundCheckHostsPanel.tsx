@@ -61,7 +61,8 @@ export function SoundCheckHostsPanel() {
           <p className="text-xs text-zinc-400 max-w-xl">
             Scans the songs waiting in a host&apos;s lives for defects a listener can actually hear: clicks, AI vocal
             shimmer, metallic rings, clipping and dropouts. Heavy ones are marked on the host&apos;s player with a note
-            saying why, and each song shows its stats. Only the host sees it. Turn it on per host below.
+            saying why, and each song shows its stats. Only the host sees it. It&apos;s automatic and not perfect, so it
+            can miss defects or mark ones that aren&apos;t there. Turn it on per host below.
           </p>
         </div>
         <div className="flex items-center gap-3">
