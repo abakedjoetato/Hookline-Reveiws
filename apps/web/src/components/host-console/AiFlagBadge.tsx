@@ -31,7 +31,7 @@ export function AiFlagBadge({ flag, small = false }: { flag?: HostQueueEntry["ai
       title={
         flag === "LINK"
           ? "Sent as a link, so it isn't checked for AI music. Only you can see this."
-          : `AI music check: ${label}. Only you can see this.`
+          : `AI music check: ${label}. The check is automatic and not perfect, so it can get a song wrong. Only you can see this.`
       }
     >
       {label}

@@ -67,7 +67,7 @@ function badgeTitle(info: SoundCheckInfo) {
       return line ? `${TYPE_NAMES[t][1]}: ${line}` : "";
     })
     .filter(Boolean);
-  return `Sound check${s.detectorVersion ? ` v${s.detectorVersion}` : ""}: ${VERDICT[s.verdict].label}${heard.length ? `. ${heard.join("; ")}` : ""}. Only you can see this.`;
+  return `Sound check${s.detectorVersion ? ` v${s.detectorVersion}` : ""}: ${VERDICT[s.verdict].label}${heard.length ? `. ${heard.join("; ")}` : ""}. Automatic and not perfect, so it can make mistakes. Only you can see this.`;
 }
 
 /**
@@ -207,7 +207,9 @@ export function SoundCheckPanel({
         </div>
       )}
       <p className="text-[11px] text-zinc-500">
-        Graded by what a listener can actually hear over the music (masking), not raw levels. Only you can see this.
+        Graded by what a listener can actually hear over the music (masking), not raw levels. Sound check is automatic
+        and not perfect: it can miss a defect or mark one that isn&apos;t there, so trust your ears. Only you can see
+        this.
       </p>
     </section>
   );
