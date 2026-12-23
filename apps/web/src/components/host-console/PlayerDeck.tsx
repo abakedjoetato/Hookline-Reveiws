@@ -246,6 +246,14 @@ export function PlayerDeck({
     });
   }, [entryId, track, media.key, media.audioUrl, media.artworkUrl]);
 
+  const loadTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(
+    () => () => {
+      if (loadTimer.current) clearTimeout(loadTimer.current);
+      if (engineTimer.current) clearTimeout(engineTimer.current);
+    },
+    [],
+  );
   // Point the audio element at the new source only when the track changes
   React.useEffect(() => {
     const audio = audioRef.current;
@@ -260,9 +268,18 @@ export function PlayerDeck({
     setPosition(0);
     setDuration(0);
     setPlayError(null);
+    if (loadTimer.current) clearTimeout(loadTimer.current);
     if (media.audioUrl) {
       audio.src = media.audioUrl;
       audio.load();
+      // Still nothing after 12 seconds: try a fresh link, then plain playback
+      loadTimer.current = setTimeout(() => {
+        loadTimer.current = null;
+        const a = audioRef.current;
+        if (a && a.readyState < 1 && !recoverFnRef.current(false)) {
+          setPlayError("This song's file isn't loading. Try reloading the page.");
+        }
+      }, 12_000);
     } else {
       audio.removeAttribute("src");
       audio.load();
@@ -296,7 +313,10 @@ export function PlayerDeck({
   /** Sets up the audio processing (needs a tap or click to start) */
   const startProcessing = () => {
     const audio = audioRef.current;
-    if (!audio || !corsOkRef.current) return;
+    if (!audio || !corsOkRef.current || plainAudio) return;
+    // Turning a song down needs no audio engine. Only start it for a song that
+    // needs turning up, so ordinary playback never depends on it.
+    if (!ctxRef.current && evenDb <= 0.5) return;
     try {
       if (!ctxRef.current) {
         const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -315,6 +335,11 @@ export function PlayerDeck({
         gain.gain.value = dbToGain(evenDb);
         ctxRef.current = ctx;
         gainRef.current = gain;
+        // If the engine stops (another app takes the sound device, the PC sleeps...)
+        // while a song plays, check it and drop to plain playback if it stays stopped
+        ctx.onstatechange = () => {
+          if (ctx.state !== "running" && audioRef.current && !audioRef.current.paused) checkEngineRef.current();
+        };
         setProcessing(true);
       }
       if (ctxRef.current.state === "suspended") void ctxRef.current.resume();
@@ -400,6 +425,37 @@ export function PlayerDeck({
     }
     return false;
   };
+
+  /** Leaves the audio engine and plays this song plainly from where it is */
+  const goPlain = () => {
+    if (plainAudio) return;
+    recoverRef.current = { key: media.key, step: 1 };
+    recover(true);
+  };
+  /**
+   * While a song plays through the audio engine, the engine must be running,
+   * or the song plays silently. Give it a moment to start; if it doesn't,
+   * play plainly instead (loud songs are still turned down).
+   */
+  const checkEngine = () => {
+    const ctx = ctxRef.current;
+    if (!ctx || plainAudio) return;
+    if (ctx.state === "running") return;
+    void ctx.resume().catch(() => {});
+    if (engineTimer.current) clearTimeout(engineTimer.current);
+    engineTimer.current = setTimeout(() => {
+      engineTimer.current = null;
+      const audio = audioRef.current;
+      if (ctxRef.current && ctxRef.current.state !== "running" && audio && !audio.paused) goPlainRef.current();
+    }, 800);
+  };
+  const engineTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const checkEngineRef = React.useRef(checkEngine);
+  checkEngineRef.current = checkEngine;
+  const goPlainRef = React.useRef(goPlain);
+  goPlainRef.current = goPlain;
+  const recoverFnRef = React.useRef(recover);
+  recoverFnRef.current = recover;
 
   const togglePlay = async () => {
     const audio = audioRef.current;
@@ -555,12 +611,16 @@ export function PlayerDeck({
         }}
         onPlay={() => {
           setIsPlaying(true);
-          // Started some other way (e.g. a keyboard media key): wake the audio processing too
-          if (ctxRef.current?.state === "suspended") void ctxRef.current.resume();
+          // However it started (button, autoload, media key): the engine must be running
+          checkEngineRef.current();
         }}
         onPause={() => setIsPlaying(false)}
         onTimeUpdate={(e) => onTime(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onLoadedMetadata={(e) => {
+          if (loadTimer.current) clearTimeout(loadTimer.current);
+          loadTimer.current = null;
+          setDuration(e.currentTarget.duration || 0);
+        }}
         onEnded={() => onEndedRef.current()}
         onError={(e) => {
           const audio = e.currentTarget;
