@@ -456,7 +456,7 @@ export function QueuePanel({
             }}
             className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-amber-500/15 border border-amber-500/40 text-xs font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
           >
-            <SkipForward className="h-3.5 w-3.5" /> Skip
+            <SkipForward className="h-3.5 w-3.5" /> Send to History
           </button>
           <button
             type="button"
@@ -605,7 +605,7 @@ function QueueRow({
     ...(!offline
       ? [{ label: "Mark played", hint: "Send to history as played", icon: <CheckCircle2 className="h-3.5 w-3.5" />, onSelect: () => onAction("complete", entry) }]
       : []),
-    { label: "Skip", hint: "Send to history as skipped", icon: <SkipForward className="h-3.5 w-3.5" />, onSelect: () => onAction("skip", entry) },
+    { label: "Send to History", hint: "Move it to history without playing. You can put it back", icon: <SkipForward className="h-3.5 w-3.5" />, onSelect: () => onAction("skip", entry) },
     { divider: true },
     { label: "Remove from queue", icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("remove", entry) },
     { label: `Block ${entry.submitterName}`, hint: "Stop them submitting to you", icon: <Ban className="h-3.5 w-3.5" />, danger: true, onSelect: () => onAction("block", entry) },

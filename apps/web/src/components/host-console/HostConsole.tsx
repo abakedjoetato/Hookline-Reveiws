@@ -388,7 +388,7 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
       if (!ok || !undoable) return;
       setNotice({
         tone: "info",
-        text: `${action === "skip" ? "Skipped" : "Removed"} "${entry.songName}".`,
+        text: action === "skip" ? `Sent "${entry.songName}" to History.` : `Removed "${entry.songName}".`,
         action: {
           label: "Undo",
           run: () =>
@@ -401,12 +401,11 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
   /** Skip or remove several waiting songs, one after another */
   const bulk = async (action: "skip" | "remove", entries: HostQueueEntry[]) => {
     if (!sessionId || entries.length === 0) return;
-    const verb = action === "skip" ? "Skip" : "Remove";
     const n = `${entries.length} song${entries.length === 1 ? "" : "s"}`;
     const ok = await ask({
-      title: `${verb} ${n}?`,
+      title: action === "skip" ? `Send ${n} to History?` : `Remove ${n}?`,
       body: "They go to history, and you can put any of them back from there.",
-      confirmLabel: `${verb} ${n}`,
+      confirmLabel: action === "skip" ? `Send ${n} to History` : `Remove ${n}`,
       danger: action === "remove",
     });
     if (!ok) return;
@@ -428,7 +427,7 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
     setTimeout(() => setPending({}), 1500);
     setNotice({
       tone: failed ? "error" : "info",
-      text: `${action === "skip" ? "Skipped" : "Removed"} ${done} song${done === 1 ? "" : "s"}${
+      text: `${action === "skip" ? "Sent" : "Removed"} ${done} song${done === 1 ? "" : "s"}${action === "skip" ? " to History" : ""}${
         failed ? `; ${failed} couldn't be changed (they may have moved or been played)` : ""
       }. You can put any of them back from History.`,
     });
@@ -536,7 +535,7 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
   const markPlayed = () =>
     sessionId && currentEntryId && run("complete-current", () => api.liveSessions.completeQueueEntry(sessionId, currentEntryId, revision), "Couldn't mark as played");
   const skipCurrent = () =>
-    sessionId && currentEntryId && run("skip-current", () => api.liveSessions.skipQueueEntry(sessionId, currentEntryId, revision), "Couldn't skip");
+    sessionId && currentEntryId && run("skip-current", () => api.liveSessions.skipQueueEntry(sessionId, currentEntryId, revision), "Couldn't send it to History");
   const backToQueue = () => sessionId && run("clear-player", () => api.liveSessions.clearPlayer(sessionId, revision), "Couldn't clear the player");
   useHostShortcuts(
     {
@@ -558,7 +557,7 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
     { id: "back10", group: "Player", label: "Back 10 seconds", keys: "←", run: () => playerCommand("back10") },
     { id: "fwd10", group: "Player", label: "Forward 10 seconds", keys: "→", run: () => playerCommand("forward10") },
     { id: "next", group: "Player", label: "Load next song", keys: "N", disabled: !isLive || waitingCount === 0, run: () => void loadNext() },
-    { id: "skip", group: "Player", label: "Skip the loaded song", keys: "S", disabled: !isLive || !currentEntryId, run: () => void skipCurrent() },
+    { id: "skip", group: "Player", label: "Send the loaded song to History", keys: "S", disabled: !isLive || !currentEntryId, run: () => void skipCurrent() },
     { id: "done", group: "Player", label: "Mark the loaded song played", keys: "D", disabled: !isLive || !currentEntryId, run: () => void markPlayed() },
     { id: "back", group: "Player", label: "Put the loaded song back in the queue", keys: "B", disabled: !isLive || !currentEntryId, run: () => void backToQueue() },
     { id: "freeskip", group: "Queue", label: "Free skip", hint: "Move a random free-line song up", keys: "F", disabled: !isLive || !station.hostSettings?.freeSkipTierId, run: () => void freeSkip() },
@@ -804,7 +803,7 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
             }
             onSkip={() =>
               sessionId && currentEntryId &&
-              run("skip-current", () => api.liveSessions.skipQueueEntry(sessionId, currentEntryId, revision), "Couldn't skip")
+              run("skip-current", () => api.liveSessions.skipQueueEntry(sessionId, currentEntryId, revision), "Couldn't send it to History")
             }
             onClear={() => sessionId && run("clear-player", () => api.liveSessions.clearPlayer(sessionId, revision), "Couldn't clear the player")}
             onGoLive={() => setShowGoLive(true)}
