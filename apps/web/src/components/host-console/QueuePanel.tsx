@@ -135,8 +135,7 @@ export function QueuePanel({
       /* storage unavailable */
     }
   };
-  // Pick several songs to skip or remove at once
-  const [selecting, setSelecting] = React.useState(false);
+  // Tick the box by a song's number to pick several to send to history or remove
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const togglePick = (id: string) =>
     setPicked((prev) => {
@@ -145,10 +144,7 @@ export function QueuePanel({
       else next.add(id);
       return next;
     });
-  const stopSelecting = () => {
-    setSelecting(false);
-    setPicked(new Set());
-  };
+  const stopSelecting = () => setPicked(new Set());
 
   // The loaded song stays at the top of the queue (marked "Now playing")
   // until the next one is loaded; it then moves to history
@@ -287,18 +283,6 @@ export function QueuePanel({
                 </button>
               );
             })}
-            {onBulk && isLive && waiting.length > 1 && (
-              <button
-                type="button"
-                aria-pressed={selecting}
-                onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-                className={`ml-auto inline-flex items-center h-7 px-2.5 rounded-full text-[11px] font-semibold border ${
-                  selecting ? "border-violet-500 bg-violet-500/20 text-violet-100" : "border-zinc-700 text-zinc-300 hover:border-zinc-500"
-                }`}
-              >
-                {selecting ? "Done selecting" : "Select"}
-              </button>
-            )}
           </div>
         )}
       </div>
@@ -357,21 +341,13 @@ export function QueuePanel({
                   <span className="h-px flex-1 bg-zinc-800" />
                 </div>
               )}
-              <div className={selecting ? "flex items-stretch gap-2" : undefined}>
-              {selecting && (
-                <label className="flex items-center px-1 cursor-pointer">
-                  <span className="sr-only">Select {entry.songName}</span>
-                  <input
-                    type="checkbox"
-                    checked={picked.has(entry.id)}
-                    onChange={() => togglePick(entry.id)}
-                    className="h-5 w-5 rounded border-zinc-600 bg-zinc-900 accent-violet-500"
-                  />
-                </label>
-              )}
-              <div className={selecting ? "min-w-0 flex-1" : undefined}>
               <QueueRow
                 key={entry.id}
+                pick={
+                  onBulk && isLive
+                    ? { checked: picked.has(entry.id), onToggle: () => togglePick(entry.id) }
+                    : undefined
+                }
                 entry={entry}
                 offline={offline}
                 ruleReason={data?.ruleNext?.entryId === entry.id ? data.ruleNext.reason : null}
@@ -417,8 +393,6 @@ export function QueuePanel({
                     : undefined
                 }
               />
-              </div>
-              </div>
               </React.Fragment>
             ) : (
               <HistoryRow
@@ -436,17 +410,26 @@ export function QueuePanel({
           </>
         )}
       </div>
-      {selecting && onBulk && (
-        <div className="flex items-center gap-2 border-t border-zinc-800 bg-zinc-900/90 px-3 py-2">
-          <span className="text-xs text-zinc-300 tabular-nums">{pickedEntries.length} selected</span>
+      {pickedEntries.length > 0 && onBulk && isLive && (
+        <div className="border-t border-zinc-800 bg-zinc-900/90 px-3 py-2 space-y-2">
+          <div className="flex items-center gap-1">
+          <span className="mr-1 text-xs font-semibold text-zinc-200 tabular-nums">{pickedEntries.length} selected</span>
           <button
             type="button"
             onClick={() => setPicked(new Set(rows.map((e) => e.id)))}
             className="h-8 px-2 rounded-md text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
           >
-            Select all shown
+            Select all
           </button>
-          <span className="flex-1" />
+          <button
+            type="button"
+            onClick={stopSelecting}
+            className="h-8 px-2 rounded-md text-xs font-semibold text-zinc-400 hover:bg-zinc-800"
+          >
+            Clear
+          </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={pickedEntries.length === 0}
@@ -454,7 +437,7 @@ export function QueuePanel({
               onBulk("skip", pickedEntries);
               stopSelecting();
             }}
-            className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-amber-500/15 border border-amber-500/40 text-xs font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-1 h-8 px-3 rounded-md bg-amber-500/15 border border-amber-500/40 text-xs font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
           >
             <SkipForward className="h-3.5 w-3.5" /> Send to History
           </button>
@@ -465,10 +448,11 @@ export function QueuePanel({
               onBulk("remove", pickedEntries);
               stopSelecting();
             }}
-            className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-rose-500/15 border border-rose-500/40 text-xs font-bold text-rose-200 hover:bg-rose-500/25 disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-1 h-8 px-3 rounded-md bg-rose-500/15 border border-rose-500/40 text-xs font-bold text-rose-200 hover:bg-rose-500/25 disabled:opacity-40"
           >
             <Trash2 className="h-3.5 w-3.5" /> Remove
           </button>
+          </div>
         </div>
       )}
     </section>
@@ -557,7 +541,10 @@ function QueueRow({
   onReorder,
   drag,
   size,
+  pick,
 }: {
+  /** The tick box beside the number, for picking several songs */
+  pick?: { checked: boolean; onToggle: () => void };
   entry: HostQueueEntry;
   offline?: boolean;
   /** Your queue rules play this one next */
@@ -682,6 +669,7 @@ function QueueRow({
       {size === "small" ? (
         // Small: one line of text per song so about 10 fit on screen
         <div className="flex items-center gap-2">
+          {pick && <PickBox entry={entry} pick={pick} />}
           <PositionBadge position={position} isNext={isNext} small />
           {drag && (
             <GripVertical
@@ -711,6 +699,7 @@ function QueueRow({
       ) : (
         <>
           <div className="flex items-start gap-2.5">
+            {pick && <PickBox entry={entry} pick={pick} className="mt-1.5" />}
             <PositionBadge position={position} isNext={isNext} />
             {drag && (
               <GripVertical
@@ -820,6 +809,33 @@ function QueueRow({
 
 /** Padding around a song card at each size */
 const CARD_PAD: Record<CardSize, string> = { small: "px-2 py-1.5", medium: "p-2", large: "p-2.5" };
+
+function PickBox({
+  entry,
+  pick,
+  className = "",
+}: {
+  entry: HostQueueEntry;
+  pick: { checked: boolean; onToggle: () => void };
+  className?: string;
+}) {
+  return (
+    <label
+      className={`shrink-0 -m-1 p-1 flex items-center cursor-pointer ${className}`}
+      // Keep a tick from starting a drag or opening the song
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <span className="sr-only">Select {entry.songName}</span>
+      <input
+        type="checkbox"
+        checked={pick.checked}
+        onChange={pick.onToggle}
+        className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 accent-violet-500 cursor-pointer"
+      />
+    </label>
+  );
+}
 
 function PositionBadge({ position, isNext, small = false }: { position: number; isNext: boolean; small?: boolean }) {
   return (
