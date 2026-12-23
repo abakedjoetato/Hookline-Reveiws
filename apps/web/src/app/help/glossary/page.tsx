@@ -47,7 +47,7 @@ const SECTIONS: { title: string; terms: Term[] }[] = [
       { term: "Overlay", meaning: "A browser source for OBS or TikTok Live Studio that shows the song playing, up next and alerts on your stream." },
       { term: "Moderator", meaning: "Someone you trust to remove songs or move them up next during your live." },
       { term: "Presets", meaning: "Saved Go Live setups you can pick in one tap." },
-      { term: "Control key", meaning: "A private key that lets TheQueue's Stream Deck buttons press Next, Played and Skip for you." },
+      { term: "Control key", meaning: "A private key that lets TheQueue's Stream Deck buttons press Next, Played and Send to History for you." },
       { term: "Recap", meaning: "How a live went: time on air, songs, artists, earnings, waits and more." },
     ],
   },

@@ -715,7 +715,7 @@ export function PlayerDeck({
                 )}
 
                 {isLive && (
-                  <IconButton label="Skip" onClick={onSkip} disabled={!entryId} busy={busyKey === "skip-current"}>
+                  <IconButton label="Send to History" onClick={onSkip} disabled={!entryId} busy={busyKey === "skip-current"}>
                     <SkipForward className="h-5 w-5" />
                   </IconButton>
                 )}

@@ -68,7 +68,7 @@ export function ControlKeysPanel() {
           <KeyRound className="h-4 w-4 text-violet-300" /> Stream Deck buttons
         </h3>
         <p className="text-[11px] text-zinc-400">
-          A key lets TheQueue's Stream Deck plugin press Next, Played, Skip, and open or close submissions and the free
+          A key lets TheQueue's Stream Deck plugin press Next, Played, Send to History, and open or close submissions and the free
           line for you. Paste it into the plugin's settings. Keep it private: anyone with it can press those buttons.
         </p>
       </div>
