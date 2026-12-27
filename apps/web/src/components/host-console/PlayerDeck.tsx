@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { api } from "@/lib/api";
 import type { HostEntryListen, HostQueueEntry, PublicLiveSessionDetail } from "@platform/types";
 import { detectTrackLink } from "@platform/validation";
 import {
@@ -153,6 +154,22 @@ export function PlayerDeck({
   // A song that won't load gets a fresh link, then a fresh audio element
   const [audioGen, setAudioGen] = React.useState(0);
   const recoverRef = React.useRef<{ key: string | null; step: number }>({ key: null, step: 0 });
+  // Song links expire, and a song can sit in the queue for hours, so every song
+  // asks for a brand-new link when it loads (and again if its file fails)
+  const freshFor = React.useRef<string | null>(null);
+  const liveSessionId = session?.id ?? null;
+  const fetchFreshAudio = React.useCallback(
+    async (key: string | null): Promise<string | null> => {
+      if (!key || key.startsWith("preview:") || !liveSessionId) return null;
+      try {
+        const r = await api.liveSessions.getEntryListen(liveSessionId, key);
+        return r.audioUrl ?? null;
+      } catch {
+        return null;
+      }
+    },
+    [liveSessionId],
+  );
   const playAfterRecoverRef = React.useRef(false);
   const pendingSeekRef = React.useRef(0);
   const [fadeOn, setFadeOn] = React.useState(false);
@@ -196,7 +213,7 @@ export function PlayerDeck({
   React.useEffect(() => {
     if (entryId === media.key) {
       // Same track: only fill in anything that arrived late (e.g. signed URL)
-      if (track && !track.externalUrl && !media.audioUrl && track.audioUrl) {
+      if (track && !track.externalUrl && !media.audioUrl && track.audioUrl && freshFor.current !== entryId) {
         setMedia((m) => ({ ...m, audioUrl: track.audioUrl ?? null }));
       }
       // Artwork that wasn't ready when the song loaded, or that failed to load
@@ -215,12 +232,26 @@ export function PlayerDeck({
     failedArtRef.current = null;
     artRetriesRef.current = 0;
     // Only uploaded files play in the console; every link opens externally
+    const uploaded = !!track && !track.externalUrl;
+    const isPreview = !!entryId && entryId.startsWith("preview:");
+    const askFresh = uploaded && !isPreview && !!entryId && !!liveSessionId;
     setMedia({
       key: entryId,
-      audioUrl: track?.externalUrl ? null : track?.audioUrl ?? null,
+      // A new link is on its way: start with none, so the old one isn't loaded first
+      audioUrl: uploaded && !askFresh ? track?.audioUrl ?? null : null,
       artworkUrl: track?.artworkUrl ?? null,
       externalUrl: track?.externalUrl ?? null,
     });
+    if (askFresh) {
+      const key = entryId;
+      const fallback = track?.audioUrl ?? null;
+      freshFor.current = key;
+      void fetchFreshAudio(key).then((url) => {
+        if (freshFor.current === key) freshFor.current = null;
+        setMedia((m) => (m.key === key ? { ...m, audioUrl: url ?? fallback } : m));
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entryId, track, media.key, media.audioUrl, media.artworkUrl]);
 
   const loadTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -330,14 +361,20 @@ export function PlayerDeck({
     const resumeAt = audio.currentTime || 0;
     if (r.step === 0) {
       r.step = 1;
-      const fresh = track && !track.externalUrl ? track.audioUrl ?? null : null;
-      if (fresh && fresh !== media.audioUrl) {
-        playAfterRecoverRef.current = playAfter;
-        pendingSeekRef.current = resumeAt;
-        loadedKeyRef.current = null;
-        setMedia((m) => ({ ...m, audioUrl: fresh }));
-        return true;
-      }
+      const key = media.key;
+      const old = media.audioUrl;
+      playAfterRecoverRef.current = playAfter;
+      pendingSeekRef.current = resumeAt;
+      void fetchFreshAudio(key).then((url) => {
+        const fresh = url ?? (track && !track.externalUrl ? track.audioUrl ?? null : null);
+        if (fresh && fresh !== old) {
+          loadedKeyRef.current = null;
+          setMedia((m) => (m.key === key ? { ...m, audioUrl: fresh } : m));
+        } else if (!recoverFnRef.current(playAfter)) {
+          setPlayError("This song's file couldn't be played. Try reloading the page.");
+        }
+      });
+      return true;
     }
     if (r.step === 1) {
       r.step = 2;
