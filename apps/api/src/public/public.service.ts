@@ -243,6 +243,18 @@ export class PublicService {
       );
   }
 
+  /** The host streams on TheQueue instead of TikTok/Twitch (their station setting) */
+  private async streamsOnSite(stationId: string): Promise<boolean> {
+    try {
+      const row = await this.prisma.stationSetting.findUnique({
+        where: { stationId_key: { stationId, key: STREAM_ON_SITE_KEY } },
+      });
+      return row?.value === "true";
+    } catch {
+      return false;
+    }
+  }
+
   async getStation(hostname: string): Promise<PublicStationDetail> {
     const station = await this.resolveStation(hostname);
     const live = await this.onAirSession(station.id);
@@ -264,10 +276,7 @@ export class PublicService {
       bannerImageKey: station.bannerImageKey,
       primaryStreamingPlatform: station.primaryStreamingPlatform as StreamingPlatform,
       streamUrl: station.streamUrl,
-      streamsOnSite:
-        (await this.prisma.stationSetting.findUnique({
-          where: { stationId_key: { stationId: station.id, key: STREAM_ON_SITE_KEY } },
-        }))?.value === "true",
+      streamsOnSite: await this.streamsOnSite(station.id),
       acceptedContentRules: station.acceptedContentRules,
       explicitContentAllowed: station.explicitContentAllowed,
       maxTrackDurationSeconds: station.maxTrackDurationSeconds,
