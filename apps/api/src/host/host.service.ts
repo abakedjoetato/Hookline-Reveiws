@@ -1020,6 +1020,19 @@ export class HostService {
     };
   }
 
+  /** The host agreed to the streaming terms (asked the first time they stream on TheQueue) */
+  async acceptOnSiteStreamingTerms(userId: string) {
+    const { hostProfile } = await this.requireApprovedHost(userId);
+    const at = (hostProfile as { onSiteStreamingTermsAcceptedAt?: Date | null }).onSiteStreamingTermsAcceptedAt;
+    if (!at) {
+      await this.prisma.hostProfile.update({
+        where: { id: hostProfile.id },
+        data: { onSiteStreamingTermsAcceptedAt: new Date() },
+      });
+    }
+    return { success: true };
+  }
+
   async getStation(userId: string): Promise<HostStationDetail> {
     const { hostProfile, station } = await this.requireApprovedHost(userId);
     const live = await this.activeSessionFor(station.id);
@@ -1036,6 +1049,10 @@ export class HostService {
       currentSessionId: live?.id ?? null,
       lastLiveSessionId: last?.id ?? null,
       hostSettings: await this.hostSettingsFor(station),
+      onSiteStreamingAllowed: !(hostProfile as { onSiteStreamingBlocked?: boolean }).onSiteStreamingBlocked,
+      onSiteStreamingTermsAccepted: Boolean(
+        (hostProfile as { onSiteStreamingTermsAcceptedAt?: Date | null }).onSiteStreamingTermsAcceptedAt,
+      ),
     };
   }
 

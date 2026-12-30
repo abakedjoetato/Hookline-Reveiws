@@ -317,6 +317,8 @@ export interface PublicLiveSessionSummary {
 
 export interface PublicLiveSessionDetail {
   id: string;
+  /** The host is streaming this live's audio on TheQueue right now */
+  onSiteAudio?: boolean;
   stationId: string;
   stationName: string;
   stationSlug: string;
@@ -1199,6 +1201,10 @@ export type HostStationDetail = StationSummary & {
   currentSession?: PublicLiveSessionDetail | null;
   /** While offline: the host's most recent live, so its queue and history stay on screen */
   lastLiveSessionId?: string | null;
+  /** The host may stream audio on TheQueue (on unless an admin blocked them) */
+  onSiteStreamingAllowed?: boolean;
+  /** The host agreed to the streaming terms */
+  onSiteStreamingTermsAccepted?: boolean;
 };
 
 /** Links to listen to one song from a host's queue or history (host only) */
@@ -1825,6 +1831,8 @@ export interface AdminHostSummary {
   trust?: HostTrustStatus;
   /** Admin gave this host sound check (beta) */
   soundCheckEnabled?: boolean;
+  /** Admin blocked this host from streaming audio on TheQueue */
+  onSiteStreamingBlocked?: boolean;
 }
 
 export interface AdminStationSummary {

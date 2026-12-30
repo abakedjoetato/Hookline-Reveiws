@@ -58,6 +58,18 @@ export class AdminHostsController {
     return this.hostsService.setSoundCheck(id, req.user.id, body.enabled, body?.reason);
   }
 
+  /** Streaming audio on TheQueue: block a host from it (every host can by default) */
+  @Put("hosts/:id/on-site-streaming")
+  @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)
+  async setOnSiteStreaming(
+    @Req() req: RequestWithUser,
+    @Param("id") id: string,
+    @Body() body: { blocked?: unknown; reason?: string },
+  ) {
+    if (typeof body?.blocked !== "boolean") throw new BadRequestException("Say whether the host is blocked or allowed");
+    return this.hostsService.setOnSiteStreaming(id, req.user.id, body.blocked, body?.reason);
+  }
+
   /** Trusted ("Top Host"): AUTO = earned, ALWAYS = permanent (overrides requirements), NEVER */
   @Put("hosts/:id/trust")
   @RequiredPermissions(AdminPermission.USER_BAN_MANAGE)

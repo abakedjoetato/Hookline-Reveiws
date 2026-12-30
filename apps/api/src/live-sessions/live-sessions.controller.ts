@@ -15,7 +15,11 @@ import {
   Req,
   ParseUUIDPipe,
   Optional,
+  Res,
 } from "@nestjs/common";
+import type { Response } from "express";
+import { SkipThrottle } from "@nestjs/throttler";
+import { LiveAudioService } from "./live-audio.service";
 import { SongAlertsService } from "./song-alerts.service";
 import { LiveSessionsService } from "./live-sessions.service";
 import {
@@ -38,6 +42,7 @@ import { OptionalSession, PublicRoute } from "../auth/decorators/auth.decorators
 export class LiveSessionsController {
   constructor(
     private readonly liveSessionsService: LiveSessionsService,
+    private readonly liveAudio: LiveAudioService,
     @Optional() private readonly songAlerts?: SongAlertsService,
   ) {}
 
@@ -61,6 +66,18 @@ export class LiveSessionsController {
   @Get(":id/public")
   async getPublicLiveSession(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
     return this.liveSessionsService.getPublicLiveSession(id, req.user?.id);
+  }
+
+  /** The live's audio when the host streams on TheQueue: an endless MP3 for an audio element */
+  @PublicRoute()
+  @SkipThrottle()
+  @Get(":id/live-audio")
+  async listenLive(@Param("id", ParseUUIDPipe) id: string, @Res() res: Response) {
+    try {
+      await this.liveAudio.listen(id, res);
+    } catch (e: any) {
+      if (!res.headersSent) res.status(e?.status ?? 404).json({ message: e?.message ?? "Not streaming" });
+    }
   }
 
   /** The signed-in person's songs waiting in this live, with place in line and rough wait */

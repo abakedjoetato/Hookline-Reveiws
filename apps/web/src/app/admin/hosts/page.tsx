@@ -2,6 +2,7 @@
 
 import { TrustedHostsPanel } from "@/components/admin/TrustedHostsPanel";
 import { SoundCheckHostsPanel } from "@/components/admin/SoundCheckHostsPanel";
+import { OnSiteStreamingHostsPanel } from "@/components/admin/OnSiteStreamingHostsPanel";
 
 import * as React from "react";
 import Link from "next/link";
@@ -334,6 +335,7 @@ export default function AdminHostsPage() {
       <TrustedHostsPanel />
 
       <SoundCheckHostsPanel />
+      <OnSiteStreamingHostsPanel />
 
       {/* Applications List */}
       {applications.length === 0 ? (

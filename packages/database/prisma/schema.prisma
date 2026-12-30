@@ -752,6 +752,13 @@ model HostProfile {
   soundCheckSetAt       DateTime?
   soundCheckSetById     String?   @db.Uuid
 
+  // Streaming audio on TheQueue: every host can by default; an admin can block a host
+  onSiteStreamingBlocked      Boolean   @default(false)
+  onSiteStreamingSetAt        DateTime?
+  onSiteStreamingSetById      String?   @db.Uuid
+  // When the host agreed to the streaming terms (asked the first time they stream)
+  onSiteStreamingTermsAcceptedAt DateTime?
+
   // Public host page slug support
   hostSlug            String
   normalizedHostSlug  String    @unique

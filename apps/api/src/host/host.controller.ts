@@ -241,6 +241,12 @@ export class HostController {
     return this.host.unblock(req.user.id, blockedUserId);
   }
 
+  /** The host agreed to the streaming terms (first time they stream on TheQueue) */
+  @Post("on-site-streaming/terms")
+  acceptOnSiteStreamingTerms(@Req() req: RequestWithUser) {
+    return this.host.acceptOnSiteStreamingTerms(req.user.id);
+  }
+
   @Post("go-live")
   goLive(@Req() req: RequestWithUser, @Body(new ZodBody(goLiveSchema)) body: GoLiveInput) {
     return this.host.goLive(req.user, body, { ipAddress: clientIp(req), userAgent: userAgent(req) });

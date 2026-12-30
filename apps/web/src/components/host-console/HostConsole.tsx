@@ -25,6 +25,8 @@ import {
   ArrowRightLeft,
   Handshake,
 } from "lucide-react";
+import { useOnAir } from "./useOnAir";
+import { OnAirPanel, useOnAirClock } from "./OnAirPanel";
 import { api } from "@/lib/api";
 import { useLiveSocket, type ReconcileKind } from "@/hooks/useLiveSocket";
 import { imageUrlForKey } from "@/components/ImageUpload";
@@ -242,6 +244,12 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
   }, []);
   const [showGoLive, setShowGoLive] = React.useState(false);
   const [showPass, setShowPass] = React.useState(false);
+  // Streaming audio on TheQueue (instead of TikTok/Twitch), if the host chooses to
+  const onAir = useOnAir(sessionId);
+  const [showOnAir, setShowOnAir] = React.useState(false);
+  const [onAirTermsAccepted, setOnAirTermsAccepted] = React.useState(Boolean(station.onSiteStreamingTermsAccepted));
+  const onAirClock = useOnAirClock(onAir.startedAt);
+  const onAirLive = onAir.status === "on" || onAir.status === "reconnecting";
   const [showCollab, setShowCollab] = React.useState(false);
   // Changes shown straight away while the server confirms them
   const [pending, setPending] = React.useState<Record<string, PendingChange>>({});
@@ -882,6 +890,17 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
         <BarButton onClick={() => setShowPass(true)} icon={<ArrowRightLeft className="h-4 w-4" />}>
           Pass queue
         </BarButton>
+        {isLive && station.onSiteStreamingAllowed !== false && (
+          <BarButton onClick={() => setShowOnAir(true)} icon={<Radio className="h-4 w-4" />} tone={onAirLive ? "rose" : "default"}>
+            {onAirLive ? (
+              <>
+                On air <span className="font-mono tabular-nums">{onAirClock}</span>
+              </>
+            ) : (
+              "Stream on TheQueue"
+            )}
+          </BarButton>
+        )}
         <BarButton onClick={() => setShowCollab(true)} icon={<Handshake className="h-4 w-4" />}>
           Collab
         </BarButton>
@@ -1010,6 +1029,15 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
           }}
         />
       )}
+      {showOnAir && (
+        <OnAirPanel
+          onAir={onAir}
+          termsAccepted={onAirTermsAccepted}
+          onTermsAccepted={() => setOnAirTermsAccepted(true)}
+          slug={station.slug}
+          onClose={() => setShowOnAir(false)}
+        />
+      )}
       {showPass && (
         <PassQueueDialog
           state={passes.state}
@@ -1096,7 +1124,7 @@ function BarButton({
 }: {
   onClick: () => void;
   icon: React.ReactNode;
-  tone?: "default" | "emerald" | "violet";
+  tone?: "default" | "emerald" | "violet" | "rose";
   children: React.ReactNode;
 }) {
   return (
@@ -1108,7 +1136,9 @@ function BarButton({
           ? "border-emerald-600/60 text-emerald-300 hover:bg-emerald-950/50"
           : tone === "violet"
             ? "border-violet-500/60 text-violet-200 hover:bg-violet-950/50"
-            : "border-zinc-800 text-zinc-300 hover:bg-zinc-800"
+            : tone === "rose"
+              ? "border-rose-500/70 bg-rose-500/15 text-rose-100 hover:bg-rose-500/25"
+              : "border-zinc-800 text-zinc-300 hover:bg-zinc-800"
       }`}
     >
       {icon}
