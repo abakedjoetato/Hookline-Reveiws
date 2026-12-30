@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useOnAir } from "./useOnAir";
 import { OnAirPanel, useOnAirClock } from "./OnAirPanel";
+import { MicControl } from "./MicControl";
 import { api } from "@/lib/api";
 import { useLiveSocket, type ReconcileKind } from "@/hooks/useLiveSocket";
 import { imageUrlForKey } from "@/components/ImageUpload";
@@ -628,6 +629,8 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
           )}
         </div>
 
+        {/* Streaming on TheQueue: the mic switch and meter stay in view everywhere */}
+        {onAirLive && <MicControl muted={onAir.micMuted} level={onAir.micLevel} onToggle={onAir.toggleMicMuted} />}
         <span
           className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-black uppercase tracking-wider ${
             isLive ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-zinc-800 text-zinc-400 border border-zinc-700"
