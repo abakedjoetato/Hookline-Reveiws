@@ -891,6 +891,7 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
             onSupportersChanged={loadSupporters}
             activitySessionId={queueSessionId}
             activityKey={queue.data?.queueRevision}
+            chat={streamsHere}
           />
           </LiveModule>
         </div>

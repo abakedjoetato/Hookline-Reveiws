@@ -3037,3 +3037,26 @@ export interface EvenVolumeSettings {
   /** Also turn quiet songs up (on by default); off = only loud songs are turned down */
   boostQuiet: boolean;
 }
+
+/** Live chat (lives the host streams on TheQueue) */
+export interface LiveChatMessage {
+  id: string;
+  userId: string;
+  name: string;
+  username: string | null;
+  imageKey: string | null;
+  role: "host" | "mod" | "viewer";
+  text: string;
+  at: string;
+}
+
+export interface LiveChatState {
+  /** The host streams on TheQueue, so this live has chat */
+  enabled: boolean;
+  /** Enabled and the live is on */
+  open: boolean;
+  canModerate: boolean;
+  signedIn: boolean;
+  /** Oldest first */
+  messages: LiveChatMessage[];
+}

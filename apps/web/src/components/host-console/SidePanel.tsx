@@ -14,6 +14,8 @@ import { formatUsd } from "@/lib/money";
 import { LiveEarningsCard } from "@/components/LiveEarningsCard";
 import { timeAgo } from "./useConsoleData";
 import { copyLink } from "@/lib/share";
+import { LiveChat } from "@/components/LiveChat";
+import { MessageCircle } from "lucide-react";
 
 interface SidePanelProps {
   isLive: boolean;
@@ -25,6 +27,8 @@ interface SidePanelProps {
   /** The live (or last live) the Activity tab reads; changes reload it */
   activitySessionId?: string | null;
   activityKey?: unknown;
+  /** The host streams on TheQueue: their live has chat */
+  chat?: boolean;
 }
 
 export function SidePanel({
@@ -36,13 +40,24 @@ export function SidePanel({
   onSupportersChanged,
   activitySessionId,
   activityKey,
+  chat = false,
 }: SidePanelProps) {
-  // Tabs keep the rail short: the live's money and supporters, the whole history, or what happened
-  const [tab, setTab] = React.useState<"live" | "history" | "activity">("live");
+  // Tabs keep the rail short: the chat, the live's money and supporters, the whole history, or what happened
+  const showChat = chat && isLive && Boolean(sessionId);
+  const [tab, setTab] = React.useState<"chat" | "live" | "history" | "activity">(showChat ? "chat" : "live");
+  // Chat goes away when the live ends
+  React.useEffect(() => {
+    if (!showChat && tab === "chat") setTab("live");
+  }, [showChat, tab]);
   const activityFor = activitySessionId ?? sessionId;
   return (
     <aside className="flex flex-col min-h-0 h-full bg-zinc-950/60" aria-label="Session details">
-      <div role="tablist" aria-label="Session details" className="flex items-end gap-1 px-3 pt-3 border-b border-zinc-800 shrink-0">
+      <div role="tablist" aria-label="Session details" className="flex items-end gap-0.5 px-2 pt-3 border-b border-zinc-800 shrink-0 overflow-x-auto">
+        {showChat && (
+          <RailTab active={tab === "chat"} onClick={() => setTab("chat")} id="rail-chat">
+            <MessageCircle className="h-3.5 w-3.5" /> Chat
+          </RailTab>
+        )}
         <RailTab active={tab === "live"} onClick={() => setTab("live")} id="rail-live">
           <HeartHandshake className="h-3.5 w-3.5" /> {isLive ? "This live" : "Station"}
         </RailTab>
@@ -56,8 +71,14 @@ export function SidePanel({
         )}
       </div>
 
-      <div role="tabpanel" aria-labelledby={`rail-${tab}`} className="flex-1 min-h-0 overflow-y-auto">
-        {tab === "live" ? (
+      <div
+        role="tabpanel"
+        aria-labelledby={`rail-${tab}`}
+        className={`flex-1 min-h-0 ${tab === "chat" ? "overflow-hidden" : "overflow-y-auto"}`}
+      >
+        {tab === "chat" && showChat && sessionId ? (
+          <LiveChat sessionId={sessionId} slug={stationSlug} fill />
+        ) : tab === "live" ? (
           <>
             {isLive && sessionId && (
               <div className="p-3 border-b border-zinc-800">
@@ -92,7 +113,7 @@ function RailTab({ active, onClick, id, children }: { active: boolean; onClick: 
       id={id}
       aria-selected={active}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-t-lg text-xs font-semibold border-b-2 -mb-px ${
+      className={`inline-flex items-center gap-1.5 h-9 px-2.5 whitespace-nowrap rounded-t-lg text-xs font-semibold border-b-2 -mb-px ${
         active ? "border-violet-500 text-zinc-100 bg-zinc-900/60" : "border-transparent text-zinc-400 hover:text-zinc-200"
       }`}
     >

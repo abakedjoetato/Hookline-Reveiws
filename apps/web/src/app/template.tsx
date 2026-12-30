@@ -10,7 +10,7 @@ import { usePathname } from "next/navigation";
  */
 export default function Template({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
-  if (pathname.startsWith("/overlay")) return <>{children}</>;
+  if (pathname.startsWith("/overlay") || pathname.startsWith("/chat/")) return <>{children}</>;
   const effect = pathname.startsWith("/host/studio") ? "page-enter-fade" : "page-enter";
   return <div className={`${effect} flex-1 flex flex-col`}>{children}</div>;
 }

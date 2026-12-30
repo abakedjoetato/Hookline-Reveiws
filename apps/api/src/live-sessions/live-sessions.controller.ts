@@ -20,6 +20,7 @@ import {
 import type { Response } from "express";
 import { SkipThrottle } from "@nestjs/throttler";
 import { LiveAudioService } from "./live-audio.service";
+import { LiveChatService } from "./live-chat.service";
 import { SongAlertsService } from "./song-alerts.service";
 import { LiveSessionsService } from "./live-sessions.service";
 import {
@@ -43,6 +44,7 @@ export class LiveSessionsController {
   constructor(
     private readonly liveSessionsService: LiveSessionsService,
     private readonly liveAudio: LiveAudioService,
+    private readonly chat: LiveChatService,
     @Optional() private readonly songAlerts?: SongAlertsService,
   ) {}
 
@@ -66,6 +68,37 @@ export class LiveSessionsController {
   @Get(":id/public")
   async getPublicLiveSession(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
     return this.liveSessionsService.getPublicLiveSession(id, req.user?.id);
+  }
+
+  /** Live chat: whether it's on, recent messages, and whether this person moderates */
+  @OptionalSession()
+  @Get(":id/chat")
+  getChat(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.chat.state(id, req.user?.id);
+  }
+
+  @Post(":id/chat")
+  sendChat(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string, @Body() body: { text?: string }) {
+    return this.chat.send(id, req.user.id, String(body?.text ?? ""));
+  }
+
+  @Delete(":id/chat/:messageId")
+  deleteChat(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string, @Param("messageId") messageId: string) {
+    return this.chat.deleteMessage(id, req.user.id, messageId);
+  }
+
+  @Post(":id/chat/timeout")
+  timeoutChat(
+    @Req() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: { userId?: string; minutes?: number },
+  ) {
+    return this.chat.timeout(id, req.user.id, String(body?.userId ?? ""), Number(body?.minutes ?? 10));
+  }
+
+  @Post(":id/chat/clear")
+  clearChat(@Req() req: RequestWithUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.chat.clear(id, req.user.id);
   }
 
   /** The live's audio when the host streams on TheQueue: an endless MP3 for an audio element */
