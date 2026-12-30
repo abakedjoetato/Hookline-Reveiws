@@ -13,7 +13,10 @@ export function MicControl({
   muted,
   level,
   onToggle,
+  shortcut,
 }: {
+  /** The host's mute key, shown on the button */
+  shortcut?: string;
   muted: boolean;
   /** 0..1, how loud the mic is right now (measured before muting, so it shows even when muted) */
   level: number;
@@ -28,7 +31,10 @@ export function MicControl({
         onClick={onToggle}
         aria-pressed={muted}
         aria-label={muted ? "Mic muted. Unmute your mic" : "Mic live. Mute your mic"}
-        title={muted ? "Mic muted: listeners can't hear you (click to unmute)" : "Mic live: listeners hear you (click to mute)"}
+        title={
+          (muted ? "Mic muted: listeners can't hear you (click to unmute)" : "Mic live: listeners hear you (click to mute)") +
+          (shortcut ? `. Shortcut: ${shortcut}` : "")
+        }
         className={`inline-flex items-center gap-2 h-11 px-4 rounded-xl text-sm font-black uppercase tracking-wide shadow-lg transition-colors ${
           muted
             ? "bg-red-600 text-white shadow-red-600/30 hover:bg-red-500"
@@ -37,6 +43,11 @@ export function MicControl({
       >
         {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
         {muted ? "Muted" : "Mic on"}
+        {shortcut && (
+          <kbd className={`ml-1 rounded border px-1 text-[11px] font-mono ${muted ? "border-white/40" : "border-zinc-950/30"}`}>
+            {shortcut}
+          </kbd>
+        )}
       </button>
       <div className="flex h-8 items-end gap-0.5" aria-hidden="true" title="Mic level">
         {Array.from({ length: bars }, (_, i) => (
