@@ -213,8 +213,11 @@ export function useOnAir(sessionId: string | null) {
         micGain.gain.value = micMuted ? 0 : micVolume;
         const micMeter = ctx.createAnalyser();
         micMeter.fftSize = 512;
-        ctx.createMediaStreamSource(mic).connect(micGain);
-        micGain.connect(micMeter);
+        // The meter reads the mic before muting, so the host still sees it
+        // pick up sound while muted
+        const micSource = ctx.createMediaStreamSource(mic);
+        micSource.connect(micMeter);
+        micSource.connect(micGain);
         micGain.connect(limiter);
         micGainRef.current = micGain;
         micMeterRef.current = micMeter;
