@@ -121,6 +121,15 @@ export class ApiClient {
   public liveSessions = {
     /** Boost someone else's waiting song: tiers it can move to, and the cost */
     /** Host: links to listen to one song from their queue or history, even after the live ended */
+    /** Live chat (lives the host streams on TheQueue) */
+    getChat: (id: string) => this.get<import("@platform/types").LiveChatState>(`/live-sessions/${id}/chat`),
+    sendChat: (id: string, text: string) =>
+      this.post<import("@platform/types").LiveChatMessage>(`/live-sessions/${id}/chat`, { text }),
+    deleteChat: (id: string, messageId: string) =>
+      this.delete<{ success: boolean }>(`/live-sessions/${id}/chat/${encodeURIComponent(messageId)}`),
+    timeoutChat: (id: string, userId: string, minutes: number) =>
+      this.post<{ success: boolean; minutes: number }>(`/live-sessions/${id}/chat/timeout`, { userId, minutes }),
+    clearChat: (id: string) => this.post<{ success: boolean }>(`/live-sessions/${id}/chat/clear`, {}),
     getEntryListen: (id: string, entryId: string) =>
       this.get<import("@platform/types").HostEntryListen>(`/live-sessions/${id}/queue/entries/${entryId}/listen`),
 

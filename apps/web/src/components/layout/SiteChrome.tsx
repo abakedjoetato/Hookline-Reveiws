@@ -16,7 +16,8 @@ import { reloadIfBackFromCheckout } from "@/lib/checkout";
  */
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
-  if (pathname.startsWith("/overlay")) return <>{children}</>;
+  // Stream overlays and the popped-out live chat window: just the content
+  if (pathname.startsWith("/overlay") || pathname.startsWith("/chat/")) return <>{children}</>;
   // The host console fills the screen and has its own controls
   const showTabBar = !pathname.startsWith("/host/studio");
 

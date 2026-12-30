@@ -1,6 +1,7 @@
 "use client";
 
 import { ListenLive, useOnSiteAudio } from "@/components/ListenLive";
+import { LiveChat } from "@/components/LiveChat";
 import * as React from "react";
 import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
@@ -496,6 +497,9 @@ export default function StationVanityPage() {
               hostName={station.hostName}
             />
           )}
+
+          {/* Live chat, for hosts who stream on TheQueue */}
+          {isLive && liveSession && station.streamsOnSite && <LiveChat sessionId={liveSession.id} slug={station.slug} />}
 
           {isLive && liveSession ? (
             <PublicQueueView

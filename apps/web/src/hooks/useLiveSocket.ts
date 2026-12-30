@@ -7,6 +7,8 @@ import { io, Socket } from "socket.io-client";
 export const BATTLE_EVENT = "thequeue:battle";
 /** The host started or stopped streaming audio on TheQueue */
 export const ONAIR_EVENT = "thequeue:onair";
+/** Live chat: a message arrived, messages were taken down, or the chat was cleared */
+export const CHAT_EVENT = "thequeue:chat";
 
 /** Window event fired when the host's picks of the night change */
 export const PICKS_EVENT = "thequeue:picks";
@@ -291,6 +293,11 @@ export const useLiveSocket = (
       socket.on("onair.changed", (data: { sessionId: string; onAir: boolean }) => {
         window.dispatchEvent(new CustomEvent(ONAIR_EVENT, { detail: data }));
       });
+      for (const type of ["chat.message", "chat.deleted", "chat.cleared"]) {
+        socket.on(type, (payload: unknown) => {
+          window.dispatchEvent(new CustomEvent(CHAT_EVENT, { detail: { sessionId, type, payload } }));
+        });
+      }
     } catch {
       // Fallback
     }
