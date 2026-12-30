@@ -79,8 +79,13 @@ export class LiveChatService {
   }
 
   async send(sessionId: string, userId: string, rawText: string): Promise<LiveChatMessage> {
-    const text = String(rawText ?? "")
-      .replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "")
+    // Drop invisible control characters, then tidy the spaces
+    const text = Array.from(String(rawText ?? ""))
+      .filter((ch) => {
+        const c = ch.charCodeAt(0);
+        return c === 9 || c === 10 || (c >= 32 && c !== 127);
+      })
+      .join("")
       .replace(/\s+/g, " ")
       .trim();
     if (!text) throw new BadRequestException("Type a message first");
