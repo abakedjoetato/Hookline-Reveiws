@@ -160,6 +160,12 @@ export function OnAirPanel({
               />
             )}
             {onAir.notice && <p className="text-xs text-amber-300">{onAir.notice}</p>}
+            {onAir.caughtUpAt && Date.now() - onAir.caughtUpAt < 60_000 && (
+              <p className="text-xs text-amber-300">
+                Your upload fell behind, so the stream jumped ahead to keep listeners live. If this keeps happening,
+                your internet upload is struggling.
+              </p>
+            )}
             <MuteShortcut />
             <div className="grid grid-cols-2 gap-2">
               <button
