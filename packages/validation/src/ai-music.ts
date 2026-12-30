@@ -135,6 +135,8 @@ export const MODULATE_MAX_FILE_BYTES = 100 * 1024 * 1024;
 export const MODULATE_AI_MUSIC_BATCH_URL = "https://platform.modulate.ai/api/velma-2-ai-music-detection-batch";
 /** Station setting: the host sees AI music flags ("true"); off when missing */
 export const SHOW_AI_FLAGS_KEY = "aiFlags.show";
+/** Station setting: the host streams on TheQueue (instead of TikTok/Twitch) */
+export const STREAM_ON_SITE_KEY = "stream.onSite";
 /** Station setting: artists get bell alerts about their songs ("false" turns them off) */
 export const SONG_ALERTS_KEY = "songAlerts.enabled";
 

@@ -1,4 +1,5 @@
 import { sharedLiveForStation } from "../collab/collab-core";
+import { STREAM_ON_SITE_KEY } from "@platform/validation";
 import { ARTWORK_FILES_SELECT, pickArtworkKey } from "../common/artwork-key";
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
@@ -242,6 +243,18 @@ export class PublicService {
       );
   }
 
+  /** The host streams on TheQueue instead of TikTok/Twitch (their station setting) */
+  private async streamsOnSite(stationId: string): Promise<boolean> {
+    try {
+      const row = await this.prisma.stationSetting.findUnique({
+        where: { stationId_key: { stationId, key: STREAM_ON_SITE_KEY } },
+      });
+      return row?.value === "true";
+    } catch {
+      return false;
+    }
+  }
+
   async getStation(hostname: string): Promise<PublicStationDetail> {
     const station = await this.resolveStation(hostname);
     const live = await this.onAirSession(station.id);
@@ -263,6 +276,7 @@ export class PublicService {
       bannerImageKey: station.bannerImageKey,
       primaryStreamingPlatform: station.primaryStreamingPlatform as StreamingPlatform,
       streamUrl: station.streamUrl,
+      streamsOnSite: await this.streamsOnSite(station.id),
       acceptedContentRules: station.acceptedContentRules,
       explicitContentAllowed: station.explicitContentAllowed,
       maxTrackDurationSeconds: station.maxTrackDurationSeconds,

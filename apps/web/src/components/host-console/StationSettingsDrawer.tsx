@@ -170,6 +170,7 @@ function SettingsForm({
     ...initial,
     liveTitle: initial.liveTitle ?? "",
     showAiFlags: initial.showAiFlags ?? false,
+    streamOnSite: initial.streamOnSite ?? false,
     songAlerts: initial.songAlerts ?? true,
     evenVolume: initial.evenVolume ?? { enabled: true, level: "NORMAL" as const, boostQuiet: true },
     queueRules: initial.queueRules ?? { freeTurnEvery: null, noSameArtistTwice: false },
@@ -200,6 +201,7 @@ function SettingsForm({
         repeatsAllowed: form.repeatsAllowed,
         duplicateTracksAllowed: form.duplicateTracksAllowed,
         showAiFlags: form.showAiFlags,
+        streamOnSite: form.streamOnSite,
         songAlerts: form.songAlerts,
         guestSubmissions: form.guestSubmissions,
         evenVolume: form.evenVolume,
@@ -271,18 +273,40 @@ function SettingsForm({
             </Field>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Streaming platform">
+            <Field
+              label="Streaming platform"
+              hint={
+                form.streamOnSite
+                  ? "You stream right here: listeners hear you on your station page. After you go live, press Stream on TheQueue in your console."
+                  : undefined
+              }
+            >
               <select
-                value={form.primaryStreamingPlatform}
-                onChange={(e) => set("primaryStreamingPlatform", e.target.value as StreamingPlatform)}
+                value={form.streamOnSite ? "THEQUEUE" : form.primaryStreamingPlatform}
+                onChange={(e) => {
+                  if (e.target.value === "THEQUEUE") {
+                    set("streamOnSite", true);
+                  } else {
+                    setForm((f) => ({
+                      ...f,
+                      streamOnSite: false,
+                      primaryStreamingPlatform: e.target.value as StreamingPlatform,
+                    }));
+                    setSaved(false);
+                  }
+                }}
                 className={inputClass}
               >
+                {(station.onSiteStreamingAllowed !== false || form.streamOnSite) && (
+                  <option value="THEQUEUE">TheQueue (stream right here)</option>
+                )}
                 <option value={StreamingPlatform.TWITCH}>Twitch</option>
                 <option value={StreamingPlatform.YOUTUBE}>YouTube</option>
                 <option value={StreamingPlatform.KICK}>Kick</option>
                 <option value={StreamingPlatform.TIKTOK}>TikTok</option>
               </select>
             </Field>
+            {!form.streamOnSite && (
             <Field label="Channel link" hint="Where viewers watch and listen to you.">
               <input
                 type="url"
@@ -292,6 +316,7 @@ function SettingsForm({
                 className={inputClass}
               />
             </Field>
+            )}
           </div>
           <Field
             label="Discord invite (optional)"

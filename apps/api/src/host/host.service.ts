@@ -19,6 +19,7 @@ import {
   slugifyHostname,
   MAX_ACTIVE_PRIORITY_TIERS,
   SHOW_AI_FLAGS_KEY,
+  STREAM_ON_SITE_KEY,
   SONG_ALERTS_KEY,
   GUEST_SUBMIT_KEY,
 } from "@platform/validation";
@@ -1111,6 +1112,10 @@ export class HostService {
       showTopSupporters: await supportersShownPublicly(this.prisma, station.id),
       evenVolume: await this.evenVolume(station.id),
       showAiFlags: await this.aiFlagsShown(station.id),
+      streamOnSite:
+        (await this.prisma.stationSetting.findUnique({
+          where: { stationId_key: { stationId: station.id, key: STREAM_ON_SITE_KEY } },
+        }))?.value === "true",
       songAlerts: await this.songAlertsOn(station.id),
       queueRules: await loadQueueRules(this.prisma, station.id),
       guestSubmissions:
@@ -1283,6 +1288,19 @@ export class HostService {
       await this.prisma.stationSetting.upsert({
         where: { stationId_key: { stationId: station.id, key: SHOW_SUPPORTERS_KEY } },
         create: { id: generateUuidV7(), stationId: station.id, key: SHOW_SUPPORTERS_KEY, value },
+        update: { value },
+      });
+    }
+
+    // Where the host streams: on TheQueue, or TikTok/Twitch (their platform and link)
+    if (input.streamOnSite !== undefined) {
+      if (input.streamOnSite && (hostProfile as { onSiteStreamingBlocked?: boolean }).onSiteStreamingBlocked) {
+        throw new ForbiddenException("Streaming on TheQueue isn't available for your station");
+      }
+      const value = String(Boolean(input.streamOnSite));
+      await this.prisma.stationSetting.upsert({
+        where: { stationId_key: { stationId: station.id, key: STREAM_ON_SITE_KEY } },
+        create: { id: generateUuidV7(), stationId: station.id, key: STREAM_ON_SITE_KEY, value },
         update: { value },
       });
     }

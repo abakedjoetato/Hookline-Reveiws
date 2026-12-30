@@ -891,7 +891,11 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
           Pass queue
         </BarButton>
         {isLive && station.onSiteStreamingAllowed !== false && (
-          <BarButton onClick={() => setShowOnAir(true)} icon={<Radio className="h-4 w-4" />} tone={onAirLive ? "rose" : "default"}>
+          <BarButton
+            onClick={() => setShowOnAir(true)}
+            icon={<Radio className="h-4 w-4" />}
+            tone={onAirLive ? "rose" : station.hostSettings?.streamOnSite ? "violet" : "default"}
+          >
             {onAirLive ? (
               <>
                 On air <span className="font-mono tabular-nums">{onAirClock}</span>
@@ -1054,6 +1058,9 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
           onClose={() => setShowGoLive(false)}
           onLive={async () => {
             setShowGoLive(false);
+            // Streams on TheQueue: open the streaming panel straight away (the
+            // browser needs a press to start the mic, so the host presses Start)
+            if (station.hostSettings?.streamOnSite && station.onSiteStreamingAllowed !== false) setShowOnAir(true);
             await reloadStation();
             bump();
           }}
@@ -1238,8 +1245,9 @@ function GoLiveDialog({
         <div>
           <h2 className="text-lg font-bold text-zinc-50">Go live</h2>
           <p className="text-xs text-zinc-400 mt-1">
-            Start your stream on {labelFor(station.primaryStreamingPlatform)} first. Viewers listen there,
-            and submit tracks on your station page.
+            {station.hostSettings?.streamOnSite
+              ? "You stream right here on TheQueue: after you go live, start your audio in the box that opens. Listeners hear you and submit tracks on your station page."
+              : `Start your stream on ${labelFor(station.primaryStreamingPlatform)} first. Viewers listen there, and submit tracks on your station page.`}
           </p>
         </div>
         <ShowPresetPicker
@@ -1263,6 +1271,7 @@ function GoLiveDialog({
             className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 focus:outline-none focus:border-violet-500"
           />
         </label>
+        {!station.hostSettings?.streamOnSite && (
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold text-zinc-300">Where viewers can watch and listen</span>
           <input
@@ -1273,6 +1282,7 @@ function GoLiveDialog({
             className="w-full h-10 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-violet-500"
           />
         </label>
+        )}
         <div className="space-y-3 pt-1 border-t border-zinc-800">
           <div className="pt-3 space-y-3">
             <Toggle checked={submissionsOpen} onChange={setSubmissionsOpen} label="Open submissions" />
