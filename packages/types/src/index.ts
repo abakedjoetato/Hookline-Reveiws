@@ -1169,6 +1169,8 @@ export interface HostStationSettings {
   evenVolume: EvenVolumeSettings;
   /** Show the private AI music flags in the console (off by default) */
   showAiFlags: boolean;
+  /** The host streams on TheQueue instead of TikTok/Twitch (off by default) */
+  streamOnSite?: boolean;
   /** Send artists bell alerts when their song is up next, playing, played or skipped (on by default) */
   songAlerts: boolean;
   /** Rules for which song plays when the host presses Next (both off by default) */
@@ -1224,6 +1226,8 @@ export interface HostEntryListen {
 
 export interface PublicStationDetail {
   id: string;
+  /** The host streams on TheQueue (not TikTok/Twitch) */
+  streamsOnSite?: boolean;
   stationName: string;
   hostname: string;
   slug: string;

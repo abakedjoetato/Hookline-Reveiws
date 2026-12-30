@@ -24,7 +24,18 @@ export function useOnSiteAudio(sessionId: string | null, initialOnAir: boolean) 
   return onAir;
 }
 
-export function ListenLive({ sessionId, onAir, hostName }: { sessionId: string; onAir: boolean; hostName: string }) {
+export function ListenLive({
+  sessionId,
+  onAir,
+  expected = false,
+  hostName,
+}: {
+  sessionId: string;
+  onAir: boolean;
+  /** The host streams here, but hasn't started yet: say it's starting soon */
+  expected?: boolean;
+  hostName: string;
+}) {
   const [playing, setPlaying] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [volume, setVolume] = React.useState(1);
@@ -90,7 +101,23 @@ export function ListenLive({ sessionId, onAir, hostName }: { sessionId: string; 
     setTimeout(() => wantRef.current && connect(), 1500 * retriesRef.current);
   };
 
-  if (!onAir) return null;
+  if (!onAir) {
+    if (!expected) return null;
+    return (
+      <section
+        aria-label="Listen live"
+        className="flex items-center gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4"
+      >
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-400">
+          <Radio className="h-6 w-6" />
+        </div>
+        <div>
+          <p className="text-sm font-bold text-zinc-100">Streaming on TheQueue</p>
+          <p className="text-xs text-zinc-400">{hostName}&apos;s audio starts here soon. The player appears by itself.</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section

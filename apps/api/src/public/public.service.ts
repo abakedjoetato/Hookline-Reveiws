@@ -1,4 +1,5 @@
 import { sharedLiveForStation } from "../collab/collab-core";
+import { STREAM_ON_SITE_KEY } from "@platform/validation";
 import { ARTWORK_FILES_SELECT, pickArtworkKey } from "../common/artwork-key";
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { STORAGE_SERVICE, StorageService } from "../storage/storage.interface";
@@ -263,6 +264,10 @@ export class PublicService {
       bannerImageKey: station.bannerImageKey,
       primaryStreamingPlatform: station.primaryStreamingPlatform as StreamingPlatform,
       streamUrl: station.streamUrl,
+      streamsOnSite:
+        (await this.prisma.stationSetting.findUnique({
+          where: { stationId_key: { stationId: station.id, key: STREAM_ON_SITE_KEY } },
+        }))?.value === "true",
       acceptedContentRules: station.acceptedContentRules,
       explicitContentAllowed: station.explicitContentAllowed,
       maxTrackDurationSeconds: station.maxTrackDurationSeconds,

@@ -249,7 +249,8 @@ export default function StationVanityPage() {
     );
   }
 
-  const streamingHere = isLive && onSiteAudio;
+  // On air here right now, or the host's chosen platform is TheQueue
+  const streamingHere = (isLive && onSiteAudio) || Boolean(station.streamsOnSite);
   const platform = streamingHere ? "TheQueue" : platformLabel(station.primaryStreamingPlatform);
   // Streaming here: no link out to TikTok/Twitch, the player below is the stream
   const streamUrl = streamingHere ? null : liveSession?.streamUrl || station.streamUrl || null;
@@ -488,7 +489,12 @@ export default function StationVanityPage() {
           )}
 
           {isLive && liveSession && (
-            <ListenLive sessionId={liveSession.id} onAir={onSiteAudio} hostName={station.hostName} />
+            <ListenLive
+              sessionId={liveSession.id}
+              onAir={onSiteAudio}
+              expected={Boolean(station.streamsOnSite)}
+              hostName={station.hostName}
+            />
           )}
 
           {isLive && liveSession ? (
