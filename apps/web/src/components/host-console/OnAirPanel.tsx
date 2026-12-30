@@ -4,6 +4,7 @@ import * as React from "react";
 import { Headphones, Loader2, Mic, MicOff, Music, Radio, SlidersHorizontal, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { onAirSupported, tabAudioSupported, type useOnAir } from "./useOnAir";
+import { TAKEN_KEYS, keyFromEvent, keyLabel, readOnAirPrefs, saveOnAirPrefs, useMuteKey } from "./onAirPrefs";
 
 type OnAir = ReturnType<typeof useOnAir>;
 
@@ -44,10 +45,12 @@ export function OnAirPanel({
   const [saving, setSaving] = React.useState(false);
   const [termsError, setTermsError] = React.useState<string | null>(null);
   const [mics, setMics] = React.useState<MediaDeviceInfo[]>([]);
-  const [micId, setMicId] = React.useState<string>("");
-  const [micCleanup, setMicCleanup] = React.useState(true);
-  const [extraId, setExtraId] = React.useState<string>("");
-  const [includeSongs, setIncludeSongs] = React.useState(tabAudioSupported());
+  // Last time's choices, so Go live can start the stream by itself next time
+  const saved = React.useMemo(() => readOnAirPrefs({ includeSongs: tabAudioSupported() }), []);
+  const [micId, setMicId] = React.useState<string>(saved.micId);
+  const [micCleanup, setMicCleanup] = React.useState(saved.micCleanup);
+  const [extraId, setExtraId] = React.useState<string>(saved.extraId);
+  const [includeSongs, setIncludeSongs] = React.useState(saved.includeSongs && tabAudioSupported());
   const clock = useOnAirClock(onAir.startedAt);
   const live = onAir.status === "on" || onAir.status === "reconnecting";
 
@@ -157,6 +160,7 @@ export function OnAirPanel({
               />
             )}
             {onAir.notice && <p className="text-xs text-amber-300">{onAir.notice}</p>}
+            <MuteShortcut />
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -255,13 +259,15 @@ export function OnAirPanel({
               <Headphones className="mt-0.5 h-4 w-4 shrink-0" />
               Wear headphones, so your mic doesn&apos;t pick up the songs from your speakers.
             </p>
+            <MuteShortcut />
             {onAir.error && <p className="text-sm text-rose-400">{onAir.error}</p>}
             <button
               type="button"
               disabled={onAir.status === "starting"}
-              onClick={() =>
-                void onAir.start({ micDeviceId: micId || undefined, micCleanup, extraDeviceId: extraId || undefined, includeSongs })
-              }
+              onClick={() => {
+                saveOnAirPrefs({ micId, micCleanup, extraId, includeSongs });
+                void onAir.start({ micDeviceId: micId || undefined, micCleanup, extraDeviceId: extraId || undefined, includeSongs });
+              }}
               className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-lg bg-rose-500 hover:bg-rose-400 text-sm font-bold text-white disabled:opacity-60"
             >
               {onAir.status === "starting" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radio className="h-4 w-4" />}
@@ -311,6 +317,59 @@ function Meter({
         aria-label={`${label} volume`}
         className="w-full accent-rose-500"
       />
+    </div>
+  );
+}
+
+/** The host picks the key that mutes and unmutes their mic */
+function MuteShortcut() {
+  const key = useMuteKey();
+  const [listening, setListening] = React.useState(false);
+  const [note, setNote] = React.useState<string | null>(null);
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-zinc-300">Mute shortcut</p>
+        <p className="text-[11px] text-zinc-500">
+          {note ?? "Works while the console tab is in front (not while typing in a box)."}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setListening(true);
+          setNote("Press the key you want…");
+        }}
+        onBlur={() => {
+          setListening(false);
+          setNote(null);
+        }}
+        onKeyDown={(e) => {
+          if (!listening) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.key === "Escape") {
+            setListening(false);
+            setNote(null);
+            return;
+          }
+          if (e.ctrlKey || e.metaKey || e.altKey || ["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
+          const k = keyFromEvent(e);
+          if (TAKEN_KEYS.has(k)) {
+            setNote(`${keyLabel(k)} is already a console shortcut. Pick another key.`);
+            return;
+          }
+          saveOnAirPrefs({ muteKey: k });
+          setListening(false);
+          setNote(null);
+        }}
+        aria-label={`Mute shortcut: ${keyLabel(key)}. Press to change`}
+        className={`h-9 min-w-[3.5rem] rounded-lg border px-3 font-mono text-sm font-bold ${
+          listening ? "border-rose-500 bg-rose-500/15 text-rose-100 animate-pulse" : "border-zinc-700 text-zinc-100 hover:bg-zinc-800"
+        }`}
+      >
+        {listening ? "…" : keyLabel(key)}
+      </button>
     </div>
   );
 }

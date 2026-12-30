@@ -25,7 +25,8 @@ import {
   ArrowRightLeft,
   Handshake,
 } from "lucide-react";
-import { useOnAir } from "./useOnAir";
+import { tabAudioSupported, useOnAir } from "./useOnAir";
+import { keyLabel, readOnAirPrefs, useMuteKey } from "./onAirPrefs";
 import { OnAirPanel, useOnAirClock } from "./OnAirPanel";
 import { MicControl } from "./MicControl";
 import { api } from "@/lib/api";
@@ -251,6 +252,29 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
   const [onAirTermsAccepted, setOnAirTermsAccepted] = React.useState(Boolean(station.onSiteStreamingTermsAccepted));
   const onAirClock = useOnAirClock(onAir.startedAt);
   const onAirLive = onAir.status === "on" || onAir.status === "reconnecting";
+  const muteKey = useMuteKey();
+  const streamsHere = Boolean(station.hostSettings?.streamOnSite) && station.onSiteStreamingAllowed !== false;
+  /** Starts streaming with the host's last choices (the terms come first, the first time) */
+  const startStreaming = (forSessionId?: string | null) => {
+    if (!onAirTermsAccepted) {
+      setShowOnAir(true);
+      return;
+    }
+    const prefs = readOnAirPrefs({ includeSongs: tabAudioSupported() });
+    void onAir.start(
+      {
+        micDeviceId: prefs.micId || undefined,
+        micCleanup: prefs.micCleanup,
+        extraDeviceId: prefs.extraId || undefined,
+        includeSongs: prefs.includeSongs && tabAudioSupported(),
+      },
+      forSessionId,
+    );
+  };
+  // Something went wrong starting: show the streaming box with what happened
+  React.useEffect(() => {
+    if (onAir.error) setShowOnAir(true);
+  }, [onAir.error]);
   const [showCollab, setShowCollab] = React.useState(false);
   // Changes shown straight away while the server confirms them
   const [pending, setPending] = React.useState<Record<string, PendingChange>>({});
@@ -557,12 +581,15 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
       b: isLive && currentEntryId ? backToQueue : undefined,
       f: isLive && station.hostSettings?.freeSkipTierId ? freeSkip : undefined,
       "?": () => setPaletteOpen(true),
+      // The host's own mute shortcut, while streaming on TheQueue
+      ...(onAirLive ? { [muteKey]: onAir.toggleMicMuted } : {}),
     },
     () => setPaletteOpen((o) => !o),
   );
   const waitingSongs = (queue.data?.active ?? []).filter((e) => e.status !== "PLAYING");
   const commands: Command[] = [
     { id: "toggle", group: "Player", label: "Play or pause", keys: "Space", run: () => playerCommand("toggle") },
+    { id: "mute", group: "Player", label: "Mute or unmute your mic", hint: "While streaming on TheQueue", keys: keyLabel(muteKey), disabled: !onAirLive, run: onAir.toggleMicMuted },
     { id: "back10", group: "Player", label: "Back 10 seconds", keys: "←", run: () => playerCommand("back10") },
     { id: "fwd10", group: "Player", label: "Forward 10 seconds", keys: "→", run: () => playerCommand("forward10") },
     { id: "next", group: "Player", label: "Load next song", keys: "N", disabled: !isLive || waitingCount === 0, run: () => void loadNext() },
@@ -630,7 +657,26 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
         </div>
 
         {/* Streaming on TheQueue: the mic switch and meter stay in view everywhere */}
-        {onAirLive && <MicControl muted={onAir.micMuted} level={onAir.micLevel} onToggle={onAir.toggleMicMuted} />}
+        {onAirLive && (
+          <MicControl
+            muted={onAir.micMuted}
+            level={onAir.micLevel}
+            onToggle={onAir.toggleMicMuted}
+            shortcut={keyLabel(muteKey)}
+          />
+        )}
+        {/* Live, streams here, but not streaming (e.g. after a refresh): one press resumes */}
+        {isLive && streamsHere && !onAirLive && (
+          <button
+            type="button"
+            onClick={() => startStreaming()}
+            disabled={onAir.status === "starting"}
+            className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-rose-500/30 disabled:opacity-60"
+          >
+            {onAir.status === "starting" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Radio className="h-5 w-5" />}
+            {onAir.status === "starting" ? "Starting…" : "Start streaming"}
+          </button>
+        )}
         <span
           className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-black uppercase tracking-wider ${
             isLive ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-zinc-800 text-zinc-400 border border-zinc-700"
@@ -1059,11 +1105,12 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
         <GoLiveDialog
           station={station}
           onClose={() => setShowGoLive(false)}
-          onLive={async () => {
+          onLive={async (newSessionId) => {
             setShowGoLive(false);
-            // Streams on TheQueue: open the streaming panel straight away (the
-            // browser needs a press to start the mic, so the host presses Start)
-            if (station.hostSettings?.streamOnSite && station.onSiteStreamingAllowed !== false) setShowOnAir(true);
+            // Streams on TheQueue: start streaming right away, while the Go live
+            // press still counts (browsers only open the mic and tab sharing
+            // straight after a press)
+            if (streamsHere) startStreaming(newSessionId);
             await reloadStation();
             bump();
           }}
@@ -1203,7 +1250,7 @@ function GoLiveDialog({
 }: {
   station: HostStationDetail;
   onClose: () => void;
-  onLive: () => Promise<void>;
+  onLive: (sessionId?: string) => Promise<void>;
 }) {
   const s = station.hostSettings;
   const [title, setTitle] = React.useState(s?.liveTitle || `${station.stationName} — music reviews`);
@@ -1226,7 +1273,7 @@ function GoLiveDialog({
     setBusy(true);
     setError(null);
     try {
-      await api.host.goLive({
+      const live = await api.host.goLive({
         liveTitle: title.trim(),
         primaryStreamingPlatform: station.primaryStreamingPlatform,
         streamUrl: streamUrl.trim() || undefined,
@@ -1234,7 +1281,7 @@ function GoLiveDialog({
         freeLineOpen,
         paidSubmissionsOpen: paidOpen,
       });
-      await onLive();
+      await onLive(live?.id);
     } catch (err: any) {
       setError(err?.message || "Couldn't go live");
       setBusy(false);

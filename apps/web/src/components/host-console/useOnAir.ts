@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { io, type Socket } from "socket.io-client";
+import { readOnAirPrefs, saveOnAirPrefs } from "./onAirPrefs";
 
 /**
  * Streaming a live's audio on TheQueue, from the host's browser.
@@ -46,6 +47,8 @@ export function useOnAir(sessionId: string | null) {
   const [startedAt, setStartedAt] = React.useState<number | null>(null);
   const [songsCaptured, setSongsCaptured] = React.useState(false);
   const [micMuted, setMicMuted] = React.useState(false);
+  // A mute from before a refresh still holds
+  React.useEffect(() => setMicMuted(readOnAirPrefs({ includeSongs: true }).micMuted), []);
   const [micLevel, setMicLevel] = React.useState(0);
   const [songLevel, setSongLevel] = React.useState(0);
   const [extraLevel, setExtraLevel] = React.useState(0);
@@ -124,7 +127,9 @@ export function useOnAir(sessionId: string | null) {
   }, [cleanup]);
 
   const start = React.useCallback(
-    async ({ micDeviceId, micCleanup, extraDeviceId, includeSongs }: OnAirStartOptions) => {
+    async ({ micDeviceId, micCleanup, extraDeviceId, includeSongs }: OnAirStartOptions, forSessionId?: string | null) => {
+      // Straight after Go live the new live's id isn't in the page yet
+      if (forSessionId) sessionRef.current = forSessionId;
       const sid = sessionRef.current;
       if (!sid) return;
       const wsUrl = process.env.NEXT_PUBLIC_WS_URL;
@@ -312,10 +317,14 @@ export function useOnAir(sessionId: string | null) {
     [cleanup, extraVolume, micMuted, micVolume, songVolume, startRecorder, stop],
   );
 
-  // The live ended or changed: stop streaming
+  // The live ended or changed to another one: stop streaming
+  const lastPropRef = React.useRef(sessionId);
   React.useEffect(() => {
-    if (sessionRef.current && sessionRef.current !== sessionId && status !== "off") stop();
-    sessionRef.current = sessionId;
+    const prev = lastPropRef.current;
+    lastPropRef.current = sessionId;
+    if (prev === sessionId) return;
+    if (prev && status !== "off") stop();
+    if (sessionId) sessionRef.current = sessionId;
   }, [sessionId, status, stop]);
   React.useEffect(() => () => cleanup(), [cleanup]);
 
@@ -334,6 +343,7 @@ export function useOnAir(sessionId: string | null) {
   const toggleMicMuted = () => {
     setMicMuted((m) => {
       if (micGainRef.current) micGainRef.current.gain.value = m ? micVolume : 0;
+      saveOnAirPrefs({ micMuted: !m });
       return !m;
     });
   };
