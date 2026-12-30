@@ -71,6 +71,14 @@ export function useOnAir(sessionId: string | null) {
   const meterTimer = React.useRef<ReturnType<typeof setInterval> | null>(null);
   const sessionRef = React.useRef(sessionId);
   const stoppingRef = React.useRef(false);
+  // Pieces sent but not yet received by the server, with when they were sent.
+  // If the host's upload falls behind, the browser queues audio and the
+  // stream drifts later and later: past a few seconds, the console drops the
+  // queue and restarts the stream at the live moment.
+  const pendingRef = React.useRef(new Map<number, number>());
+  const seqRef = React.useRef(0);
+  const catchingUpRef = React.useRef(false);
+  const [caughtUpAt, setCaughtUpAt] = React.useState<number | null>(null);
 
   const startRecorder = React.useCallback(() => {
     const dest = destRef.current;
@@ -82,9 +90,13 @@ export function useOnAir(sessionId: string | null) {
     // stream's opening header first
     const rec = new MediaRecorder(dest.stream, { mimeType: MIME, audioBitsPerSecond: 128_000 });
     rec.ondataavailable = async (e) => {
-      if (!e.data.size || !socket.connected || recorderRef.current !== rec) return;
+      if (!e.data.size || !socket.connected || recorderRef.current !== rec || catchingUpRef.current) return;
       const data = await e.data.arrayBuffer();
-      socket.emit("onair.chunk", { sessionId: sessionRef.current, data });
+      const seq = ++seqRef.current;
+      pendingRef.current.set(seq, performance.now());
+      socket.timeout(20_000).emit("onair.chunk", { sessionId: sessionRef.current, data }, () => {
+        pendingRef.current.delete(seq);
+      });
     };
     recorderRef.current = rec;
     rec.start(250);
@@ -125,6 +137,34 @@ export function useOnAir(sessionId: string | null) {
     setExtraCaptured(false);
     setNotice(null);
   }, [cleanup]);
+
+  /** The upload fell behind: drop what's queued and restart at the live moment */
+  const catchUp = React.useCallback(async () => {
+    const socket = socketRef.current;
+    if (!socket || catchingUpRef.current || stoppingRef.current) return;
+    catchingUpRef.current = true;
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    if (rec && rec.state !== "inactive") rec.stop();
+    // Let what's already on its way arrive (or give up on it)
+    const until = performance.now() + 8_000;
+    while (pendingRef.current.size && performance.now() < until && socket.connected) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    pendingRef.current.clear();
+    if (stoppingRef.current || !socket.connected) {
+      catchingUpRef.current = false;
+      return;
+    }
+    const ack = await socket.emitWithAck("onair.start", { sessionId: sessionRef.current }).catch(() => null);
+    catchingUpRef.current = false;
+    if (ack?.success) {
+      startRecorder();
+      setCaughtUpAt(Date.now());
+    }
+  }, [startRecorder]);
+  const catchUpRef = React.useRef(catchUp);
+  catchUpRef.current = catchUp;
 
   const start = React.useCallback(
     async ({ micDeviceId, micCleanup, extraDeviceId, includeSongs }: OnAirStartOptions, forSessionId?: string | null) => {
@@ -272,6 +312,10 @@ export function useOnAir(sessionId: string | null) {
           setExtraLevel(level(extraMeterRef.current));
           // The engine must keep running, or listeners hear silence
           if (ctxRef.current && ctxRef.current.state !== "running") void ctxRef.current.resume().catch(() => {});
+          // The oldest piece still on its way: over 3 s means the stream is falling behind
+          let oldest = Infinity;
+          for (const t of pendingRef.current.values()) oldest = Math.min(oldest, t);
+          if (oldest !== Infinity && performance.now() - oldest > 3_000) void catchUpRef.current();
         }, 120);
 
         const socket = io(wsUrl, {
@@ -291,6 +335,7 @@ export function useOnAir(sessionId: string | null) {
             stop();
             return;
           }
+          pendingRef.current.clear();
           startRecorder();
           setStatus("on");
           setStartedAt((t) => t ?? Date.now());
@@ -349,6 +394,8 @@ export function useOnAir(sessionId: string | null) {
   };
 
   return {
+    /** When the stream last jumped ahead because the upload fell behind */
+    caughtUpAt,
     status,
     error,
     notice,
