@@ -5,6 +5,8 @@ import { io, Socket } from "socket.io-client";
 
 /** Window event fired when a song battle in the joined live changes */
 export const BATTLE_EVENT = "thequeue:battle";
+/** The host started or stopped streaming audio on TheQueue */
+export const ONAIR_EVENT = "thequeue:onair";
 
 /** Window event fired when the host's picks of the night change */
 export const PICKS_EVENT = "thequeue:picks";
@@ -285,6 +287,9 @@ export const useLiveSocket = (
       // Song battles keep their own state: tell battle cards on the page to refresh
       socket.on("battle.updated", () => {
         window.dispatchEvent(new CustomEvent(BATTLE_EVENT));
+      });
+      socket.on("onair.changed", (data: { sessionId: string; onAir: boolean }) => {
+        window.dispatchEvent(new CustomEvent(ONAIR_EVENT, { detail: data }));
       });
     } catch {
       // Fallback

@@ -94,6 +94,7 @@ export class AdminHostsService {
         totalEarningsCents,
         createdAt: u.createdAt.toISOString(),
         soundCheckEnabled: Boolean((profile as any)?.soundCheckEnabled),
+        onSiteStreamingBlocked: Boolean((profile as any)?.onSiteStreamingBlocked),
       };
     });
 
@@ -257,6 +258,26 @@ export class AdminHostsService {
       });
     });
     return { success: true, soundCheckEnabled: enabled };
+  }
+
+  /** Streaming audio on TheQueue: every host can unless an admin blocks them */
+  async setOnSiteStreaming(hostProfileId: string, adminUserId: string, blocked: boolean, reason?: string) {
+    const profile = await this.prisma.hostProfile.findUnique({ where: { id: hostProfileId } });
+    if (!profile) throw new NotFoundException("Host profile not found");
+    await this.prisma.$transaction(async (tx) => {
+      await tx.hostProfile.update({
+        where: { id: hostProfileId },
+        data: { onSiteStreamingBlocked: blocked, onSiteStreamingSetAt: new Date(), onSiteStreamingSetById: adminUserId },
+      });
+      await this.auditLogsService.logAction({
+        actingAdminUserId: adminUserId,
+        actionType: blocked ? "HOST_ON_SITE_STREAMING_BLOCKED" : "HOST_ON_SITE_STREAMING_ALLOWED",
+        targetEntityType: "HostProfile",
+        targetEntityId: hostProfileId,
+        reason: reason || `Streaming on TheQueue ${blocked ? "blocked" : "allowed"}`,
+      });
+    });
+    return { success: true, onSiteStreamingBlocked: blocked };
   }
 
   /**

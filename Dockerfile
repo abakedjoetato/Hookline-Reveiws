@@ -65,6 +65,12 @@ USER node
 ENTRYPOINT ["/usr/bin/tini", "--"]
 
 FROM server-runtime AS api
+# ffmpeg turns a host's audio into the MP3 listeners hear when they stream on TheQueue
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
+USER node
 COPY --from=build --chown=node:node /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build --chown=node:node /app/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules

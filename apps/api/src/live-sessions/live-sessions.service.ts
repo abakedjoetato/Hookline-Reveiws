@@ -1,4 +1,5 @@
 import { queuePositions } from "./queue-position";
+import { LiveAudioService } from "./live-audio.service";
 import { ownedSongsWhere, ownsSong } from "../submissions/song-ownership";
 
 import { ARTWORK_FILES_SELECT, pickArtworkKey, type ArtworkFiles } from "../common/artwork-key";
@@ -59,6 +60,7 @@ export class LiveSessionsService {
     private readonly events: LiveSessionsEventService,
     @Optional() @Inject(STORAGE_SERVICE) private readonly storage?: StorageService,
     @Optional() private readonly badges?: BadgesService,
+    @Optional() private readonly liveAudio?: LiveAudioService,
   ) {}
 
   async createLiveSession(
@@ -889,6 +891,7 @@ export class LiveSessionsService {
       startedAt: session.startedAt,
       primaryStreamingPlatform: session.primaryStreamingPlatform as StreamingPlatform,
       streamUrl: session.sessionLiveUrl || session.savedProfileUrlSnapshot || null,
+      onSiteAudio: this.liveAudio ? await this.liveAudio.isOnAir(id) : false,
       queueRevision: session.queueRevision,
       submissionsOpen: session.submissionsOpen,
       freeLineOpen: session.freeLineOpen,

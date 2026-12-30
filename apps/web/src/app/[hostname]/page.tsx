@@ -1,5 +1,6 @@
 "use client";
 
+import { ListenLive, useOnSiteAudio } from "@/components/ListenLive";
 import * as React from "react";
 import { useParams, notFound } from "next/navigation";
 import Link from "next/link";
@@ -103,6 +104,8 @@ export default function StationVanityPage() {
   }, []);
 
   const liveSession = station?.currentSession ?? null;
+  // The host streams on TheQueue right now (instead of, or as well as, TikTok/Twitch)
+  const onSiteAudio = useOnSiteAudio(liveSession?.id ?? null, Boolean(liveSession?.onSiteAudio));
   // A paused broadcast is still on air: keep showing its queue
   const isLive = Boolean(
     station?.isLive && liveSession && (liveSession.status === "LIVE" || liveSession.status === "PAUSED"),
@@ -246,8 +249,10 @@ export default function StationVanityPage() {
     );
   }
 
-  const platform = platformLabel(station.primaryStreamingPlatform);
-  const streamUrl = liveSession?.streamUrl || station.streamUrl || null;
+  const streamingHere = isLive && onSiteAudio;
+  const platform = streamingHere ? "TheQueue" : platformLabel(station.primaryStreamingPlatform);
+  // Streaming here: no link out to TikTok/Twitch, the player below is the stream
+  const streamUrl = streamingHere ? null : liveSession?.streamUrl || station.streamUrl || null;
   const queueHidden = station.publicQueueVisibilityMode === "HIDE_PUBLIC_QUEUE";
 
   return (
@@ -480,6 +485,10 @@ export default function StationVanityPage() {
               onSubmit={openSubmit}
               onState={setSongWars}
             />
+          )}
+
+          {isLive && liveSession && (
+            <ListenLive sessionId={liveSession.id} onAir={onSiteAudio} hostName={station.hostName} />
           )}
 
           {isLive && liveSession ? (

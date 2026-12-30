@@ -792,6 +792,8 @@ export class ApiClient {
     updateStation: (data: import("@platform/types").UpdateStationDto) =>
       this.patch<import("@platform/types").HostStationDetail>("/host/station", data),
 
+    /** The host agreed to the streaming terms (first time they stream on TheQueue) */
+    acceptOnSiteStreamingTerms: () => this.post<{ success: boolean }>("/host/on-site-streaming/terms", {}),
     goLive: (data: import("@platform/types").GoLiveDto) =>
       this.post<import("@platform/types").PublicLiveSessionDetail>("/host/go-live", data),
 
@@ -899,6 +901,13 @@ export class ApiClient {
     /** Sound check (beta): give a host automatic defect markers, or take it away */
     setHostSoundCheck: (hostProfileId: string, enabled: boolean, reason?: string) =>
       this.put<{ success: boolean; soundCheckEnabled: boolean }>(`/admin/hosts/${hostProfileId}/sound-check`, { enabled, reason }),
+
+    /** Streaming audio on TheQueue: block a host from it, or allow them again */
+    setHostOnSiteStreaming: (hostProfileId: string, blocked: boolean, reason?: string) =>
+      this.put<{ success: boolean; onSiteStreamingBlocked: boolean }>(`/admin/hosts/${hostProfileId}/on-site-streaming`, {
+        blocked,
+        reason,
+      }),
 
     getCustomization: () =>
       this.get<import("@platform/types").AdminCustomizationConfig>(
