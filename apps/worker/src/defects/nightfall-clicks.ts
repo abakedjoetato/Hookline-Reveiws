@@ -8,6 +8,8 @@ export interface NightfallHit {
   b: number;
   chans: number;
   excess: number;
+  /** how far the burst stands out from the prediction error just around it */
+  iso: number;
   pre: number;
   post: number;
 }
@@ -79,6 +81,15 @@ export class NightfallClicks {
     return sev >= 0.66 ? "HEAVY" : sev >= 0.33 ? "MEDIUM" : "LIGHT";
   }
 
+  /**
+   * Still Heavy at Nightfall's most relaxed sensitivity (0): the click line is 6.5 sigma instead of 5
+   * (2.3 dB higher) and it must stand out 9x from the error around it instead of 6.5x.
+   */
+  static heavyWhenRelaxed(h: NightfallHit): boolean {
+    const excessRelaxed = h.excess - 20 * Math.log10(6.5 / 5);
+    return excessRelaxed >= 8.2 && h.iso >= 9;
+  }
+
   private sensK(atHalf: number, span: number) { return atHalf - (this.sensitivity - 0.5) * 2 * span; }
 
   private process(final: boolean) {
@@ -97,7 +108,7 @@ export class NightfallClicks {
     const merged: NightfallHit[] = [];
     for (const m of per) {
       const t = merged[merged.length - 1];
-      if (t && m.a <= t.b + 8) { t.b = Math.max(t.b, m.b); t.chans |= m.chans; t.excess = Math.max(t.excess, m.excess); }
+      if (t && m.a <= t.b + 8) { t.b = Math.max(t.b, m.b); t.chans |= m.chans; t.excess = Math.max(t.excess, m.excess); t.iso = Math.max(t.iso, m.iso); }
       else merged.push({ ...m });
     }
     for (const m of merged) this.found(m);
@@ -184,7 +195,7 @@ export class NightfallClicks {
         if ((bk && fw) || (bk && pkAt(a0 - 2 * L - 3, b0 - 2 * L + 3) >= peak / 2) || (fw && pkAt(a0 + 2 * L - 3, b0 + 2 * L + 3) >= peak / 2)) lag = L;
       }
       if (lag) continue; // repeats every period: part of the waveform
-      hits.push({ a: a0, b: b0, chans: 0, excess: db(peak / (kThr * sg)), pre, post });
+      hits.push({ a: a0, b: b0, chans: 0, excess: db(peak / (kThr * sg)), iso, pre, post });
     }
     return hits;
   }

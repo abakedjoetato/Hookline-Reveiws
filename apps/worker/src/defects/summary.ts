@@ -59,7 +59,8 @@ export function summarize(defects: Defect[], durationSeconds: number): SoundChec
 
   // Heavy defects become markers; the worst one wins when several share a spot
   const marks: SoundCheckMark[] = [];
-  const heavyOnes = defects.filter((d) => d.tier === "HEAVY").sort((a, b) => a.at - b.at);
+  // only what is still Heavy at the most relaxed setting is marked automatically
+  const heavyOnes = defects.filter((d) => d.tier === "HEAVY" && (d.relaxedHeavy ?? true)).sort((a, b) => a.at - b.at);
   for (const d of heavyOnes) {
     const at = Math.round(d.at * 10) / 10;
     const label = `Heavy ${TYPE_LABEL[d.type]}`;

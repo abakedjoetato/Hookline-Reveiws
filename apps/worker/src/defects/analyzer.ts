@@ -16,6 +16,8 @@ import { NightfallClicks } from "./nightfall-clicks";
  * so a song graded here and in the app gets the same result.
  */
 export const DETECTOR_VERSION = "2.5.0";
+/** The most relaxed ear setting (Spectre's "Ear: Relaxed"): automatic marks are judged at this */
+export const RELAXED_EAR_DB = -4;
 
 export type DefectType = "CLICK" | "SHIMMER" | "RINGING" | "CLIPPING" | "DROPOUT";
 export type DefectTier = "UNHEARD" | "LIGHT" | "MEDIUM" | "HEAVY";
@@ -32,6 +34,11 @@ export interface Defect {
    * edge of hearing). Clipping: flattened samples. Dropout: dB the sound fell.
    */
   score: number;
+  /**
+   * Still Heavy at the most relaxed setting (ear "Relaxed", -4 dB; Nightfall clicks at sensitivity 0).
+   * Only these become automatic marks; the counts and verdict use the normal setting.
+   */
+  relaxedHeavy?: boolean;
   /** Plain-words detail, e.g. "right channel, loudest near 7 kHz" */
   detail: string;
 }
@@ -667,7 +674,7 @@ export class DefectAnalyzer {
         duration: 0,
         score: h.excess,
         detail: `waveform breaks where the music predicts it, ${h.excess.toFixed(1)} dB past the click line, ${ms.toFixed(2)} ms${h.chans === 3 ? ", both sides" : h.chans === 1 ? ", left" : ", right"} (Nightfall click check)`,
-      }, true);
+      }, true, NightfallClicks.heavyWhenRelaxed(h));
     });
     this.spec = new SpectralWatcher(sr, this.s, (type, tier, at, duration, score, detail) =>
       this.add({ type, tier, at, duration, score, detail }),
@@ -676,14 +683,21 @@ export class DefectAnalyzer {
 
   private nf!: NightfallClicks;
 
-  private add(d: Defect, graded = false) {
+  private add(d: Defect, graded = false, relaxedHeavy?: boolean) {
     // the same click found by two checks (Nightfall's and ours) is reported once
     if (d.type === "CLICK" && this.defects.some((o) => o.type === "CLICK" && Math.abs(o.at - d.at) < 0.005)) return;
     d.at = Math.round(Math.max(0, d.at) * 1000) / 1000;
     d.duration = Math.round(d.duration * 1000) / 1000;
-    if (graded) d.score = Math.round(d.score * 10) / 10;
-    else if (d.type === "CLICK" || d.type === "SHIMMER" || d.type === "RINGING") d.score = overHearing(this.s, d.type, d.score);
-    else d.score = Math.round(d.score);
+    if (graded) {
+      d.relaxedHeavy = relaxedHeavy ?? d.tier === "HEAVY";
+      d.score = Math.round(d.score * 10) / 10;
+    } else if (d.type === "CLICK" || d.type === "SHIMMER" || d.type === "RINGING") {
+      d.relaxedHeavy = gradeTier({ ...this.s, earOffsetDb: RELAXED_EAR_DB }, d.type, d.score) === "HEAVY";
+      d.score = overHearing(this.s, d.type, d.score);
+    } else {
+      d.relaxedHeavy = d.tier === "HEAVY";
+      d.score = Math.round(d.score);
+    }
     this.defects.push(d);
   }
 
@@ -895,7 +909,7 @@ export class DefectAnalyzer {
         duration: 0,
         score: p.db,
         detail: `snap / tick (${p.widthMs.toFixed(1)} ms, ${p.db.toFixed(0)} dB above the music around it)`,
-      }, true);
+      }, true, p.db + RELAXED_EAR_DB >= s.tickHeavyDb);
     }
     this.pendingTicks = keep;
     if (Number.isFinite(upTo)) this.recentTicks = this.recentTicks.filter((t) => t >= upTo - 2);
