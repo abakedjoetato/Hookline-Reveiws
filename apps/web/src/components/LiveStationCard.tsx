@@ -83,15 +83,20 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
   const isLive = station.isLive;
   const banner = imageUrlForKey(station.bannerImageKey);
   const photo = imageUrlForKey(station.profileImageKey);
+  const href = `/${station.slug}`;
 
+  // Built like a live channel tile: the whole card opens the station, the
+  // LIVE stamp and the songs-in-line count sit on the banner like a stream
+  // thumbnail's live and viewer-count chips, and the small buttons (copy
+  // link, open stream) sit above the card's link so they still work.
   return (
     <Card
-      className={`qt-lift group relative h-full overflow-hidden flex flex-col p-0 ${
+      className={`qt-lift group relative h-full overflow-hidden flex flex-col p-0 has-[.qt-card-link:focus-visible]:ring-2 has-[.qt-card-link:focus-visible]:ring-violet-400 ${
         station.trusted ? `border-amber-400/70 ${GOLD_RING}` : ""
       }`}
     >
       {/* Banner: the station's own art, or a glow in the theme colours */}
-      <div className="relative h-28 sm:h-32 overflow-hidden">
+      <div className="relative aspect-[16/6] overflow-hidden bg-zinc-950">
         {banner ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -107,36 +112,48 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/30 to-transparent"
+          className="absolute inset-0 bg-gradient-to-t from-zinc-900/90 via-transparent to-zinc-950/30"
         />
-        {isLive && <div aria-hidden="true" className="qt-scan absolute inset-0" />}
 
+        {/* Top: live or offline stamp, and the platform */}
         <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
           {isLive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-live px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white glow-live">
-              <span className="relative flex h-1.5 w-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-live px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+              <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
               </span>
               Live
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-full bg-zinc-950/70 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400 backdrop-blur">
+            <span className="inline-flex items-center rounded-[4px] bg-black/70 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-zinc-300">
               Offline
             </span>
           )}
-          <span className="rounded-full bg-zinc-950/70 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 backdrop-blur">
+          <span className="rounded-[4px] bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
             {getPlatformLabel(station.primaryStreamingPlatform)}
           </span>
         </div>
+
+        {/* Bottom: songs waiting, read at a glance like a viewer count */}
+        {station.queueCount !== undefined && (
+          <span
+            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-[4px] bg-black/75 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white"
+            title="Songs waiting in this host's queue"
+          >
+            <ListMusic className="h-3 w-3" aria-hidden="true" />
+            {station.queueCount} in line
+          </span>
+        )}
       </div>
 
-      <div className="relative flex flex-1 flex-col gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
-        {/* Host photo overlapping the banner */}
-        <div className="-mt-9 flex items-end justify-between gap-3">
+      {/* Not positioned, so the card link below stretches over the whole card */}
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
+        {/* Host photo overlapping the banner, then who it is */}
+        <div className="-mt-8 flex items-end gap-3">
           <div
-            className={`h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-zinc-900 bg-gradient-to-br from-violet-500 to-violet-800 flex items-center justify-center text-xl font-black text-white shadow-lg ${
-              isLive ? "glow-sm" : ""
+            className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-4 border-zinc-900 bg-gradient-to-br from-violet-500 to-violet-800 flex items-center justify-center text-xl font-black text-white shadow-lg ${
+              isLive ? "ring-2 ring-live" : ""
             }`}
           >
             {photo ? (
@@ -146,35 +163,31 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
               station.stationName.charAt(0).toUpperCase()
             )}
           </div>
-          {station.queueCount !== undefined && (
-            <span
-              className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-950/60 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-zinc-200"
-              title="Songs waiting in this host's queue"
-            >
-              <ListMusic className="h-3.5 w-3.5 text-violet-300" /> {station.queueCount} in queue
-            </span>
-          )}
-        </div>
-
-        {/* Station Info */}
-        <div className="min-w-0">
-          {station.trusted && <TopHostPlaque size="xs" className="mb-1.5" />}
-          <h3 className="text-lg font-bold text-zinc-50 line-clamp-1">
-            {station.stationName}
-          </h3>
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-xs sm:text-sm font-medium text-zinc-400">
-              by <span className="text-violet-300">{station.hostName}</span>
-            </p>
-            {station.rating && station.rating.count > 0 && (
-              <StarsDisplay rating={station.rating} size="xs" />
-            )}
+          <div className="min-w-0 flex-1 pb-0.5">
+            {station.trusted && <TopHostPlaque size="xs" className="mb-1" />}
+            <h3 className="text-lg font-bold leading-tight text-zinc-50 line-clamp-1">
+              {/* The card's link: stretched over the whole card */}
+              <Link
+                href={href}
+                className="qt-card-link focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
+              >
+                {station.stationName}
+              </Link>
+            </h3>
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-xs sm:text-sm font-medium text-zinc-400 line-clamp-1">
+                by <span className="text-zinc-200">{station.hostName}</span>
+              </p>
+              {station.rating && station.rating.count > 0 && (
+                <StarsDisplay rating={station.rating} size="xs" />
+              )}
+            </div>
           </div>
         </div>
 
-        {/* What's on: the live title, or the station description */}
+        {/* What's on: the live title, or the station's own description */}
         {isLive && station.liveTitle ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-white/5 bg-zinc-950/50 px-3 py-2">
+          <div className="flex items-center gap-2.5 rounded-lg border border-white/5 bg-zinc-950/50 px-3 py-2">
             <span className="qt-bars text-live" aria-hidden="true">
               <span />
               <span />
@@ -184,71 +197,68 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
               {station.liveTitle}
             </p>
           </div>
-        ) : (
-          <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
-            {station.description || "Official broadcaster station on TheQueue."}
-          </p>
-        )}
+        ) : station.description ? (
+          <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">{station.description}</p>
+        ) : null}
 
-        {/* Submissions & Specs Flags */}
-        <div className="flex items-center gap-1.5 flex-wrap text-xs">
+        {/* Can I send a song? */}
+        <div className="flex items-center gap-1.5 flex-wrap">
           {isLive ? (
             <>
               {station.submissionsOpen ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
-                  <Send className="h-3 w-3" /> Submissions Open
+                  <Send className="h-3 w-3" aria-hidden="true" /> Submissions open
                 </span>
               ) : (
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-[11px] font-semibold">
-                  Submissions Closed
+                  Submissions closed
                 </span>
               )}
-
               {station.paidSubmissionsOpen && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-semibold">
-                  <Sparkles className="h-3 w-3" /> Priority Line
+                  <Sparkles className="h-3 w-3" aria-hidden="true" /> Priority line
                 </span>
               )}
             </>
           ) : (
             <>
-              {station.maxTrackDurationSeconds && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                  <Clock className="h-3 w-3 text-zinc-500" /> Max{" "}
+              {station.maxTrackDurationSeconds ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-[11px] font-medium text-zinc-300">
+                  <Clock className="h-3 w-3 text-zinc-500" aria-hidden="true" /> Max{" "}
                   {Math.floor(station.maxTrackDurationSeconds / 60)}m
                 </span>
-              )}
+              ) : null}
               {station.explicitContentAllowed !== undefined && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400 ml-2">
-                  <ShieldCheck className="h-3 w-3 text-zinc-500" />{" "}
-                  {station.explicitContentAllowed ? "Explicit Allowed" : "Clean Only"}
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-[11px] font-medium text-zinc-300">
+                  <ShieldCheck className="h-3 w-3 text-zinc-500" aria-hidden="true" />{" "}
+                  {station.explicitContentAllowed ? "Explicit allowed" : "Clean only"}
                 </span>
               )}
             </>
           )}
-          <span className="text-[11px] font-mono text-zinc-500">/{station.slug}</span>
         </div>
 
-        {/* Card Actions */}
-        <div className="mt-auto pt-3 flex items-center gap-2">
-          <Link href={`/${station.slug}`} className="flex-1">
-            <Button
-              variant={isLive ? "primary" : "secondary"}
-              size="sm"
-              className={`w-full gap-1.5 min-h-[44px] ${isLive ? "font-bold" : "text-zinc-200"}`}
-            >
-              <Radio className="h-4 w-4" />
-              {isLive ? "Submit & see the queue" : "Visit station"}
-            </Button>
-          </Link>
+        {/* Actions: the main one is the card itself; these two sit above it */}
+        <div className="mt-auto pt-2 flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-lg px-3 text-xs font-bold transition-colors ${
+              isLive
+                ? "bg-violet-600 text-white ring-1 ring-inset ring-white/15 group-hover:bg-violet-500"
+                : "border border-white/10 bg-zinc-800/80 text-zinc-200 group-hover:bg-zinc-700/80"
+            }`}
+          >
+            <Radio className="h-4 w-4" />
+            {isLive ? "Submit & see the queue" : "Visit station"}
+          </span>
 
           <Button
             variant="outline"
             size="sm"
             onClick={handleCopyLink}
-            title="Copy Station Link"
-            aria-label="Copy station link"
-            className="min-h-[44px] min-w-[44px] px-2 text-zinc-400 hover:text-zinc-200"
+            title="Copy station link"
+            aria-label={`Copy ${station.stationName}'s link`}
+            className="relative z-10 min-h-[44px] min-w-[44px] px-2 text-zinc-400 hover:text-zinc-200"
           >
             {copied ? (
               <Check className="h-4 w-4 text-emerald-400" />
@@ -262,9 +272,9 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
               href={station.streamUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Open broadcast stream in new tab"
-              className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-white/10 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors"
-              title="Watch External Stream"
+              aria-label={`Watch ${station.hostName} on ${getPlatformLabel(station.primaryStreamingPlatform)} (opens in a new tab)`}
+              className="relative z-10 flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-white/10 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors"
+              title="Watch the stream"
             >
               <ExternalLink className="h-4 w-4" />
             </a>

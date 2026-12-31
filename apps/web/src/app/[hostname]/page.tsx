@@ -666,13 +666,18 @@ export default function StationVanityPage() {
         </div>
       )}
 
+      {/* The live's own highlights first, then rating, with reporting last */}
+      {isLive && liveSession && <HostPicksCard sessionId={liveSession.id} hostName={station.hostName} />}
+
+      <TopSupportersCard data={supporters} hostName={station.hostName} />
+
       <RateHostCard hostname={station.slug} hostName={station.hostName} onRated={(r) => setRating(r.summary)} />
 
       <div className="flex justify-end">
         <button
           type="button"
           onClick={() => setReportingHost(true)}
-          className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-rose-300"
+          className="inline-flex items-center gap-1.5 min-h-[44px] text-xs text-zinc-500 hover:text-rose-300"
         >
           <Flag className="h-3.5 w-3.5" /> Report this host
         </button>
@@ -684,10 +689,6 @@ export default function StationVanityPage() {
         targetId={station.slug}
         targetLabel={`${station.stationName} (hosted by ${station.hostName})`}
       />
-
-      {isLive && liveSession && <HostPicksCard sessionId={liveSession.id} hostName={station.hostName} />}
-
-      <TopSupportersCard data={supporters} hostName={station.hostName} />
 
       {station.tipsEnabled && (
         <TipDialog

@@ -10,6 +10,7 @@ import { PublicLiveSessionSummary, WeeklyTop3Response } from "@platform/types";
 import { LiveStationCard } from "../components/LiveStationCard";
 import { WeeklyTop3Card } from "../components/WeeklyTop3Card";
 import { LiveSky } from "../components/LiveSky";
+import { useRail, RailArrows } from "../components/Rail";
 
 export default function HomePage() {
   // Shared with the LIVE menu in the top bar: one request, kept fresh every 15s
@@ -28,6 +29,7 @@ export default function HomePage() {
 
 
   const songsWaiting = liveSessions.reduce((n, s) => n + (s.queueCount ?? 0), 0);
+  const liveRail = useRail();
 
   return (
     <div className="space-y-14 sm:space-y-20 pb-8">
@@ -100,12 +102,15 @@ export default function HomePage() {
           eyebrow="On air"
           title="Live stations broadcasting now"
           action={
-            <Link
-              href="/hosts"
-              className="text-xs sm:text-sm font-semibold text-violet-300 hover:text-violet-200 inline-flex items-center gap-1 min-h-[44px]"
-            >
-              View all ({liveSessions.length}) <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/hosts"
+                className="text-xs sm:text-sm font-semibold text-violet-300 hover:text-violet-200 inline-flex items-center gap-1 min-h-[44px]"
+              >
+                View all ({liveSessions.length}) <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <RailArrows rail={liveRail} label="live stations" />
+            </div>
           }
         />
 
@@ -131,7 +136,7 @@ export default function HomePage() {
             </div>
           </Card>
         ) : (
-          <div className="qt-rail" aria-label="Live stations">
+          <div ref={liveRail.ref} className="qt-rail" aria-label="Live stations">
             {liveSessions.slice(0, 9).map((session) => (
               <LiveStationCard
                 key={session.id}
