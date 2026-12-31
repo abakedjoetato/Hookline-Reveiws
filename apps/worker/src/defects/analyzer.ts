@@ -1,3 +1,4 @@
+import { NightfallClicks } from "./nightfall-clicks";
 /**
  * Sound check: finds the defects an AI song can carry (clicks, vocal
  * shimmer, metallic ringing, clipping, dropouts) and grades each one by how
@@ -14,7 +15,7 @@
  * Detector version, the same number the Suno Defect Detector desktop app shows,
  * so a song graded here and in the app gets the same result.
  */
-export const DETECTOR_VERSION = "2.4.0";
+export const DETECTOR_VERSION = "2.5.0";
 
 export type DefectType = "CLICK" | "SHIMMER" | "RINGING" | "CLIPPING" | "DROPOUT";
 export type DefectTier = "UNHEARD" | "LIGHT" | "MEDIUM" | "HEAVY";
@@ -86,6 +87,8 @@ export interface DefectSettings {
   /** More high end after than before (dB) = the start of a hit, not a click */
   clickOnsetDb: number;
   /** snaps/ticks: dB above the high end before AND after; tier steps; longest; how alone */
+  /** Nightfall Audio's click check (detector 2.5) */
+  nightfallClicks: boolean;
   tickMinDb: number;
   tickMediumDb: number;
   tickHeavyDb: number;
@@ -136,6 +139,7 @@ export const DEFAULT_DEFECT_SETTINGS: DefectSettings = {
   clickBreakSnr: 12,
   clickBreakIso: 5,
   clickOnsetDb: 6,
+  nightfallClicks: true,
   tickMinDb: 10,
   tickMediumDb: 15,
   tickHeavyDb: 20,
@@ -654,12 +658,27 @@ export class DefectAnalyzer {
     this.dLen = Math.max(1, Math.trunc(0.005 * sr));
     this.dLp = Biquad.lowPass(sr, 300, 0.707);
     this.dHp = Biquad.highPass(sr, 3000, 0.707);
+    this.nf = new NightfallClicks(sr, (h) => {
+      const ms = ((h.b - h.a) * 1000) / sr;
+      this.add({
+        type: "CLICK",
+        tier: NightfallClicks.tierOf(h),
+        at: h.a / sr,
+        duration: 0,
+        score: h.excess,
+        detail: `waveform breaks where the music predicts it, ${h.excess.toFixed(1)} dB past the click line, ${ms.toFixed(2)} ms${h.chans === 3 ? ", both sides" : h.chans === 1 ? ", left" : ", right"} (Nightfall click check)`,
+      }, true);
+    });
     this.spec = new SpectralWatcher(sr, this.s, (type, tier, at, duration, score, detail) =>
       this.add({ type, tier, at, duration, score, detail }),
     );
   }
 
+  private nf!: NightfallClicks;
+
   private add(d: Defect, graded = false) {
+    // the same click found by two checks (Nightfall's and ours) is reported once
+    if (d.type === "CLICK" && this.defects.some((o) => o.type === "CLICK" && Math.abs(o.at - d.at) < 0.005)) return;
     d.at = Math.round(Math.max(0, d.at) * 1000) / 1000;
     d.duration = Math.round(d.duration * 1000) / 1000;
     if (graded) d.score = Math.round(d.score * 10) / 10;
@@ -690,6 +709,7 @@ export class DefectAnalyzer {
       // sample-accurate: the sound going dead silent (both sides) in the middle of music
       this.stuck(0, l);
       this.stuck(1, r);
+      if (this.s.nightfallClicks) this.nf.push(this.streamPos, l, r);
       if (Math.abs(l) < 0.001 && Math.abs(r) < 0.001) { if (this.zeroRun++ === 0) this.zeroStart = this.streamPos; }
       else { if (this.zeroRun > 0) this.zeroRunEnded(); this.zeroRun = 0; }
       if (++this.dN === this.dLen) {
@@ -705,6 +725,7 @@ export class DefectAnalyzer {
   /** Ends the song; returns every defect, in time order */
   finish(): Defect[] {
     this.scan(true);
+    this.nf.flush();
     this.spec.finish();
     this.closeClip();
     this.dipFrames = -1;
