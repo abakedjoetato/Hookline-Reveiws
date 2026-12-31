@@ -340,6 +340,16 @@
     grid-auto-columns: calc((100% - 2rem) / 3);
   }
 }
+/* Previous/next arrows for a rail: only where there's a mouse, since
+   touch screens swipe the row and the scrollbar is hidden everywhere */
+.qt-rail-arrows {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .qt-rail-arrows {
+    display: flex;
+  }
+}
 
 /* Room at the bottom of phone pages for the tab bar, plus anything else a
    page pins above it (--qt-pinned-bottom, e.g. the station's Submit button) */

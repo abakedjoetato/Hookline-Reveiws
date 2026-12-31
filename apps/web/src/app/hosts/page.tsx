@@ -330,12 +330,46 @@ export default function LiveStationsPage() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          {filteredCards.map((station, i) => (
-            <div key={station.id} className="qt-rise-in" style={{ "--i": Math.min(i, 8) } as React.CSSProperties}>
-              <LiveStationCard station={station} />
-            </div>
-          ))}
+        // Live stations and offline ones in their own bands, so the stations
+        // you can send a song to right now never mix in with the rest
+        <div className="space-y-10">
+          {[
+            { key: "live", title: "Live now", cards: filteredCards.filter((c) => c.isLive) },
+            { key: "offline", title: "Offline stations", cards: filteredCards.filter((c) => !c.isLive) },
+          ]
+            .filter((band) => band.cards.length > 0)
+            .map((band, bandIndex, bands) => (
+              <section
+                key={band.key}
+                aria-labelledby={bands.length > 1 ? `stations-${band.key}` : undefined}
+                className="space-y-4"
+              >
+                {/* A heading only when there's more than one band to tell apart */}
+                {bands.length > 1 && (
+                  <h2
+                    id={`stations-${band.key}`}
+                    className="flex items-center gap-2.5 text-lg sm:text-xl font-bold text-zinc-50"
+                  >
+                    {band.key === "live" && (
+                      <span className="h-2 w-2 rounded-full bg-live animate-pulse" aria-hidden="true" />
+                    )}
+                    {band.title}
+                    <span className="text-sm font-semibold tabular-nums text-zinc-500">{band.cards.length}</span>
+                  </h2>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                  {band.cards.map((station, i) => (
+                    <div
+                      key={station.id}
+                      className="qt-rise-in"
+                      style={{ "--i": Math.min(i + bandIndex * 3, 8) } as React.CSSProperties}
+                    >
+                      <LiveStationCard station={station} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
         </div>
       )}
     </div>

@@ -34,7 +34,7 @@ const DISMISS_KEY = "thequeue.installBanner.dismissedAt";
 const DISMISS_DAYS = 30;
 
 /** "Get the app" link for the footer (shows only where installing is possible) */
-export function InstallAppLink() {
+export function InstallAppLink({ align = "right" }: { align?: "left" | "right" } = {}) {
   const { installed, canPrompt, ios, android, install } = useInstallPrompt();
   const inApp = useInAppBrowser();
   const [showSteps, setShowSteps] = React.useState(false);
@@ -49,7 +49,7 @@ export function InstallAppLink() {
         <Download className="h-3.5 w-3.5" /> Get the app
       </button>
       {showSteps && (
-        <span className="absolute bottom-6 right-0 z-50 w-72 space-y-2 rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-xs text-zinc-300 shadow-xl">
+        <span className={`absolute bottom-6 ${align === "left" ? "left-0" : "right-0"} z-50 w-72 space-y-2 rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-xs text-zinc-300 shadow-xl`}>
           {inApp ? (
             <>
               <span className="block">
