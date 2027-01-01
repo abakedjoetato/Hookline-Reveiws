@@ -1,3 +1,4 @@
+import { NightfallClicks } from "./nightfall-clicks";
 /**
  * Sound check: finds the defects an AI song can carry (clicks, vocal
  * shimmer, metallic ringing, clipping, dropouts) and grades each one by how
@@ -14,7 +15,9 @@
  * Detector version, the same number the Suno Defect Detector desktop app shows,
  * so a song graded here and in the app gets the same result.
  */
-export const DETECTOR_VERSION = "2.3.0";
+export const DETECTOR_VERSION = "2.5.0";
+/** The most relaxed ear setting (Spectre's "Ear: Relaxed"): automatic marks are judged at this */
+export const RELAXED_EAR_DB = -4;
 
 export type DefectType = "CLICK" | "SHIMMER" | "RINGING" | "CLIPPING" | "DROPOUT";
 export type DefectTier = "UNHEARD" | "LIGHT" | "MEDIUM" | "HEAVY";
@@ -31,6 +34,11 @@ export interface Defect {
    * edge of hearing). Clipping: flattened samples. Dropout: dB the sound fell.
    */
   score: number;
+  /**
+   * Still Heavy at the most relaxed setting (ear "Relaxed", -4 dB; Nightfall clicks at sensitivity 0).
+   * Only these become automatic marks; the counts and verdict use the normal setting.
+   */
+  relaxedHeavy?: boolean;
   /** Plain-words detail, e.g. "right channel, loudest near 7 kHz" */
   detail: string;
 }
@@ -86,6 +94,8 @@ export interface DefectSettings {
   /** More high end after than before (dB) = the start of a hit, not a click */
   clickOnsetDb: number;
   /** snaps/ticks: dB above the high end before AND after; tier steps; longest; how alone */
+  /** Nightfall Audio's click check (detector 2.5) */
+  nightfallClicks: boolean;
   tickMinDb: number;
   tickMediumDb: number;
   tickHeavyDb: number;
@@ -136,6 +146,7 @@ export const DEFAULT_DEFECT_SETTINGS: DefectSettings = {
   clickBreakSnr: 12,
   clickBreakIso: 5,
   clickOnsetDb: 6,
+  nightfallClicks: true,
   tickMinDb: 10,
   tickMediumDb: 15,
   tickHeavyDb: 20,
@@ -654,17 +665,39 @@ export class DefectAnalyzer {
     this.dLen = Math.max(1, Math.trunc(0.005 * sr));
     this.dLp = Biquad.lowPass(sr, 300, 0.707);
     this.dHp = Biquad.highPass(sr, 3000, 0.707);
+    this.nf = new NightfallClicks(sr, (h) => {
+      const ms = ((h.b - h.a) * 1000) / sr;
+      this.add({
+        type: "CLICK",
+        tier: NightfallClicks.tierOf(h),
+        at: h.a / sr,
+        duration: 0,
+        score: h.excess,
+        detail: `waveform breaks where the music predicts it, ${h.excess.toFixed(1)} dB past the click line, ${ms.toFixed(2)} ms${h.chans === 3 ? ", both sides" : h.chans === 1 ? ", left" : ", right"} (Nightfall click check)`,
+      }, true, NightfallClicks.heavyWhenRelaxed(h));
+    });
     this.spec = new SpectralWatcher(sr, this.s, (type, tier, at, duration, score, detail) =>
       this.add({ type, tier, at, duration, score, detail }),
     );
   }
 
-  private add(d: Defect, graded = false) {
+  private nf!: NightfallClicks;
+
+  private add(d: Defect, graded = false, relaxedHeavy?: boolean) {
+    // the same click found by two checks (Nightfall's and ours) is reported once
+    if (d.type === "CLICK" && this.defects.some((o) => o.type === "CLICK" && Math.abs(o.at - d.at) < 0.005)) return;
     d.at = Math.round(Math.max(0, d.at) * 1000) / 1000;
     d.duration = Math.round(d.duration * 1000) / 1000;
-    if (graded) d.score = Math.round(d.score * 10) / 10;
-    else if (d.type === "CLICK" || d.type === "SHIMMER" || d.type === "RINGING") d.score = overHearing(this.s, d.type, d.score);
-    else d.score = Math.round(d.score);
+    if (graded) {
+      d.relaxedHeavy = relaxedHeavy ?? d.tier === "HEAVY";
+      d.score = Math.round(d.score * 10) / 10;
+    } else if (d.type === "CLICK" || d.type === "SHIMMER" || d.type === "RINGING") {
+      d.relaxedHeavy = gradeTier({ ...this.s, earOffsetDb: RELAXED_EAR_DB }, d.type, d.score) === "HEAVY";
+      d.score = overHearing(this.s, d.type, d.score);
+    } else {
+      d.relaxedHeavy = d.tier === "HEAVY";
+      d.score = Math.round(d.score);
+    }
     this.defects.push(d);
   }
 
@@ -688,6 +721,9 @@ export class DefectAnalyzer {
       this.dAcc += 0.5 * (l * l + r * r);
       this.dB[0] = this.dB[0]! + lo * lo; this.dB[1] = this.dB[1]! + mid * mid; this.dB[2] = this.dB[2]! + hi * hi;
       // sample-accurate: the sound going dead silent (both sides) in the middle of music
+      this.stuck(0, l);
+      this.stuck(1, r);
+      if (this.s.nightfallClicks) this.nf.push(this.streamPos, l, r);
       if (Math.abs(l) < 0.001 && Math.abs(r) < 0.001) { if (this.zeroRun++ === 0) this.zeroStart = this.streamPos; }
       else { if (this.zeroRun > 0) this.zeroRunEnded(); this.zeroRun = 0; }
       if (++this.dN === this.dLen) {
@@ -703,6 +739,7 @@ export class DefectAnalyzer {
   /** Ends the song; returns every defect, in time order */
   finish(): Defect[] {
     this.scan(true);
+    this.nf.flush();
     this.spec.finish();
     this.closeClip();
     this.dipFrames = -1;
@@ -872,7 +909,7 @@ export class DefectAnalyzer {
         duration: 0,
         score: p.db,
         detail: `snap / tick (${p.widthMs.toFixed(1)} ms, ${p.db.toFixed(0)} dB above the music around it)`,
-      }, true);
+      }, true, p.db + RELAXED_EAR_DB >= s.tickHeavyDb);
     }
     this.pendingTicks = keep;
     if (Number.isFinite(upTo)) this.recentTicks = this.recentTicks.filter((t) => t >= upTo - 2);
@@ -1072,7 +1109,77 @@ export class DefectAnalyzer {
     this.postFrames = 0; this.postSum.fill(0);
   }
 
+  // ---------------------------------------------------------- frozen-sample dropouts (detector 2.4, from Nightfall Audio)
+  // The waveform stuck on one exact value for 1 ms or more, with sound on both sides: music never repeats a sample
+  // bit for bit that long, so the audio dropped out, whatever comes after. A stuck run at a peak is clipping instead.
+  private stVal = [0, 0];
+  private stStart = [0, 0];
+  private stEnd = [0, 0];
+  private stPrev = [0, 0];
+  private stPre = [0, 0];
+  private stRing = [new Float64Array(1024), new Float64Array(1024)];
+  private stRingPos = [0, 0];
+  private stRingSum = [0, 0];
+  private stJudgeAt = [0, 0];
+  private stPostAcc = [0, 0];
+  private stPostN = [0, 0];
+  private stJ = [{ start: 0, len: 0, pre: 0, zero: false }, { start: 0, len: 0, pre: 0, zero: false }];
+  private lastStuckDrop = -10;
+
+  private stuck(c: number, v: number) {
+    const pos = this.streamPos, sr = this.sampleRate;
+    const ring = Math.min(1024, Math.max(1, Math.trunc(0.02 * sr)));
+    if (this.stJudgeAt[c]! > 0) {
+      this.stPostAcc[c]! += v * v;
+      this.stPostN[c]!++;
+      if (pos >= this.stJudgeAt[c]!) { this.judgeStuck(c); this.stJudgeAt[c] = 0; }
+    }
+    if (pos > 0 && v === this.stVal[c]) this.stEnd[c] = pos + 1;
+    else {
+      const runLen = this.stEnd[c]! - this.stStart[c]!;
+      if (this.stEnd[c] === pos && runLen >= Math.max(2, Math.trunc(0.001 * sr)) && this.stJudgeAt[c] === 0) {
+        const rv = this.stVal[c]!;
+        const plateau = rv !== 0 && Math.abs(this.stPrev[c]!) < Math.abs(rv) && Math.abs(v) < Math.abs(rv);
+        if (!plateau && runLen <= this.s.dropMaxSec * sr) {
+          this.stJudgeAt[c] = pos + ring;
+          this.stPostAcc[c] = v * v;
+          this.stPostN[c] = 1;
+          this.stJ[c] = { start: this.stStart[c]!, len: runLen, pre: this.stPre[c]!, zero: rv === 0 };
+        }
+      }
+      this.stPrev[c] = this.stVal[c]!;
+      this.stStart[c] = pos;
+      this.stEnd[c] = pos + 1;
+      this.stVal[c] = v;
+      this.stPre[c] = Math.sqrt(this.stRingSum[c]! / ring);
+    }
+    const rp = this.stRingPos[c]!, rg = this.stRing[c]!;
+    this.stRingSum[c] = Math.max(0, this.stRingSum[c]! + v * v - rg[rp]!);
+    rg[rp] = v * v;
+    this.stRingPos[c] = (rp + 1) % ring;
+  }
+
+  private judgeStuck(c: number) {
+    const j = this.stJ[c]!, sr = this.sampleRate;
+    const post = Math.sqrt(this.stPostAcc[c]! / Math.max(1, this.stPostN[c]!));
+    const around = Math.min(j.pre, post);
+    if (around < 0.003) return; // not inside sound (about -50 dBFS on both sides)
+    if (post > 1.41 * j.pre) return; // comes back 3 dB+ louder than it left: a stop and a new hit, not a dropout
+    const t = j.start / sr, dur = j.len / sr;
+    if (Math.abs(t - this.lastStuckDrop) < 0.005) return; // the other channel, same dropout
+    this.lastStuckDrop = t;
+    let tier: DefectTier = dur >= 0.03 ? "HEAVY" : dur >= 0.01 ? "MEDIUM" : "LIGHT";
+    if (20 * Math.log10(around) < -30 && tier !== "LIGHT") tier = TIER_ORDER[tierRank(tier) - 1]!;
+    this.add({
+      type: "DROPOUT", tier, at: t, duration: dur, score: 90,
+      detail: j.zero
+        ? `sound cut out for ${Math.max(1, Math.round(dur * 1000))} ms mid-note (dead digital silence)`
+        : `sound froze for ${Math.max(1, Math.round(dur * 1000))} ms mid-note (the waveform stuck on one value)`,
+    });
+  }
+
   private judgeDropout() {
+    if (Math.abs(this.dipStart - this.lastStuckDrop) < 0.01) return; // already reported as a frozen-sample dropout
     let diff = 0;
     for (let q = 0; q < 3; q++) diff = Math.max(diff, Math.abs(this.postSum[q]! / 6 - this.dipBefore[q]!));
     // dead-silent gaps never happen by themselves mid-music, so they get more leeway than dips

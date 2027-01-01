@@ -67,7 +67,7 @@ function badgeTitle(info: SoundCheckInfo) {
       return line ? `${TYPE_NAMES[t][1]}: ${line}` : "";
     })
     .filter(Boolean);
-  return `Sound check${s.detectorVersion ? ` v${s.detectorVersion}` : ""}: ${VERDICT[s.verdict].label}${heard.length ? `. ${heard.join("; ")}` : ""}. Automatic and not perfect, so it can make mistakes. Only you can see this.`;
+  return `Sound check${s.detectorVersion ? ` (Spectre v${s.detectorVersion})` : ""}: ${VERDICT[s.verdict].label}${heard.length ? `. ${heard.join("; ")}` : ""}. Automatic and not perfect, so it can make mistakes. Only you can see this.`;
 }
 
 /**
@@ -140,7 +140,7 @@ export function SoundCheckPanel({
         <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
           <AudioWaveform className="h-3.5 w-3.5" /> Sound check
           {s.detectorVersion && (
-            <span className="font-mono normal-case tracking-normal text-zinc-500">v{s.detectorVersion}</span>
+            <span className="normal-case tracking-normal text-zinc-500">Spectre v{s.detectorVersion}</span>
           )}
         </span>
         <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border ${v.tint}`}>{v.label}</span>

@@ -105,6 +105,17 @@ describe("sound check analyser", () => {
     expect(analyse(roll).filter((d) => d.detail.startsWith("snap")).length).toBe(0);
   });
 
+  it("catches the sound freezing on one value mid-note (frozen-sample dropout)", () => {
+    const s = song(10, 3);
+    const at = Math.round(4 * SR) * 2, n = Math.round(0.004 * SR);
+    const v0 = s[at]!, v1 = s[at + 1]!;
+    for (let k = 0; k < n; k++) { s[at + 2 * k] = v0; s[at + 2 * k + 1] = v1; }
+    const d = analyse(s).filter((x) => x.type === "DROPOUT");
+    expect(d.length).toBe(1);
+    expect(d[0]!.detail).toContain("froze");
+    expect(Math.abs(d[0]!.at - 4)).toBeLessThan(0.01);
+  });
+
   it("stamps the detector version on the summary", () => {
     expect(summarize([], 10).detectorVersion).toBe(DETECTOR_VERSION);
   });

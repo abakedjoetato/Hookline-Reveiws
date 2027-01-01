@@ -2,7 +2,7 @@ import type { SoundCheckMark, SoundCheckSummary, SoundDefectType } from "@platfo
 import { DETECTOR_VERSION, type Defect } from "./analyzer";
 
 /** Bump when grading changes, so songs get checked again */
-export const SOUND_CHECK_DETECTOR_VERSION = 2;
+export const SOUND_CHECK_DETECTOR_VERSION = 3;
 export const MAX_MARKS = 25;
 /** Heavy defects closer than this become one marker */
 const SAME_SPOT_SECONDS = 0.75;
@@ -59,7 +59,8 @@ export function summarize(defects: Defect[], durationSeconds: number): SoundChec
 
   // Heavy defects become markers; the worst one wins when several share a spot
   const marks: SoundCheckMark[] = [];
-  const heavyOnes = defects.filter((d) => d.tier === "HEAVY").sort((a, b) => a.at - b.at);
+  // only what is still Heavy at the most relaxed setting is marked automatically
+  const heavyOnes = defects.filter((d) => d.tier === "HEAVY" && (d.relaxedHeavy ?? true)).sort((a, b) => a.at - b.at);
   for (const d of heavyOnes) {
     const at = Math.round(d.at * 10) / 10;
     const label = `Heavy ${TYPE_LABEL[d.type]}`;
