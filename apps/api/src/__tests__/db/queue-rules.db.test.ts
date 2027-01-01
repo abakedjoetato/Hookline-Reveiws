@@ -12,6 +12,13 @@ const run = url ? describe : describe.skip;
 
 run("Queue rules (real Postgres)", () => {
   let prisma: PrismaClient;
+
+  /** Each song has been in the player past the minute that counts it as played */
+  const playedAMinute = () =>
+    prisma.queueEntry.updateMany({
+      where: { liveSessionId: ids.session, status: "PLAYING" },
+      data: { loadedIntoPlayerAt: new Date(Date.now() - 120_000) },
+    });
   let live: LiveSessionsService;
   const ids = {
     hostUser: generateUuidV7(),
@@ -146,11 +153,13 @@ run("Queue rules (real Postgres)", () => {
 
   it("skips past the artist who just played, within the same tier", async () => {
     await rule("rules.noSameArtistTwice", "true");
+    await playedAMinute();
     await live.playNext(ids.hostUser, ids.session, await revision());
     expect(await playing()).toBe("A1");
     // A2 is next in order, but it's the same artist: Q1 (same paid tier) goes first
     const q = await live.getHostQueue(ids.hostUser, ids.session);
     expect(q.ruleNext).toEqual({ entryId: entries.Q1, reason: "no-repeat-artist" });
+    await playedAMinute();
     await live.playNext(ids.hostUser, ids.session, await revision());
     expect(await playing()).toBe("Q1");
   });
@@ -159,8 +168,10 @@ run("Queue rules (real Postgres)", () => {
     await rule("rules.noSameArtistTwice", "false");
     await rule("rules.freeTurnEvery", "2");
     // A1 and Q1 were paid, in a row: the free-line song plays before A2
+    await playedAMinute();
     await live.playNext(ids.hostUser, ids.session, await revision());
     expect(await playing()).toBe("F1");
+    await playedAMinute();
     await live.playNext(ids.hostUser, ids.session, await revision());
     expect(await playing()).toBe("A2");
   });
@@ -171,6 +182,7 @@ run("Queue rules (real Postgres)", () => {
     await rule("rules.freeTurnEvery", "");
     const q = await live.getHostQueue(ids.hostUser, ids.session);
     expect(q.ruleNext).toBeNull();
+    await playedAMinute();
     await live.playNext(ids.hostUser, ids.session, await revision());
     expect(await playing()).toBe("A3");
   });
