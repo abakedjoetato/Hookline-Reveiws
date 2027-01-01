@@ -238,7 +238,7 @@ export class ApiClient {
     getQueue: (id: string) => this.get<any[]>(`/live-sessions/${id}/queue`),
 
     playNext: (id: string, expectedQueueRevision?: number) =>
-      this.post<{ success: boolean }>(`/live-sessions/${id}/queue/play-next`, {
+      this.post<{ success: boolean; returnedToQueue?: { id: string; songName: string } | null }>(`/live-sessions/${id}/queue/play-next`, {
         expectedQueueRevision,
       }),
 
@@ -247,7 +247,7 @@ export class ApiClient {
       entryId: string,
       expectedQueueRevision?: number,
     ) =>
-      this.post<{ success: boolean }>(
+      this.post<{ success: boolean; returnedToQueue?: { id: string; songName: string } | null }>(
         `/live-sessions/${id}/queue/entries/${entryId}/load`,
         { expectedQueueRevision },
       ),

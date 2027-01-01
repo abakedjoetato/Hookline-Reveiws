@@ -13,6 +13,13 @@ const run = url ? describe : describe.skip;
 
 run("Song alerts (real Postgres)", () => {
   let prisma: PrismaClient;
+
+  /** Each song has been in the player past the minute that counts it as played */
+  const playedAMinute = () =>
+    prisma.queueEntry.updateMany({
+      where: { liveSessionId: ids.session, status: "PLAYING" },
+      data: { loadedIntoPlayerAt: new Date(Date.now() - 120_000) },
+    });
   let live: LiveSessionsService;
   let alerts: SongAlertsService;
   const ids = {
@@ -140,6 +147,7 @@ run("Song alerts (real Postgres)", () => {
   });
 
   it("tells the artist their song is playing, and the next artist they're up next", async () => {
+    await playedAMinute();
     await live.playNext(ids.hostUser, ids.session, await revision());
     expect(await alerts.afterChange(ids.session, null)).toBe(2);
     expect(await bell(ids.artist)).toEqual([
@@ -155,6 +163,7 @@ run("Song alerts (real Postgres)", () => {
 
   it("says played when the host moves on, and skips artists who turned alerts off", async () => {
     const before = await live.currentEntryId(ids.session);
+    await playedAMinute();
     await live.playNext(ids.hostUser, ids.session, await revision());
     await alerts.afterChange(ids.session, before);
     const mine = await bell(ids.artist);
@@ -174,6 +183,7 @@ run("Song alerts (real Postgres)", () => {
     await prisma.stationSetting.create({
       data: { id: generateUuidV7(), stationId: ids.station, key: "songAlerts.enabled", value: "false" },
     });
+    await playedAMinute();
     await live.loadQueueEntry(ids.hostUser, ids.session, entries.Fourth!, await revision());
     expect(await alerts.afterChange(ids.session)).toBe(0);
     expect(await bell(ids.artist)).not.toContain("SONG_PLAYING:“Fourth” is on now.");

@@ -51,7 +51,7 @@ describe("LiveSessionsService - Slice 3", () => {
   });
 
   describe("Play Next", () => {
-    it("moves a briefly played track to history (not counted as a play) and loads the next one", async () => {
+    it("puts a song that was in the player under a minute back in its spot and loads the next one", async () => {
       const mockSession = {
         id: "sess-1",
         hostId: "host-1",
@@ -63,12 +63,13 @@ describe("LiveSessionsService - Slice 3", () => {
       const unplayedCurrentEntry = {
         id: "entry-current",
         submissionId: "sub-current",
+        submission: { trackSnapshot: { songName: "Wrong Song" } },
         status: QueueStatus.PLAYING,
-        loadedIntoPlayerAt: new Date(), // Just loaded
+        loadedIntoPlayerAt: new Date(), // Just loaded (a double-click, the wrong song)
         priorityRank: 0,
         sortOrder: 1000,
-        originPriorityRank: 0,
-        originSortOrder: 1000,
+        originPriorityRank: 2,
+        originSortOrder: 750,
       };
 
       txMock.queueEntry.findUnique.mockResolvedValue(unplayedCurrentEntry);
@@ -88,16 +89,19 @@ describe("LiveSessionsService - Slice 3", () => {
 
       expect(result.success).toBe(true);
 
-      // The host moved on, so it goes to history, but it wasn't played long enough to count
+      // Under a minute in the player: back to the exact spot it came from, not history
       expect(txMock.queueEntry.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "entry-current" },
           data: expect.objectContaining({
-            status: QueueStatus.MOVED_TO_HISTORY,
-            wasPlayed: false,
+            status: QueueStatus.QUEUED,
+            priorityRank: 2,
+            sortOrder: 750,
+            loadedIntoPlayerAt: null,
           }),
         }),
       );
+      expect(result.returnedToQueue).toEqual({ id: "entry-current", songName: "Wrong Song" });
 
       // Verify load
       expect(txMock.queueEntry.update).toHaveBeenCalledWith(
@@ -122,6 +126,42 @@ describe("LiveSessionsService - Slice 3", () => {
       );
     });
 
+
+    it("sends a song that was in the player over a minute to history (counted only after 2 minutes)", async () => {
+      txMock.$queryRaw.mockResolvedValue([
+        { id: "sess-1", hostId: "host-1", queueRevision: 5, currentQueueEntryId: "entry-current" },
+      ]);
+      txMock.queueEntry.findUnique.mockResolvedValue({
+        id: "entry-current",
+        submissionId: "sub-current",
+        submission: { trackSnapshot: { songName: "Real Song" } },
+        status: QueueStatus.PLAYING,
+        loadedIntoPlayerAt: new Date(Date.now() - 90_000), // 90 seconds in
+        priorityRank: 0,
+        sortOrder: 1000,
+        originPriorityRank: 0,
+        originSortOrder: 1000,
+      });
+      txMock.queueEntry.findFirst.mockResolvedValue({
+        id: "entry-next",
+        submissionId: "sub-next",
+        status: QueueStatus.QUEUED,
+        priorityRank: 0,
+        sortOrder: 2000,
+      });
+      txMock.queueEntry.findMany.mockResolvedValue([]);
+
+      const result = await service.playNext("host-1", "sess-1", 5);
+
+      expect(result.returnedToQueue).toBeNull();
+      expect(txMock.queueEntry.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "entry-current" },
+          data: expect.objectContaining({ status: QueueStatus.MOVED_TO_HISTORY, wasPlayed: false }),
+        }),
+      );
+      expect(txMock.playbackEvent.create).not.toHaveBeenCalled();
+    });
     it("should move current played track to history", async () => {
       const mockSession = {
         id: "sess-1",
