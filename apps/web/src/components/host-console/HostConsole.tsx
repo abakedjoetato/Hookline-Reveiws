@@ -339,7 +339,14 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
   const run = async (key: string, fn: () => Promise<unknown>, failMessage: string): Promise<boolean> => {
     setBusyKey(key);
     try {
-      await fn();
+      const result = (await fn()) as { returnedToQueue?: { songName: string } | null } | undefined;
+      // The song before was in the player under a minute: it went back to its spot
+      if (result && typeof result === "object" && result.returnedToQueue) {
+        setNotice({
+          tone: "info",
+          text: `"${result.returnedToQueue.songName}" went back to its spot in the queue: it was in the player for under a minute.`,
+        });
+      }
       return true;
     } catch (err: any) {
       if (err?.status === 409 || err?.code === "CONFLICT") {
