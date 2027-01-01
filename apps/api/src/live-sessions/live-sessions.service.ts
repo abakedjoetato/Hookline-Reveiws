@@ -36,7 +36,7 @@ import { LiveSessionStatus, QueueStatus, StreamingPlatform, WeeklyTop3Response, 
 import { getCurrentWeeklyPeriod } from "@platform/config";
 import { MAX_PICKS_PER_LIVE } from "@platform/types";
 import { SHOW_AI_FLAGS_KEY, type AiMusicFlagName } from "@platform/validation";
-import { hasQualifyingDuration, recordQualifyingPlay } from "./play-counting";
+import { hasQualifyingDuration, recordQualifyingPlay, leftPlayerTooSoon } from "./play-counting";
 import { appendQueueEvent } from "./queue-events";
 import { liveActivity } from "./live-activity";
 import { loadQueueRules, NO_QUEUE_RULES, pickNextEntry } from "./queue-rules";
@@ -1244,16 +1244,54 @@ export class LiveSessionsService {
   ) {
     const currentEntry = await tx.queueEntry.findUnique({
       where: { id: currentEntryId },
-      include: { submission: true },
+      include: {
+        submission: {
+          include: {
+            trackSnapshot: { select: { songName: true } },
+            sourceTrack: { select: { songName: true } },
+          },
+        },
+      },
     });
 
-    if (!currentEntry) return;
+    if (!currentEntry) return null;
 
     if (currentEntry.status !== QueueStatus.PLAYING) {
-      return;
+      return null;
     }
 
     const now = new Date();
+    // In the player under a minute (a double-click, the wrong song): it goes
+    // back to the spot it came from instead of to history
+    if (leftPlayerTooSoon(currentEntry.loadedIntoPlayerAt, now)) {
+      await tx.queueEntry.update({
+        where: { id: currentEntryId },
+        data: {
+          status: QueueStatus.QUEUED,
+          priorityRank: currentEntry.originPriorityRank ?? currentEntry.priorityRank,
+          sortOrder: currentEntry.originSortOrder ?? currentEntry.sortOrder,
+          loadedIntoPlayerAt: null,
+          originPriorityRank: null,
+          originSortOrder: null,
+        },
+      });
+      await appendQueueEvent(tx, {
+        queueEntryId: currentEntryId,
+        liveSessionId,
+        actingUserId: hostUserId,
+        eventType: "BACK_TO_QUEUE",
+        newState: QueueStatus.QUEUED,
+        reason: "In the player under a minute, so it went back to its spot",
+      });
+      await tx.submission.update({
+        where: { id: currentEntry.submissionId },
+        data: { currentQueueStatus: QueueStatus.QUEUED },
+      });
+      const songName: string =
+        currentEntry.submission?.trackSnapshot?.songName || currentEntry.submission?.sourceTrack?.songName || "The last song";
+      return { returnedToQueue: { id: currentEntryId, songName } };
+    }
+
     // The host moved on from this song (Load next / Play now), so it goes to
     // history either way. It only counts as a play (stats, weekly top 3) after
     // 120s+ of continuous playback. Putting a song back in the queue on
@@ -1288,6 +1326,7 @@ export class LiveSessionsService {
         now,
       });
     }
+    return null;
   }
 
   /** What happened in a live (host only), newest first */
@@ -1319,16 +1358,9 @@ export class LiveSessionsService {
       if (session.queueRevision !== expectedQueueRevision)
         throw new ConflictException("Stale queue revision");
 
-      if (session.currentQueueEntryId) {
-        await this.qualifyAndDisplaceCurrentPlayer(
-          tx,
-          session.currentQueueEntryId,
-          id,
-          session.hostId,
-        );
-      }
-
-      // Next song: the host's Up next, else queue order with the host's rules
+      // Next song: the host's Up next, else queue order with the host's rules.
+      // Chosen before the song in the player steps out, so a song going back to
+      // its spot (in the player under a minute) isn't picked straight back up.
       const rules = session.stationId ? await loadQueueRules(tx, session.stationId) : NO_QUEUE_RULES;
       let nextEntry = await tx.queueEntry.findFirst({
         where: { liveSessionId: id, status: QueueStatus.NEXT },
@@ -1342,6 +1374,10 @@ export class LiveSessionsService {
           orderBy: [{ priorityRank: "desc" }, { sortOrder: "asc" }],
         });
       }
+
+      const stepOut = session.currentQueueEntryId
+        ? await this.qualifyAndDisplaceCurrentPlayer(tx, session.currentQueueEntryId, id, session.hostId)
+        : null;
 
       if (nextEntry) {
         await tx.queueEntry.update({
@@ -1376,7 +1412,7 @@ export class LiveSessionsService {
       });
 
       this.events.emit(id, "player.playNext", { queueRevision: expectedQueueRevision + 1, currentQueueEntryId: nextEntry ? nextEntry.id : null });
-      return { success: true };
+      return { success: true, returnedToQueue: stepOut?.returnedToQueue ?? null };
     });
   }
 
@@ -1412,14 +1448,9 @@ export class LiveSessionsService {
         throw new BadRequestException("Invalid entry to load");
       }
 
-      if (session.currentQueueEntryId) {
-        await this.qualifyAndDisplaceCurrentPlayer(
-          tx,
-          session.currentQueueEntryId,
-          id,
-          session.hostId,
-        );
-      }
+      const stepOut = session.currentQueueEntryId
+        ? await this.qualifyAndDisplaceCurrentPlayer(tx, session.currentQueueEntryId, id, session.hostId)
+        : null;
 
       await tx.queueEntry.update({
         where: { id: entryId },
@@ -1453,7 +1484,7 @@ export class LiveSessionsService {
       });
 
       this.events.emit(id, "player.loaded", { queueRevision: expectedQueueRevision + 1, currentQueueEntryId: entryToLoad.id });
-      return { success: true };
+      return { success: true, returnedToQueue: stepOut?.returnedToQueue ?? null };
     });
   }
 

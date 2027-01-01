@@ -17,6 +17,18 @@ import {
  * all of that host's stations and live sessions.
  */
 
+/**
+ * A song has to be in the player this long before loading another one sends it
+ * to history. Under that (a double-click, the wrong song) it goes back to its
+ * spot in the queue instead.
+ */
+export const MIN_MS_IN_PLAYER = 60_000;
+
+export function leftPlayerTooSoon(loadedIntoPlayerAt: Date | null | undefined, now: Date): boolean {
+  if (!loadedIntoPlayerAt) return false;
+  return now.getTime() - new Date(loadedIntoPlayerAt).getTime() < MIN_MS_IN_PLAYER;
+}
+
 export function normalizeTrackKeyPart(value: string | null | undefined): string {
   return (value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 }

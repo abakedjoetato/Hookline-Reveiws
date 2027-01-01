@@ -210,7 +210,9 @@ run("payments, earnings and play counting (real Postgres)", () => {
     const summary = await earnings.summary(ids.hostProfile, "America/Halifax");
     expect(summary.total.netHostCents).toBe(1275);
     expect(summary.total.refundedHostCents).toBe(425);
-    expect(summary.yearly[0]).toMatchObject({ year: new Date().getFullYear(), netHostCents: 1275 });
+    // The summary groups by the host's time zone, so compare with the year there
+    const yearInHalifax = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Halifax", year: "numeric" }).format(new Date()));
+    expect(summary.yearly[0]).toMatchObject({ year: yearInHalifax, netHostCents: 1275 });
     expect(summary.perLive.find((l) => l.liveSessionId === ids.session)?.netHostCents).toBe(1275);
   });
 

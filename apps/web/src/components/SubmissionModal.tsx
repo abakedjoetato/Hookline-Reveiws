@@ -455,6 +455,10 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       setError("Pick a song first.");
       return;
     }
+    if (!isFreeSubmission && tierSongs > 1 && !slotPick.confirmedEmpty) {
+      setError("Pick the other songs in this tier first, or choose that you don't want to add them.");
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -1065,8 +1069,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400">
-                  Song 1 is <b className="text-zinc-200">{selectedTrack?.songName}</b>. Use the others for more of your songs,
-                  a song already in the queue, a random free-line song, or leave them empty.
+                  Song 1 is <b className="text-zinc-200">{selectedTrack?.songName}</b>.
                 </p>
                 <PrioritySlotsPicker
                   key={selectedTier.tierSnapshotId}
@@ -1077,6 +1080,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   tierName={selectedTier.name}
                   tierRank={selectedTier.priorityRank ?? 0}
                   onChange={setSlotPick}
+                  onTrackReady={(t) => setTracks((list) => (list.some((x) => x.id === t.id) ? list : [t, ...list]))}
                 />
                 <p className="text-[11px] text-zinc-500">The artist you chose above is used for your own songs.</p>
               </div>
@@ -1099,6 +1103,12 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
+            )}
+            {!isFreeSubmission && tierSongs > 1 && !slotPick.confirmedEmpty && (
+              <p className="text-xs text-amber-300 text-right">
+                Pick your other {tierSongs - 1 === 1 ? "song" : "songs"} above, or choose that you don&apos;t want to add{" "}
+                {tierSongs - 1 === 1 ? "another" : "more"}, to pay.
+              </p>
             )}
             <div className="flex items-center justify-between pt-4 border-t border-zinc-800">
               <Button
