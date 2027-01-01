@@ -2,7 +2,7 @@ import type { SoundCheckMark, SoundCheckSummary, SoundDefectType } from "@platfo
 import { DETECTOR_VERSION, type Defect } from "./analyzer";
 
 /** Bump when grading changes, so songs get checked again */
-export const SOUND_CHECK_DETECTOR_VERSION = 2;
+export const SOUND_CHECK_DETECTOR_VERSION = 3;
 export const MAX_MARKS = 25;
 /** Heavy defects closer than this become one marker */
 const SAME_SPOT_SECONDS = 0.75;
