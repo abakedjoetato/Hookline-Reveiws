@@ -636,6 +636,10 @@ export class ApiClient {
       this.get<import("@platform/types").PublicSkipSale | null>(`/stations/${hostname}/skip-sale`),
 
     /** Names only; enabled=false when the host hid the list */
+    /** Songs played in the live that's on now, or else in the last one */
+    getPlayed: (hostname: string) =>
+      this.get<import("@platform/types").StationPlayedResponse>(`/stations/${hostname}/played`),
+
     getTopSupporters: (hostname: string) =>
       this.get<import("@platform/types").TopSupportersResponse>(`/stations/${hostname}/top-supporters`),
 

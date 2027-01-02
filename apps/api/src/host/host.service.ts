@@ -1105,6 +1105,7 @@ export class HostService {
       showArtistNamePublicly: station.showArtistNamePublicly,
       showTierPublicly: station.showTierPublicly,
       showCurrentTrackPublicly: station.showCurrentTrackPublicly,
+      showRecentlyPlayedPublicly: station.showRecentlyPlayedPublicly,
       ...(await this.goLiveDefaults(station.id)),
       ...(await this.artistLimits(station.id)),
       liveTitle: await this.liveTitle(station.id),
@@ -1366,6 +1367,7 @@ export class HostService {
         "showArtistNamePublicly",
         "showTierPublicly",
         "showCurrentTrackPublicly",
+        "showRecentlyPlayedPublicly",
       ] as const
     ).reduce<Record<string, unknown>>((acc, key) => {
       if (input[key] !== undefined) acc[key] = input[key];

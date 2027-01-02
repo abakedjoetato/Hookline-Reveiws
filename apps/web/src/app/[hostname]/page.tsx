@@ -35,6 +35,7 @@ import { SubmissionModal } from "@/components/SubmissionModal";
 import { GuestSubmitDialog } from "@/components/GuestSubmitDialog";
 import { useLiveNudge } from "@/hooks/useLiveNudge";
 import { QueuePositionPill } from "@/components/QueuePositionPill";
+import { PlayedSongs } from "@/components/queue-lines/PlayedSongs";
 import { OnAirMoment } from "@/components/queue-lines/OnAirMoment";
 import { lineColors, NEUTRAL_LINE } from "@/components/queue-lines/lines";
 import { useAuth } from "@/providers/AuthProvider";
@@ -261,6 +262,7 @@ export default function StationVanityPage() {
   // Each of your songs in the color of the line it waits in
   const liveLines = liveSession?.lines ?? [];
   const colors = lineColors(liveLines);
+  const playingId = queueEntries.find((e) => e.status === "PLAYING")?.id ?? liveSession?.currentTrack?.songName ?? "";
   const lineColorOf = (queueEntryId: string) =>
     colors.get(queueEntries.find((e) => e.id === queueEntryId)?.lineId ?? "") ?? NEUTRAL_LINE;
 
@@ -553,6 +555,15 @@ export default function StationVanityPage() {
               </div>
             </Card>
           )}
+
+          {/* What already played: in this live, or in the last one while offline */}
+          <PlayedSongs
+            hostname={station.slug}
+            hostName={station.hostName}
+            lines={isLive ? liveSession?.lines : undefined}
+            refreshKey={`${sessionId}/${playingId}`}
+            mine={new Set(mySubs.flatMap((s) => (s.queueEntry ? [s.queueEntry.id] : [])))}
+          />
 
           {isLive && (
             <EventPosters

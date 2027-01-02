@@ -21,12 +21,14 @@ import type {
   StationSummary,
   TrackSummary,
   WeeklyTop3Response,
+  StationPlayedResponse,
   TopSupportersResponse,
   PublicSkipSale,
 } from "@platform/types";
 import { HostService } from "../host/host.service";
 import { LiveSessionsService } from "../live-sessions/live-sessions.service";
 import { SiteCustomizationService } from "./site-customization.service";
+import { playedIn } from "../live-sessions/played-songs";
 import { waitingCountsByStation } from "../live-sessions/queue-counts";
 import { BadgesService } from "../badges/badges.service";
 import { supportersShownPublicly, topSupportersForHost } from "../host/top-supporters";
@@ -312,6 +314,20 @@ export class PublicService {
   async getSkipSale(hostname: string): Promise<PublicSkipSale | null> {
     const station = await this.resolveStation(hostname);
     return publicSkipSale(this.prisma, station.id);
+  }
+
+  /** Songs played in the live that's on now (a collab's shared live too), or else in the station's last one. */
+  async getPlayed(hostname: string): Promise<StationPlayedResponse> {
+    const station = await this.resolveStation(hostname);
+    const onAir = await this.onAirSession(station.id);
+    const last =
+      onAir ??
+      (await this.prisma.liveSession.findFirst({
+        where: { stationId: station.id, endedAt: { not: null } },
+        orderBy: { endedAt: "desc" },
+        select: { id: true },
+      }));
+    return playedIn(this.prisma, last?.id ?? null, Boolean(onAir));
   }
 
   /** The station's Top supporters (names only), unless the host hid the list. */

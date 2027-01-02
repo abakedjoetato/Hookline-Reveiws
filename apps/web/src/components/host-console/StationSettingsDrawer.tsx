@@ -40,6 +40,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   showArtistNamePublicly: true,
   showTierPublicly: true,
   showCurrentTrackPublicly: true,
+  showRecentlyPlayedPublicly: true,
   defaultSubmissionsOpen: true,
   defaultFreeLineOpen: true,
   defaultPaidSubmissionsOpen: true,
@@ -218,6 +219,7 @@ function SettingsForm({
         showArtistNamePublicly: form.showArtistNamePublicly,
         showTierPublicly: form.showTierPublicly,
         showCurrentTrackPublicly: form.showCurrentTrackPublicly,
+        showRecentlyPlayedPublicly: form.showRecentlyPlayedPublicly,
       };
     } else if (tab === "limits") {
       payload = {
@@ -438,6 +440,12 @@ function SettingsForm({
               onChange={(v) => set("showCurrentTrackPublicly", v)}
               label="Show what's playing now"
               hint="Also used by your stream overlay."
+            />
+            <Toggle
+              checked={form.showRecentlyPlayedPublicly}
+              onChange={(v) => set("showRecentlyPlayedPublicly", v)}
+              label="Show the songs you've played"
+              hint="Your station page lists what you've played in this live, and your last live's songs while you're offline. Clearing your history clears this list too."
             />
           </div>
         </>

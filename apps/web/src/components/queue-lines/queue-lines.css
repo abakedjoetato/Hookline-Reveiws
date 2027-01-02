@@ -506,6 +506,65 @@
   from { transform: scaleX(0); }
 }
 
+/* ── Already played: the trail leaving the player ── */
+.qt-played-stop {
+  --dot: 2.25rem;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  min-height: 4rem;
+  padding-bottom: 1rem;
+}
+/* The stretch down to the song before it, from one line's color to the other's */
+.qt-played-stop::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--dot) / 2);
+  bottom: calc(var(--dot) / -2);
+  left: calc(var(--dot) / 2 - 2px);
+  width: 4px;
+  background: linear-gradient(to bottom, var(--line), var(--next));
+}
+.qt-played-stop:last-child::before {
+  bottom: 0;
+}
+.qt-played-dot {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: var(--dot);
+  width: var(--dot);
+  border-radius: 9999px;
+  color: #09090b;
+}
+.qt-played-dot::before {
+  content: "";
+  position: absolute;
+  inset: 0.625rem;
+  border-radius: inherit;
+  background: var(--line);
+  box-shadow: 0 0 0 4px var(--color-zinc-900);
+}
+.qt-played-dot.is-picked::before {
+  inset: 0;
+  box-shadow: 0 0 0 4px var(--color-zinc-900), 0 0 22px 0 var(--line);
+}
+.qt-played-dot > svg {
+  position: relative;
+}
+/* The newest song just left the player: one ring, once */
+.qt-played-stop:first-child .qt-played-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0.5rem;
+  border-radius: inherit;
+  border: 2px solid var(--line);
+  opacity: 0;
+  animation: qt-line-wave 1.4s ease-out 1;
+}
+
 .qt-lines.is-resting *,
 .qt-lines.is-resting *::after {
   animation-play-state: paused;
@@ -526,6 +585,7 @@
   .qt-track,
   .qt-on-air-song,
   .qt-stop.is-mine .qt-stop-dot::after,
+  .qt-played-stop:first-child .qt-played-dot::after,
   .qt-land-stop,
   .qt-my-place,
   .qt-fan > path {
