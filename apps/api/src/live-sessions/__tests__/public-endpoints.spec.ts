@@ -12,9 +12,12 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
       findUnique: vi.fn(),
     },
     queueEntry: {
-      findMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       findUnique: vi.fn(),
     },
+    stationSetting: { findMany: async () => [] },
+    livePriorityTierSnapshot: { findMany: async () => [] },
+    freeLineConfiguration: { findMany: async () => [] },
   };
 
   const mockEventService = {
@@ -84,6 +87,9 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
         submissionsOpen: true,
         freeLineOpen: true,
         paidSubmissionsOpen: true,
+        lines: [
+          { id: "FREE", name: "Free line", isFree: true, priceCents: 0, trackCount: 1, colorSlot: "FREE_LINE", status: "CLOSED" },
+        ],
       });
     });
   });

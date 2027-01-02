@@ -35,7 +35,7 @@ export function SongWarsArt({ imageUrl, className = "" }: { imageUrl: string | n
 /** Small "Song Wars" chip for the station's banner while it's on */
 export function SongWarsChip() {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-300/50 bg-violet-500/30 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white backdrop-blur glow-sm">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-300/50 bg-violet-500/30 px-3 py-1 text-xs font-black uppercase tracking-wider text-white backdrop-blur glow-sm">
       <Swords className="h-3.5 w-3.5" /> Song Wars on
     </span>
   );
@@ -94,7 +94,7 @@ function Side({
       }`}
     >
       {side.isChampion && (
-        <span className="absolute -top-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-zinc-950">
+        <span className="absolute -top-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-black uppercase tracking-wider text-zinc-950">
           <Crown className="h-3 w-3" /> Champion{side.reign > 0 ? ` · ${side.reign} win${side.reign === 1 ? "" : "s"}` : ""}
         </span>
       )}
@@ -108,7 +108,7 @@ function Side({
           <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
             <div className="h-full rounded-full bg-violet-500 transition-[width] duration-500" style={{ width: `${side.percent}%` }} />
           </div>
-          <p className="text-[11px] font-mono text-zinc-400">
+          <p className="text-xs font-mono text-zinc-400">
             {side.percent}% · {side.votes} vote{side.votes === 1 ? "" : "s"}
           </p>
         </div>
@@ -296,7 +296,7 @@ export function SongWarsCard({
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/20 to-transparent" />
         <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2 flex-wrap">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-violet-200">Song Wars is on</p>
+            <p className="text-xs font-black uppercase tracking-[0.2em] text-violet-200">Song Wars is on</p>
             {mode && (
               <p className="text-sm font-semibold text-white">
                 {mode.name}
@@ -305,7 +305,7 @@ export function SongWarsCard({
             )}
           </div>
           {activeGame && game.mode === "KING_OF_THE_HILL" && game.championName && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/90 px-2.5 py-1 text-[11px] font-black text-zinc-950">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/90 px-2.5 py-1 text-xs font-black text-zinc-950">
               <Crown className="h-3.5 w-3.5" /> {game.championName}
             </span>
           )}
@@ -365,7 +365,7 @@ export function SongWarsCard({
             <div className="flex gap-3 overflow-x-auto pb-1">
               {game.bracket.map((round, r) => (
                 <div key={r} className="min-w-[9.5rem] space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                     {r === game.bracket!.length - 1 ? "Final" : r === game.bracket!.length - 2 ? "Semifinal" : `Round ${r + 1}`}
                   </p>
                   {round.map((m) => (

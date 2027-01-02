@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient, generateUuidV7 } from "@platform/database";
+import { publicLinesFor } from "../../live-sessions/public-lines";
 import { LiveSessionsService } from "../../live-sessions/live-sessions.service";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -207,6 +208,16 @@ run("The lines listeners see (real Postgres)", () => {
       ],
     });
     expect((await lines())[0]).toMatchObject({ status: "FULL", priceCents: 1000, regularPriceCents: 1500 });
+  });
+
+  it("keeps each host's lines apart in the live list", async () => {
+    await goLive([{ name: "VIP", price: 1500 }]);
+    const one = await prisma.liveSession.findUniqueOrThrow({ where: { id: session } });
+    await goLive([{ name: "Gold", price: 2000 }, { name: "Cut in", price: 500 }], { free: false });
+    const two = await prisma.liveSession.findUniqueOrThrow({ where: { id: session } });
+    const both = await publicLinesFor(prisma, [one, two]);
+    expect(both.get(one.id)!.map((l) => l.name)).toEqual(["VIP", "Free line"]);
+    expect(both.get(two.id)!.map((l) => l.name)).toEqual(["Gold", "Cut in"]);
   });
 
   it("says which line each song is in, unless the host keeps that private", async () => {

@@ -110,7 +110,7 @@ export function ScheduleCard({
       )}
       {oneOff.length > 0 && (
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">
             Events
           </p>
           <ul className="divide-y divide-zinc-800/70">

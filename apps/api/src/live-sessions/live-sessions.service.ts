@@ -43,7 +43,7 @@ import { loadQueueRules, NO_QUEUE_RULES, pickNextEntry } from "./queue-rules";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
 import { waitingCountsByStation } from "./queue-counts";
 import { autoEndsAt } from "./idle-end";
-import { lineIdOf, publicLines } from "./public-lines";
+import { lineIdOf, publicLines, publicLinesFor } from "./public-lines";
 import { BadgesService } from "../badges/badges.service";
 
 /** Station setting holding the PriorityTier id that a free skip boosts songs to. */
@@ -765,6 +765,7 @@ export class LiveSessionsService {
 
     const waiting = await waitingCountsByStation(this.prisma, [...new Set(sessions.map((s) => s.stationId))]);
     const trust = (await this.badges?.trustForHosts(sessions.map((s) => s.station.hostId))) ?? new Map();
+    const lines = await publicLinesFor(this.prisma, sessions);
 
     // Trusted hosts first, then most recently started
     const ordered = [...sessions].sort(
@@ -790,6 +791,7 @@ export class LiveSessionsService {
       submissionsOpen: s.submissionsOpen,
       freeLineOpen: s.freeLineOpen,
       paidSubmissionsOpen: s.paidSubmissionsOpen,
+      lines: lines.get(s.id) ?? [],
     }));
   }
 

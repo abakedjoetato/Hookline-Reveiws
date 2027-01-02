@@ -5,7 +5,6 @@ import { Card, Button } from "@platform/ui";
 import {
   ExternalLink,
   Send,
-  Sparkles,
   Copy,
   Check,
   Clock,
@@ -16,6 +15,8 @@ import Link from "next/link";
 import { GOLD_RING, StarsDisplay, TopHostPlaque } from "./badges/Badges";
 import { imageUrlForKey } from "./ImageUpload";
 import { shareLink } from "@/lib/share";
+import { fromNow, showTime, useViewerTimeZone } from "@/lib/viewer-time-zone";
+import { LineFan } from "@/components/queue-lines/LineFan";
 
 export interface StationCardData {
   id: string;
@@ -31,8 +32,12 @@ export interface StationCardData {
   submissionsOpen?: boolean;
   paidSubmissionsOpen?: boolean;
   freeLineOpen?: boolean;
+  /** The host's own lines in this live */
+  lines?: import("@platform/types").PublicLine[];
   maxTrackDurationSeconds?: number;
   explicitContentAllowed?: boolean;
+  /** When an offline host is on next, from their schedule */
+  nextLiveAt?: string | null;
   /** Songs waiting in the station's queue */
   queueCount?: number;
   /** Trusted host: gold ring and Top Host plaque */
@@ -49,6 +54,7 @@ interface LiveStationCardProps {
 
 export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => {
   const [copied, setCopied] = React.useState(false);
+  const [zone] = useViewerTimeZone();
 
   const getPlatformLabel = (platform: string) => {
     switch (platform) {
@@ -117,7 +123,7 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
         {/* Top: live or offline stamp, and the platform */}
         <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
           {isLive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-live px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-live px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white">
               <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
@@ -125,11 +131,11 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
               Live
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-[4px] bg-black/70 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-zinc-300">
+            <span className="inline-flex items-center rounded-[4px] bg-black/70 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
               Offline
             </span>
           )}
-          <span className="rounded-[4px] bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
+          <span className="rounded-[4px] bg-black/70 px-2 py-0.5 text-xs font-semibold text-white">
             {getPlatformLabel(station.primaryStreamingPlatform)}
           </span>
         </div>
@@ -137,7 +143,7 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
         {/* Bottom: songs waiting, read at a glance like a viewer count */}
         {station.queueCount !== undefined && (
           <span
-            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-[4px] bg-black/75 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white"
+            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-[4px] bg-black/75 px-2 py-0.5 text-xs font-semibold tabular-nums text-white"
             title="Songs waiting in this host's queue"
           >
             <ListMusic className="h-3 w-3" aria-hidden="true" />
@@ -193,6 +199,18 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
           <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">{station.description}</p>
         ) : null}
 
+        {/* When to come back */}
+        {!isLive && station.nextLiveAt && (
+          <p className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+            <Clock className="h-4 w-4 shrink-0 text-violet-300" aria-hidden="true" />
+            Next live {showTime(station.nextLiveAt, zone)}
+            <span className="font-normal text-zinc-400">{fromNow(station.nextLiveAt)}</span>
+          </p>
+        )}
+
+        {/* The host's lines, with what each costs */}
+        {isLive && station.lines && <LineFan lines={station.lines} />}
+
         {/* Can I send a song? Then copy link and open stream, which sit above
             the card's link so they still work */}
         <div className="mt-auto flex items-center justify-between gap-2">
@@ -200,30 +218,25 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
             {isLive ? (
               <>
                 {station.submissionsOpen ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-semibold">
                     <Send className="h-3 w-3" aria-hidden="true" /> Submissions open
                   </span>
                 ) : (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-[11px] font-semibold">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-xs font-semibold">
                     Submissions closed
-                  </span>
-                )}
-                {station.paidSubmissionsOpen && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-semibold">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" /> Priority line
                   </span>
                 )}
               </>
             ) : (
               <>
                 {station.maxTrackDurationSeconds ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-[11px] font-medium text-zinc-300">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-xs font-medium text-zinc-300">
                     <Clock className="h-3 w-3 text-zinc-500" aria-hidden="true" /> Max{" "}
                     {Math.floor(station.maxTrackDurationSeconds / 60)}m
                   </span>
                 ) : null}
                 {station.explicitContentAllowed !== undefined && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-[11px] font-medium text-zinc-300">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-xs font-medium text-zinc-300">
                     <ShieldCheck className="h-3 w-3 text-zinc-500" aria-hidden="true" />{" "}
                     {station.explicitContentAllowed ? "Explicit allowed" : "Clean only"}
                   </span>

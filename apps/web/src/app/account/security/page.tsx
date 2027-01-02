@@ -160,7 +160,7 @@ export default function AccountSecurityPage() {
           </div>
           <div>
             <h2 className="font-bold text-sm text-zinc-100">Change Password</h2>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-xs text-zinc-400">
               Ensure your account is protected with a secure password.
             </p>
           </div>
@@ -248,7 +248,7 @@ export default function AccountSecurityPage() {
             </div>
             <div>
               <h2 className="font-bold text-sm text-zinc-100">Active Devices & Sessions</h2>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 Browsers and clients currently authenticated to your account.
               </p>
             </div>
@@ -283,12 +283,12 @@ export default function AccountSecurityPage() {
                         {session.userAgent || "Web Browser"}
                       </span>
                       {session.isCurrent && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                           Current Device
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-zinc-500 mt-0.5 flex flex-wrap gap-2">
+                    <div className="text-xs text-zinc-500 mt-0.5 flex flex-wrap gap-2">
                       <span>IP: {session.ipAddress || "127.0.0.1"}</span>
                       <span>•</span>
                       <span>
@@ -322,7 +322,7 @@ export default function AccountSecurityPage() {
           </div>
           <div>
             <h2 className="font-bold text-sm text-zinc-100">Security Audit Events</h2>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-xs text-zinc-400">
               Audit log of authentication and authorization events for this account.
             </p>
           </div>
@@ -342,12 +342,12 @@ export default function AccountSecurityPage() {
                     <span className="font-semibold text-zinc-300 font-mono">
                       {log.eventType}
                     </span>
-                    <span className="text-zinc-500 text-[11px] block">
+                    <span className="text-zinc-500 text-xs block">
                       IP: {log.ipAddress || "127.0.0.1"} • {log.userAgent || "Web Browser"}
                     </span>
                   </div>
                 </div>
-                <span className="text-zinc-500 text-[11px] shrink-0">
+                <span className="text-zinc-500 text-xs shrink-0">
                   {new Date(log.createdAt).toLocaleString()}
                 </span>
               </div>

@@ -352,19 +352,19 @@ export default function UserSubmissionsPage() {
                         </h4>
 
                         {sub.isPriority ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-violet-500/15 text-violet-200 border border-violet-400/40">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold rounded-full bg-violet-500/15 text-violet-200 border border-violet-400/40">
                             <Sparkles className="h-3 w-3" />
                             {sub.tierName || "Priority"}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full bg-zinc-800/80 text-zinc-400 border border-white/5">
+                          <span className="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-full bg-zinc-800/80 text-zinc-400 border border-white/5">
                             Free Line
                           </span>
                         )}
 
                         {getStatusBadge(sub.currentQueueStatus)}
                         {sub.songChangedAt && sub.canChangeSong && (
-                          <span className="text-[11px] font-semibold text-sky-300">Changed</span>
+                          <span className="text-xs font-semibold text-sky-300">Changed</span>
                         )}
                       </div>
 
@@ -489,7 +489,7 @@ function QueueProgress({ status }: { status?: string | null }) {
               }`}
             />
             <p
-              className={`text-[11px] sm:text-[11px] font-semibold truncate ${
+              className={`text-xs sm:text-xs font-semibold truncate ${
                 current ? "text-zinc-50" : done ? "text-zinc-400" : "text-zinc-500"
               }`}
               aria-current={current ? "step" : undefined}

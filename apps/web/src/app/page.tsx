@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Card, Button } from "@platform/ui";
-import { Music, Radio, ArrowRight, Upload, ListOrdered, Headphones } from "lucide-react";
+import { Radio, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { api } from "../lib/api";
 import { useShared, SHARED_KEYS } from "../lib/shared-data";
@@ -11,6 +11,7 @@ import { LiveStationCard } from "../components/LiveStationCard";
 import { WeeklyTop3Card } from "../components/WeeklyTop3Card";
 import { LiveSky } from "../components/LiveSky";
 import { useRail, RailArrows } from "../components/Rail";
+import { HowItRuns } from "../components/queue-lines/HowItRuns";
 
 export default function HomePage() {
   // Shared with the LIVE menu in the top bar: one request, kept fresh every 15s
@@ -57,33 +58,33 @@ export default function HomePage() {
             </span>
           </h1>
 
-          <p className="text-sm sm:text-lg text-zinc-300 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-            Add your tracks once, by upload or by link, then submit them to streamers on Twitch, YouTube, Kick and TikTok. Join their stream to hear your song played and reviewed live.
+          <p className="text-base sm:text-lg text-zinc-300 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+            Send a song to streamers on Twitch, YouTube, Kick and TikTok, watch it move up the line, and hear it played and reviewed live.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 max-w-md mx-auto sm:max-w-none lg:mx-0">
             <Link href="/hosts" className="w-full sm:w-auto">
               <Button variant="primary" size="lg" className="w-full sm:w-auto gap-2">
-                <Radio className="h-4 w-4" /> Browse Live Stations
+                <Radio className="h-4 w-4" /> See who's live
               </Button>
             </Link>
-            <Link href="/library" className="w-full sm:w-auto">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto gap-2">
-                <Music className="h-4 w-4" /> Manage Music Library
+            <a href="#how-it-works" className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto">
+                How it works
               </Button>
-            </Link>
+            </a>
           </div>
 
           {/* Quick numbers */}
           <dl className="flex justify-center lg:justify-start gap-8 pt-2">
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Live now</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Live now</dt>
               <dd className="font-display text-3xl font-bold tabular-nums text-zinc-50">
                 {isLoading ? "–" : liveSessions.length}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Songs in line</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Songs in line</dt>
               <dd className="font-display text-3xl font-bold tabular-nums text-zinc-50">
                 {isLoading ? "–" : songsWaiting}
               </dd>
@@ -99,8 +100,7 @@ export default function HomePage() {
       {/* Live stations, as a row you can swipe through */}
       <section className="space-y-5">
         <SectionHeading
-          eyebrow="On air"
-          title="Live stations broadcasting now"
+          title="Live now"
           action={
             <div className="flex items-center gap-3">
               <Link
@@ -154,6 +154,7 @@ export default function HomePage() {
                   submissionsOpen: session.submissionsOpen,
                   paidSubmissionsOpen: session.paidSubmissionsOpen,
                   freeLineOpen: session.freeLineOpen,
+                  lines: session.lines,
                   queueCount: session.queueCount,
                   trusted: session.trusted,
                   rating: session.rating,
@@ -166,62 +167,13 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* How it works, as a bento grid */}
-      <section className="space-y-5">
+      {/* How it works: one line, three stops */}
+      <section id="how-it-works" className="scroll-mt-28 space-y-8">
         <SectionHeading
-          eyebrow="How it works"
           title="From your library to their stream"
-          subtitle="Your music is played on the host's live stream. This site is where you submit and track your place in line."
+          subtitle="The music plays on the host's own live stream. Here you send it in and watch your place."
         />
-
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-          <Card className="qt-lift md:col-span-3 md:row-span-2 relative overflow-hidden p-6 sm:p-8 flex flex-col justify-between gap-8">
-            <div className="space-y-3">
-              <StepMarker n="01" icon={<Upload className="h-4 w-4" />} />
-              <h3 className="text-2xl font-bold text-zinc-50">Upload your music</h3>
-              <p className="text-sm text-zinc-400 leading-relaxed max-w-md">
-                Upload audio files or paste a link (YouTube, Spotify, Apple Music, SoundCloud, Suno and more) into your library once.
-              </p>
-            </div>
-            {/* A little picture of a library */}
-            <div aria-hidden="true" className="space-y-2">
-              {["Midnight Drive", "Neon Static", "Paper Hearts"].map((t, i) => (
-                <div
-                  key={t}
-                  className="flex items-center gap-3 rounded-xl border border-white/5 bg-zinc-950/50 p-2.5"
-                  style={{ opacity: 1 - i * 0.22 }}
-                >
-                  <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-violet-500 to-violet-800" />
-                  <div className="flex-1 space-y-1.5">
-                    <div className="h-2 w-28 rounded-full bg-zinc-600/70" />
-                    <div className="h-2 w-16 rounded-full bg-zinc-700/70" />
-                  </div>
-                  <span className="qt-bars text-violet-400">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="qt-lift md:col-span-3 p-6 space-y-3">
-            <StepMarker n="02" icon={<ListOrdered className="h-4 w-4" />} />
-            <h3 className="text-xl font-bold text-zinc-50">Pick a station and a line</h3>
-            <p className="text-sm text-zinc-400 leading-relaxed">
-              Find an active broadcaster. Choose standard free submission or unlock fast-track priority tiers.
-            </p>
-          </Card>
-
-          <Card className="qt-lift md:col-span-3 p-6 space-y-3">
-            <StepMarker n="03" icon={<Headphones className="h-4 w-4" />} />
-            <h3 className="text-xl font-bold text-zinc-50">Hear it on their stream</h3>
-            <p className="text-sm text-zinc-400 leading-relaxed">
-              Join the host's stream on Twitch, YouTube, Kick or TikTok to hear your song played and reviewed. Your place in the queue updates here.
-            </p>
-          </Card>
-        </div>
+        <HowItRuns />
       </section>
 
       {/* Site-wide weekly Top 3 */}
@@ -231,12 +183,10 @@ export default function HomePage() {
 }
 
 function SectionHeading({
-  eyebrow,
   title,
   subtitle,
   action,
 }: {
-  eyebrow: string;
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
@@ -244,23 +194,10 @@ function SectionHeading({
   return (
     <div className="flex items-end justify-between gap-4">
       <div className="space-y-1.5">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-violet-300">{eyebrow}</p>
         <h2 className="text-2xl sm:text-4xl font-bold text-zinc-50">{title}</h2>
-        {subtitle && <p className="text-sm text-zinc-400 max-w-2xl">{subtitle}</p>}
+        {subtitle && <p className="text-base text-zinc-300 max-w-2xl">{subtitle}</p>}
       </div>
       {action}
     </div>
   );
 }
-
-function StepMarker({ n, icon }: { n: string; icon: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300 ring-1 ring-inset ring-violet-400/30 glow-sm">
-        {icon}
-      </span>
-      <span className="font-mono text-xs font-bold text-zinc-500">{n}</span>
-    </div>
-  );
-}
-

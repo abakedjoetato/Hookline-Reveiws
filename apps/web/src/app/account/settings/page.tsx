@@ -92,7 +92,7 @@ export default function AccountSettingsPage() {
           <label className="flex items-start justify-between gap-4 cursor-pointer">
             <div>
               <span className="text-xs font-semibold text-zinc-200 block">Song alerts in the bell</span>
-              <span className="text-[11px] text-zinc-400 block mt-0.5">
+              <span className="text-xs text-zinc-400 block mt-0.5">
                 A note in the bell when your song is up next, playing, played or skipped. Some hosts turn these off for their station.
               </span>
             </div>
@@ -110,7 +110,7 @@ export default function AccountSettingsPage() {
               <span className="text-xs font-semibold text-zinc-200 block">
                 Submission & Queue Status Updates
               </span>
-              <span className="text-[11px] text-zinc-400 block mt-0.5">
+              <span className="text-xs text-zinc-400 block mt-0.5">
                 Receive notification alerts when your song gets queued, upgraded, or goes on deck.
               </span>
             </div>
@@ -130,7 +130,7 @@ export default function AccountSettingsPage() {
               <span className="text-xs font-semibold text-zinc-200 block">
                 Platform Announcements & Host Events
               </span>
-              <span className="text-[11px] text-zinc-400 block mt-0.5">
+              <span className="text-xs text-zinc-400 block mt-0.5">
                 Updates regarding special host streaming sessions, playlist features, and platform updates.
               </span>
             </div>
@@ -158,7 +158,7 @@ export default function AccountSettingsPage() {
               <span className="text-xs font-semibold text-zinc-200 block">
                 Queue & Playback Sound Effects
               </span>
-              <span className="text-[11px] text-zinc-400 block mt-0.5">
+              <span className="text-xs text-zinc-400 block mt-0.5">
                 Play subtle chimes and status transitions when entering or advancing through queues.
               </span>
             </div>
@@ -184,7 +184,7 @@ export default function AccountSettingsPage() {
           <label className="flex items-start justify-between gap-4 cursor-pointer">
             <div>
               <span className="text-xs font-semibold text-zinc-200 block">Show me in hosts&apos; Top supporters</span>
-              <span className="text-[11px] text-zinc-400 block mt-0.5">
+              <span className="text-xs text-zinc-400 block mt-0.5">
                 Hosts can show the artists who&apos;ve paid the most for priority with them. Turn this off to be left
                 out of every list. Amounts are never shown publicly.
               </span>

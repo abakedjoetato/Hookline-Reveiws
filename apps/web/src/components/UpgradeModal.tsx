@@ -234,13 +234,13 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                         </div>
                         <span className="text-right shrink-0">
                           {tier.regularPriceCents && !isDifference && (
-                            <s className="block text-[11px] font-semibold text-zinc-500">{formatCents(tier.regularPriceCents)}</s>
+                            <s className="block text-xs font-semibold text-zinc-500">{formatCents(tier.regularPriceCents)}</s>
                           )}
                           <span className="block text-base font-extrabold text-violet-400">
                             {isDifference ? "+" : ""}
                             {formatCents(tier.costCents)}
                           </span>
-                          {isDifference && <span className="block text-[11px] text-zinc-500">difference</span>}
+                          {isDifference && <span className="block text-xs text-zinc-500">difference</span>}
                         </span>
                       </div>
                       {!tier.available && (

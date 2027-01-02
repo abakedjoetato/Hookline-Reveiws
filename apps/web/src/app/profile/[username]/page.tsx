@@ -265,7 +265,7 @@ export default function PublicUserProfilePage() {
                   {profile.genres.map((genre) => (
                     <span
                       key={genre}
-                      className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-violet-950/40 border border-violet-800/40 text-violet-300"
+                      className="px-2.5 py-1 rounded-md text-xs font-medium bg-violet-950/40 border border-violet-800/40 text-violet-300"
                     >
                       {genre}
                     </span>
@@ -355,7 +355,7 @@ export default function PublicUserProfilePage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="text-sm font-bold text-zinc-100 truncate">{track.songName}</p>
                           {track.explicitContent && (
-                            <Badge variant="warning" className="text-[11px] py-0 px-1 font-bold">
+                            <Badge variant="warning" className="text-xs py-0 px-1 font-bold">
                               EXPLICIT
                             </Badge>
                           )}

@@ -18,7 +18,8 @@ import { imageUrlForKey } from "./ImageUpload";
 import { FollowButton } from "./follows/FollowButton";
 import { EventPoster } from "./follows/EventPoster";
 import { countdown } from "./follows/EventPosters";
-import { fromNow, useViewerTimeZone } from "@/lib/viewer-time-zone";
+import { fromNow, showTime, useViewerTimeZone } from "@/lib/viewer-time-zone";
+import { lineColors } from "@/components/queue-lines/lines";
 
 /** How many orbs float around the middle before the rest fold into a "+N" orb. */
 const MAX_ORBS = 8;
@@ -79,15 +80,6 @@ function formatAgo(iso: string): string {
   if (minutes < 60) return rtf.format(-Math.max(1, minutes), "minute");
   if (minutes < 60 * 24) return rtf.format(-Math.round(minutes / 60), "hour");
   return rtf.format(-Math.round(minutes / (60 * 24)), "day");
-}
-
-/** "Fri 8:00 PM", in the viewer's chosen time zone */
-function showTime(iso: string, timeZone: string): string {
-  const d = new Date(iso);
-  const sameDay =
-    d.toLocaleDateString("en-CA", { timeZone }) === new Date().toLocaleDateString("en-CA", { timeZone });
-  const time = d.toLocaleTimeString(undefined, { timeZone, hour: "numeric", minute: "2-digit" });
-  return sameDay ? `today ${time}` : `${d.toLocaleDateString(undefined, { timeZone, weekday: "short" })} ${time}`;
 }
 
 /** "Next live Fri 8:00 PM (in 2 days)", or when they were last on */
@@ -279,6 +271,8 @@ export function LiveSky({ sessions, isLoading }: { sessions: PublicLiveSessionSu
     const songs = (queue?.id === host.id ? queue.entries : [])
       .filter((e) => e.status !== QueueStatus.PLAYING && e.status !== QueueStatus.PAUSED)
       .slice(0, MAX_SONG_ORBS);
+    // Each song glows in the color of the line it waits in
+    const colors = lineColors(host.lines ?? []);
     songs.forEach((e, i) => {
       const n = i + 1;
       const name = e.songName && e.artistName ? `${e.songName} by ${e.artistName}` : e.songName || "a song";
@@ -286,7 +280,7 @@ export function LiveSky({ sessions, isLoading }: { sessions: PublicLiveSessionSu
         key: `song-${e.id}`,
         ...polar(-90 + (360 / Math.max(songs.length, 1)) * i, 39),
         size: 15 - (i * 5) / Math.max(MAX_SONG_ORBS - 1, 1),
-        tint: e.isPriority ? "var(--color-brand-accent)" : TINTS[(i * 2) % TINTS.length],
+        tint: (e.lineId && colors.get(e.lineId)) || TINTS[(i * 2) % TINTS.length],
         label: n === 1 ? `Up next: ${name}` : `Number ${n} in line: ${name}`,
         text: n === 1 ? "Next" : `#${n}`,
         spoke: true,
@@ -435,7 +429,7 @@ export function LiveSky({ sessions, isLoading }: { sessions: PublicLiveSessionSu
           )}
         </Link>
         {liveCenter ? (
-          <span className="absolute left-1/2 top-[73%] -translate-x-1/2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-live px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white glow-live">
+          <span className="absolute left-1/2 top-[73%] -translate-x-1/2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-live px-3 py-1 text-xs font-black uppercase tracking-wider text-white glow-live">
             <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" /> Live on{" "}
             {PLATFORM_LABEL[liveCenter.primaryStreamingPlatform] ?? liveCenter.primaryStreamingPlatform}
           </span>
@@ -570,7 +564,7 @@ function LiveInfo({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-500">Now playing</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">Now playing</p>
           {track ? (
             <>
               <p className="truncate font-semibold text-zinc-50 text-glow">{track.songName}</p>
@@ -619,13 +613,13 @@ function OffAirPill({ nextAt }: { nextAt: number | null }) {
   const left = nextAt !== null && now !== null ? nextAt - now : null;
   if (left !== null && left > 0) {
     return (
-      <span className="absolute left-1/2 top-[73%] -translate-x-1/2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-violet-400/40 bg-zinc-950/90 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-violet-100 tabular-nums glow-sm">
+      <span className="absolute left-1/2 top-[73%] -translate-x-1/2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-violet-400/40 bg-zinc-950/90 px-3 py-1 text-xs font-black uppercase tracking-wider text-violet-100 tabular-nums glow-sm">
         <CalendarClock className="h-3 w-3" /> On in {countdown(left)}
       </span>
     );
   }
   return (
-    <span className="absolute left-1/2 top-[73%] -translate-x-1/2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-zinc-900/90 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-zinc-300">
+    <span className="absolute left-1/2 top-[73%] -translate-x-1/2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-zinc-900/90 px-3 py-1 text-xs font-black uppercase tracking-wider text-zinc-300">
       <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" /> {left !== null ? "Starting soon" : "Off air"}
     </span>
   );
@@ -638,7 +632,7 @@ function OffAirInfo({ station, isHost, timeZone }: { station: StationSummary; is
   return (
     <div key={station.id} className="qt-rise-in -mt-1 space-y-4 text-center">
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-500">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">
           {station.nextLiveAt ? "Nobody's live. On next" : "Nobody's live right now"}
         </p>
         <p className="font-display text-2xl sm:text-3xl font-bold text-zinc-50 truncate">{station.stationName}</p>
@@ -660,7 +654,7 @@ function OffAirInfo({ station, isHost, timeZone }: { station: StationSummary; is
             className="aspect-[4/5] w-16 shrink-0 !rounded-lg"
           />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.2em] text-violet-300">
+            <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-[0.2em] text-violet-300">
               <Sparkles className="h-3 w-3" /> Upcoming event
             </span>
             <span className="block truncate font-semibold text-zinc-50">{event.title?.trim() || `${hostName} live`}</span>

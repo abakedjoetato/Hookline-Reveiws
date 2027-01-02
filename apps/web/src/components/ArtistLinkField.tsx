@@ -60,7 +60,7 @@ export function ArtistLinkField({
             disabled={disabled}
             onClick={() => setPlatform(p.value)}
             className={`inline-flex items-center gap-1.5 rounded-md border font-semibold transition-colors ${
-              compact ? "h-7 px-2 text-[11px]" : "h-8 px-3 text-xs"
+              compact ? "h-7 px-2 text-xs" : "h-8 px-3 text-xs"
             } ${
               platform === p.value
                 ? "border-violet-500 bg-violet-500/15 text-violet-100"
@@ -86,9 +86,9 @@ export function ArtistLinkField({
         } ${error ? "border-amber-600 focus:border-amber-500" : "border-zinc-800 focus:border-violet-500"}`}
       />
       {error ? (
-        <p className="text-[11px] text-amber-400">{error}</p>
+        <p className="text-xs text-amber-400">{error}</p>
       ) : valid ? (
-        <p className="text-[11px] text-emerald-400 flex items-center gap-1">
+        <p className="text-xs text-emerald-400 flex items-center gap-1">
           <CheckCircle2 className="h-3 w-3" /> {current.label} page linked
         </p>
       ) : null}

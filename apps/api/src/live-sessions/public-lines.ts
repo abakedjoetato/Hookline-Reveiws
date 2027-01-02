@@ -1,8 +1,8 @@
 import { FREE_LINE_ID } from "@platform/types";
 import type { PublicLine } from "@platform/types";
 import type { PrismaClient } from "@platform/database";
-import { readQueueCaps, waitingNow } from "../submissions/queue-caps";
-import { readSkipSale, tierPriceNow } from "../submissions/skip-sales";
+import { FREE_LINE_CAP_KEY, TIER_CAP_PREFIX, readQueueCaps, waitingNow } from "../submissions/queue-caps";
+import { SKIP_SALE_KEY, readSkipSale, tierPriceNow } from "../submissions/skip-sales";
 
 /**
  * The lines listeners see in a live: one for each line the host really has,
@@ -14,28 +14,62 @@ import { readSkipSale, tierPriceNow } from "../submissions/skip-sales";
  *   keep it listed as closed, so they never lose their place on the page.
  * - Switching a line off during the live closes it; it stays listed.
  */
-export async function publicLines(
-  prisma: PrismaClient,
-  session: {
-    id: string;
-    stationId: string;
-    submissionsOpen: boolean;
-    freeLineOpen: boolean;
-    paidSubmissionsOpen: boolean;
-  },
-): Promise<PublicLine[]> {
-  const [settings, tiers, freeConfig, waiting] = await Promise.all([
-    prisma.stationSetting.findMany({ where: { stationId: session.stationId }, select: { key: true, value: true } }),
+export async function publicLines(prisma: PrismaClient, session: LineSession): Promise<PublicLine[]> {
+  return (await publicLinesFor(prisma, [session])).get(session.id) ?? [];
+}
+
+interface LineSession {
+  id: string;
+  stationId: string;
+  submissionsOpen: boolean;
+  freeLineOpen: boolean;
+  paidSubmissionsOpen: boolean;
+}
+
+/** The same for several lives at once (the live list), by live session id */
+export async function publicLinesFor(prisma: PrismaClient, sessions: LineSession[]): Promise<Map<string, PublicLine[]>> {
+  if (sessions.length === 0) return new Map();
+  const ids = sessions.map((s) => s.id);
+  const [settings, tiers, freeConfigs, waiting] = await Promise.all([
+    prisma.stationSetting.findMany({
+      where: {
+        stationId: { in: [...new Set(sessions.map((s) => s.stationId))] },
+        OR: [{ key: { in: [FREE_LINE_CAP_KEY, SKIP_SALE_KEY] } }, { key: { startsWith: TIER_CAP_PREFIX } }],
+      },
+      select: { stationId: true, key: true, value: true },
+    }),
     prisma.livePriorityTierSnapshot.findMany({
-      where: { liveSessionId: session.id },
+      where: { liveSessionId: { in: ids } },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
     }),
-    prisma.freeLineConfiguration.findFirst({
-      where: { liveSessionId: session.id },
-      orderBy: { createdAt: "desc" },
+    prisma.freeLineConfiguration.findMany({
+      where: { liveSessionId: { in: ids } },
+      orderBy: { createdAt: "asc" },
     }),
-    waitingNow(prisma, session.id),
+    Promise.all(ids.map(async (id) => [id, await waitingNow(prisma, id)] as const)).then((rows) => new Map(rows)),
   ]);
+  return new Map(
+    sessions.map((s) => [
+      s.id,
+      linesOf(
+        s,
+        settings.filter((r) => r.stationId === s.stationId),
+        tiers.filter((t) => t.liveSessionId === s.id),
+        // The newest settings win
+        freeConfigs.filter((f) => f.liveSessionId === s.id).pop(),
+        waiting.get(s.id)!,
+      ),
+    ]),
+  );
+}
+
+function linesOf(
+  session: LineSession,
+  settings: { key: string; value: string }[],
+  tiers: Awaited<ReturnType<PrismaClient["livePriorityTierSnapshot"]["findMany"]>>,
+  freeConfig: { isEnabled: boolean; totalFreeCapacityLimit: number | null } | undefined,
+  waiting: Awaited<ReturnType<typeof waitingNow>>,
+): PublicLine[] {
   const caps = readQueueCaps(settings);
   const sale = readSkipSale(settings);
 

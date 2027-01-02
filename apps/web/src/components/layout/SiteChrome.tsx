@@ -99,7 +99,7 @@ function SiteFooter({ withTabBar }: { withTabBar: boolean }) {
 function FooterColumn({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <nav aria-label={title} className="space-y-3">
-      <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-zinc-300">{title}</p>
+      <p className="text-xs font-bold uppercase tracking-[0.08em] text-zinc-300">{title}</p>
       <div className="qt-footer-links flex flex-col items-start gap-2 text-xs font-medium [&>a]:transition-colors [&>a:hover]:text-zinc-200">
         {children}
       </div>

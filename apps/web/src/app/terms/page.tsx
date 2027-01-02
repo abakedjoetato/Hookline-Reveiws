@@ -440,7 +440,7 @@ export default function TermsOfServicePage() {
             </div>
 
             <div className="p-3 rounded-lg bg-zinc-900/40 border border-zinc-800/80 space-y-1">
-              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider px-2 block mb-2">
+              <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider px-2 block mb-2">
                 Table of Contents
               </span>
               <nav className="space-y-0.5">

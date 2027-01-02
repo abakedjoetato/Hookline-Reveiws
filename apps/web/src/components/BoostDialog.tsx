@@ -160,7 +160,7 @@ export function BoostDialog({
                       <span className="h-3 w-3 rounded-full" style={{ background: tierHex(o.colorSlot) }} />
                       <span className="text-sm font-semibold text-zinc-100">{o.name}</span>
                       {(o.trackCount ?? 1) > 1 && (
-                        <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-bold uppercase text-zinc-300">
+                        <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs font-bold uppercase text-zinc-300">
                           {o.trackCount} songs
                         </span>
                       )}
@@ -180,7 +180,7 @@ export function BoostDialog({
                 </p>
                 {slots.map((value, i) => (
                   <label key={i} className="block space-y-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Song {i + 2}</span>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Song {i + 2}</span>
                     <select
                       value={value}
                       onChange={(e) => {

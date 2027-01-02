@@ -106,7 +106,7 @@ export default function AccountProfilePage() {
               <h3 className="text-sm font-bold text-zinc-100">
                 Unlimited Artist Identities & Spotify Links
               </h3>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">
                 New
               </span>
             </div>
@@ -155,7 +155,7 @@ export default function AccountProfilePage() {
             getTarget={pictureTarget(api, "avatar", "url")}
             onChange={(url) => setAvatarUrl(url ?? "")}
           />
-          <p className="text-[11px] text-zinc-500">Save your profile to keep the new picture.</p>
+          <p className="text-xs text-zinc-500">Save your profile to keep the new picture.</p>
         </div>
 
         {/* Primary Details */}
@@ -210,7 +210,7 @@ export default function AccountProfilePage() {
               <Music2 className="h-4 w-4 text-emerald-400" />
               Public Spotify Profile Link (Optional)
             </label>
-            <span className="text-[11px] text-emerald-500/80 font-medium">
+            <span className="text-xs text-emerald-500/80 font-medium">
               Adds &quot;Open on Spotify&quot; button in queue
             </span>
           </div>
@@ -222,7 +222,7 @@ export default function AccountProfilePage() {
             placeholder="https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb"
             className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
           />
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-xs text-zinc-400">
             Paste your public Spotify artist or user profile URL. Stream hosts and fans can jump directly to your Spotify discography from your tracks in the live queue.
           </p>
         </div>

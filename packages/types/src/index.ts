@@ -313,6 +313,8 @@ export interface PublicLiveSessionSummary {
   submissionsOpen: boolean;
   freeLineOpen: boolean;
   paidSubmissionsOpen: boolean;
+  /** Every line the host has in this live */
+  lines?: PublicLine[];
 }
 
 /**

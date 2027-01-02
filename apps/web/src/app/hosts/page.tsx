@@ -63,6 +63,8 @@ export default function LiveStationsPage() {
           submissionsOpen: liveSess?.submissionsOpen ?? false,
           paidSubmissionsOpen: liveSess?.paidSubmissionsOpen ?? false,
           freeLineOpen: liveSess?.freeLineOpen ?? false,
+          lines: liveSess?.lines,
+          nextLiveAt: st.nextLiveAt,
           maxTrackDurationSeconds: st.maxTrackDurationSeconds,
           explicitContentAllowed: st.explicitContentAllowed,
           queueCount: st.queueCount ?? liveSess?.queueCount,
@@ -92,6 +94,7 @@ export default function LiveStationsPage() {
             submissionsOpen: liveSess.submissionsOpen,
             paidSubmissionsOpen: liveSess.paidSubmissionsOpen,
             freeLineOpen: liveSess.freeLineOpen,
+            lines: liveSess.lines,
             queueCount: liveSess.queueCount,
             trusted: liveSess.trusted,
             rating: liveSess.rating,
@@ -186,11 +189,11 @@ export default function LiveStationsPage() {
           <div className="flex items-center divide-x divide-white/10 rounded-2xl border glass">
             <div className="px-4 py-2.5 text-center">
               <p className="font-display text-2xl font-bold tabular-nums text-live">{liveCount}</p>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Live now</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Live now</p>
             </div>
             <div className="px-4 py-2.5 text-center">
               <p className="font-display text-2xl font-bold tabular-nums text-zinc-100">{stationCards.length}</p>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Stations</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Stations</p>
             </div>
           </div>
           <Button
@@ -214,11 +217,11 @@ export default function LiveStationsPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
           <input
             type="text"
-            placeholder="Search stations, hosts, vanity slugs..."
+            placeholder="Search stations or hosts"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search stations"
-            className="w-full h-10 pl-9 pr-3 rounded-xl bg-zinc-950/70 border border-zinc-700/80 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400 focus:glow-sm transition-shadow"
+            className="w-full h-11 pl-9 pr-3 rounded-xl bg-zinc-950/70 border border-zinc-700/80 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400 focus:glow-sm transition-shadow"
           />
         </div>
 
@@ -229,7 +232,7 @@ export default function LiveStationsPage() {
               type="button"
               onClick={() => setStatusFilter("ALL")}
               aria-pressed={statusFilter === "ALL"}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[34px] cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[40px] cursor-pointer whitespace-nowrap ${
                 statusFilter === "ALL" ? "bg-zinc-800 text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
@@ -239,7 +242,7 @@ export default function LiveStationsPage() {
               type="button"
               onClick={() => setStatusFilter("LIVE")}
               aria-pressed={statusFilter === "LIVE"}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[34px] cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[40px] cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 statusFilter === "LIVE" ? "bg-live text-white glow-live" : "text-zinc-400 hover:text-zinc-100"
               }`}
             >
@@ -250,7 +253,7 @@ export default function LiveStationsPage() {
               type="button"
               onClick={() => setStatusFilter("OFFLINE")}
               aria-pressed={statusFilter === "OFFLINE"}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[34px] cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[40px] cursor-pointer whitespace-nowrap ${
                 statusFilter === "OFFLINE" ? "bg-zinc-800 text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
@@ -267,7 +270,7 @@ export default function LiveStationsPage() {
                 type="button"
                 onClick={() => setSelectedPlatform(p.id)}
                 aria-pressed={isSelected}
-                className={`px-3 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all min-h-[38px] cursor-pointer border ${
+                className={`px-3 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all min-h-[44px] cursor-pointer border ${
                   isSelected
                     ? "border-violet-400/50 bg-violet-500/20 text-zinc-50 glow-sm"
                     : "border-white/5 bg-zinc-900/60 text-zinc-400 hover:text-zinc-100 hover:border-white/15"
@@ -306,13 +309,13 @@ export default function LiveStationsPage() {
           <div className="space-y-1">
             <h3 className="text-base sm:text-lg font-bold text-zinc-200">
               {stationCards.length === 0
-                ? "No Broadcaster Stations Available"
-                : "No Stations Match Your Filters"}
+                ? "No stations yet"
+                : "No stations match"}
             </h3>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto">
               {stationCards.length === 0
-                ? "Check back soon or apply to become a host. Verified broadcaster stations appear here automatically."
-                : "Try resetting your search query or setting the status filter to All."}
+                ? "Check back soon, or apply to become a host yourself."
+                : "Try another name, or clear the filters."}
             </p>
           </div>
           {stationCards.length > 0 && (
@@ -325,7 +328,7 @@ export default function LiveStationsPage() {
                 setStatusFilter("ALL");
               }}
             >
-              Reset Filters
+              Clear filters
             </Button>
           )}
         </div>
@@ -341,22 +344,20 @@ export default function LiveStationsPage() {
             .map((band, bandIndex, bands) => (
               <section
                 key={band.key}
-                aria-labelledby={bands.length > 1 ? `stations-${band.key}` : undefined}
+                aria-labelledby={`stations-${band.key}`}
                 className="space-y-4"
               >
-                {/* A heading only when there's more than one band to tell apart */}
-                {bands.length > 1 && (
-                  <h2
-                    id={`stations-${band.key}`}
-                    className="flex items-center gap-2.5 text-lg sm:text-xl font-bold text-zinc-50"
-                  >
-                    {band.key === "live" && (
-                      <span className="h-2 w-2 rounded-full bg-live animate-pulse" aria-hidden="true" />
-                    )}
-                    {band.title}
-                    <span className="text-sm font-semibold tabular-nums text-zinc-500">{band.cards.length}</span>
-                  </h2>
-                )}
+                {/* Shown when there's more than one band to tell apart, and always there for screen readers */}
+                <h2
+                  id={`stations-${band.key}`}
+                  className={bands.length > 1 ? "flex items-center gap-2.5 text-lg sm:text-xl font-bold text-zinc-50" : "sr-only"}
+                >
+                  {band.key === "live" && (
+                    <span className="h-2 w-2 rounded-full bg-live animate-pulse" aria-hidden="true" />
+                  )}
+                  {band.title}
+                  <span className="text-sm font-semibold tabular-nums text-zinc-500">{band.cards.length}</span>
+                </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                   {band.cards.map((station, i) => (
                     <div

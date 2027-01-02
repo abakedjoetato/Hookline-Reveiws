@@ -32,7 +32,7 @@ export function OwnSongActions({
           onClick={() => onChange(submission)}
           title="Change the song, its name or its artwork"
           aria-label={`Change ${submission.songName}`}
-          className="h-9 px-2.5 inline-flex items-center gap-1 rounded-md border border-sky-500/40 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/10"
+          className="h-9 px-2.5 inline-flex items-center gap-1 rounded-md border border-sky-500/40 text-xs font-semibold text-sky-200 hover:bg-sky-500/10"
         >
           <Repeat className="h-3.5 w-3.5" />
           <span className={label}>Change</span>
@@ -44,7 +44,7 @@ export function OwnSongActions({
           onClick={() => onUpgrade(submission)}
           title={submission.isPriority ? "Move to a higher tier" : "Move up with a priority spot"}
           aria-label={`${submission.isPriority ? "Move up" : "Upgrade"} ${submission.songName}`}
-          className="h-9 px-2.5 inline-flex items-center gap-1 rounded-md border border-violet-500/50 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/10"
+          className="h-9 px-2.5 inline-flex items-center gap-1 rounded-md border border-violet-500/50 text-xs font-semibold text-violet-200 hover:bg-violet-500/10"
         >
           <Sparkles className="h-3.5 w-3.5" />
           <span className={label}>{submission.isPriority ? "Move up" : "Upgrade"}</span>

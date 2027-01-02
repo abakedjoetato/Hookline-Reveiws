@@ -52,9 +52,9 @@ export function TopSupportersCard({ data, hostName }: { data: TopSupportersRespo
                     {s.rank === 1 && <Crown className="absolute -top-2.5 -right-1 h-4 w-4 text-amber-300 fill-amber-300/40" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <span className={`inline-block rounded px-1.5 py-px text-[11px] font-black ${look.chip}`}>#{s.rank}</span>
+                    <span className={`inline-block rounded px-1.5 py-px text-xs font-black ${look.chip}`}>#{s.rank}</span>
                     <p className="mt-1 text-sm font-bold text-zinc-100 truncate">{s.artistName}</p>
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="text-xs text-zinc-500">
                       {s.prioritySongs} priority song{s.prioritySongs === 1 ? "" : "s"}
                     </p>
                   </div>
@@ -76,7 +76,7 @@ export function TopSupportersCard({ data, hostName }: { data: TopSupportersRespo
           })}
         </ol>
       )}
-      <p className="text-[11px] text-zinc-500">
+      <p className="text-xs text-zinc-500">
         Ranked by priority spend with this host, after refunds. Amounts are private.{" "}
         <Link href="/account/settings" className="text-zinc-400 hover:text-zinc-200 underline-offset-2 hover:underline">
           Hide me from these lists
