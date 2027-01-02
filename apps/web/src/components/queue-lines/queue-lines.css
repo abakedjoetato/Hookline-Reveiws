@@ -1,0 +1,251 @@
+/* ==========================================================================
+   The live queue as a map of lines. One track runs down from the player for
+   each line the host has, and every waiting song is a stop on its own track.
+   Movement uses transform and opacity only, stops while the map is off
+   screen, and is left out when the viewer asks for less motion.
+   ========================================================================== */
+.qt-lines {
+  --hub: 5.5rem;
+  --gut: 0.875rem;
+  --stop: 2.25rem;
+  --bend: 4.25rem;
+  --ground: var(--color-zinc-900);
+}
+@media (min-width: 640px) {
+  .qt-lines {
+    --hub: 8.25rem;
+    --gut: 1.25rem;
+    --bend: 5rem;
+  }
+}
+
+/* ── The player the lines run into ── */
+.qt-hub {
+  position: relative;
+  height: var(--hub);
+  width: var(--hub);
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 25%, color-mix(in oklab, var(--line) 75%, white), var(--line) 45%, color-mix(in oklab, var(--line) 40%, black));
+  box-shadow: 0 0 0 5px var(--ground), 0 0 0 7px var(--line), 0 0 48px -6px var(--line);
+  transition: box-shadow 600ms;
+}
+.qt-hub.is-idle {
+  background: var(--color-zinc-800);
+  box-shadow: 0 0 0 5px var(--ground), 0 0 0 7px var(--color-zinc-700);
+}
+.qt-hub > .wave {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--line);
+  opacity: 0;
+  animation: qt-line-wave 3s ease-out infinite;
+}
+.qt-hub > .wave:nth-child(2) { animation-delay: 1s; }
+.qt-hub > .wave:nth-child(3) { animation-delay: 2s; }
+@keyframes qt-line-wave {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(1.6); opacity: 0; }
+}
+.qt-hub > .bars {
+  display: flex;
+  align-items: center;
+  gap: 8%;
+  height: 46%;
+}
+.qt-hub > .bars > i {
+  width: 5px;
+  height: 100%;
+  border-radius: 9999px;
+  background: #fff;
+  transform: scaleY(0.25);
+  animation: qt-line-bar 900ms ease-in-out infinite alternate;
+}
+.qt-hub > .bars > i:nth-child(2) { animation-duration: 620ms; animation-delay: -200ms; }
+.qt-hub > .bars > i:nth-child(3) { animation-duration: 1100ms; animation-delay: -500ms; }
+.qt-hub > .bars > i:nth-child(4) { animation-duration: 740ms; animation-delay: -300ms; }
+.qt-hub > .bars > i:nth-child(5) { animation-duration: 980ms; animation-delay: -700ms; }
+@keyframes qt-line-bar {
+  to { transform: scaleY(1); }
+}
+.qt-on-air-song {
+  animation: qt-line-title 620ms cubic-bezier(0.2, 1.1, 0.35, 1) backwards;
+}
+@keyframes qt-line-title {
+  from { opacity: 0; transform: translate3d(-1.5rem, 0, 0); }
+}
+
+/* ── Tracks ── */
+.qt-tracks {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--hub);
+  pointer-events: none;
+}
+.qt-tracks > svg {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: var(--bend);
+  overflow: visible;
+}
+.qt-tracks path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
+  transition: opacity 300ms;
+}
+.qt-track {
+  position: absolute;
+  top: calc(var(--bend) - 1px);
+  bottom: 0;
+  left: calc(var(--x) * 1%);
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 9999px;
+  background: var(--line);
+  box-shadow: 0 0 14px color-mix(in oklab, var(--line) 55%, transparent);
+  transform-origin: top;
+  transition: opacity 300ms;
+  animation: qt-track-draw 900ms cubic-bezier(0.3, 0.7, 0.1, 1) backwards;
+  animation-delay: calc(var(--i) * 70ms);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent);
+}
+@keyframes qt-track-draw {
+  from { transform: scaleY(0); }
+}
+.qt-track.is-shut {
+  background: repeating-linear-gradient(to bottom, var(--line) 0 6px, transparent 6px 14px);
+  box-shadow: none;
+}
+.qt-track.is-shut,
+.qt-tracks path.is-shut {
+  opacity: 0.45;
+}
+.qt-track.is-dim,
+.qt-tracks path.is-dim {
+  opacity: 0.15;
+}
+/* A light running up an open track, toward the player. The window is a fixed
+   height, so a long queue doesn't make a huge moving layer. */
+.qt-track-run {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: min(100%, 48rem);
+  overflow: hidden;
+}
+.qt-track-run > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 6rem;
+  border-radius: 9999px;
+  background: linear-gradient(to bottom, #fff, transparent);
+  transform: translate3d(0, 48rem, 0);
+  animation: qt-track-run 4.2s linear infinite;
+  animation-delay: calc(var(--i) * -1.3s);
+}
+@keyframes qt-track-run {
+  to { transform: translate3d(0, -6rem, 0); }
+}
+
+/* ── Stops: one for each waiting song ── */
+.qt-stop {
+  --at: calc(var(--x) * var(--hub) / 100 - var(--hub) - var(--gut));
+  position: relative;
+  transition: opacity 300ms;
+}
+.qt-stop.is-dim {
+  opacity: 0.3;
+}
+.qt-stop-dot {
+  position: absolute;
+  z-index: 2;
+  top: 0.625rem;
+  left: calc(var(--at) - var(--stop) / 2);
+  height: var(--stop);
+  width: var(--stop);
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  border: 3px solid var(--line);
+  background: var(--ground);
+  box-shadow: 0 0 0 4px var(--ground);
+  color: var(--color-zinc-50);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.qt-stop.is-next .qt-stop-dot {
+  background: var(--line);
+  color: #09090b;
+  box-shadow: 0 0 0 4px var(--ground), 0 0 22px 2px var(--line);
+}
+.qt-stop.is-mine .qt-stop-dot {
+  border-color: var(--color-zinc-50);
+  background: var(--line);
+  color: #09090b;
+}
+.qt-stop.is-mine .qt-stop-dot::after {
+  content: "";
+  position: absolute;
+  inset: -0.4rem;
+  border-radius: inherit;
+  border: 2px solid var(--color-zinc-50);
+  animation: qt-line-wave 2.4s ease-out infinite;
+}
+.qt-stop-link {
+  position: absolute;
+  top: calc(0.625rem + var(--stop) / 2 - 1px);
+  left: var(--at);
+  width: calc(var(--at) * -1 - 0.25rem);
+  height: 2px;
+  background: linear-gradient(to right, var(--line), transparent);
+  opacity: 0.55;
+}
+.qt-line-flyer {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  height: var(--stop);
+  width: var(--stop);
+  margin: calc(var(--stop) / -2) 0 0 calc(var(--stop) / -2);
+  border-radius: 9999px;
+  border: 3px solid #fff;
+  background: var(--line);
+  box-shadow: 0 0 34px 6px var(--line);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.qt-lines.is-resting *,
+.qt-lines.is-resting *::after {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qt-hub > .wave,
+  .qt-track-run {
+    display: none;
+  }
+  .qt-hub > .bars > i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+  .qt-hub > .bars > i:nth-child(even) {
+    transform: scaleY(0.9);
+  }
+  .qt-track,
+  .qt-on-air-song,
+  .qt-stop.is-mine .qt-stop-dot::after {
+    animation: none;
+  }
+}

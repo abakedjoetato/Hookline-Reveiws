@@ -315,8 +315,34 @@ export interface PublicLiveSessionSummary {
   paidSubmissionsOpen: boolean;
 }
 
+/**
+ * One line a song can wait in during a live: the free line, or one of the
+ * host's own paid lines, as listeners see it.
+ */
+export interface PublicLine {
+  /** FREE_LINE_ID, or the id of this live's copy of the paid line */
+  id: string;
+  name: string;
+  isFree: boolean;
+  /** What it costs right now (0 on the free line) */
+  priceCents: number;
+  /** The normal price, while a skip sale lowers it */
+  regularPriceCents?: number;
+  saleEndsAt?: string;
+  /** Songs one payment covers */
+  trackCount: number;
+  colorSlot: string;
+  /** FULL: the host's limit on waiting songs is reached; it opens again as songs play */
+  status: "OPEN" | "CLOSED" | "FULL";
+}
+
+/** The free line's id wherever lines are listed (paid lines use their own ids) */
+export const FREE_LINE_ID = "FREE";
+
 export interface PublicLiveSessionDetail {
   id: string;
+  /** Every line the host has in this live: paid lines in the host's order, then the free line */
+  lines?: PublicLine[];
   /** The host is streaming this live's audio on TheQueue right now */
   onSiteAudio?: boolean;
   stationId: string;
@@ -567,6 +593,8 @@ export interface PublicQueueEntry {
   priorityRank: number;
   isPriority: boolean;
   tierName: string | null;
+  /** Which of the live's lines it's in (PublicLine.id); null when the host keeps that private */
+  lineId?: string | null;
   colorSlot: string;
   songName: string;
   artistName: string;

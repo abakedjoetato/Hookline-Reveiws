@@ -268,6 +268,7 @@ export default function PublicSessionPage() {
       {/* Live queue first: it's what listeners come here for */}
       <PublicQueueView
         entries={queueEntries}
+        lines={session.lines}
         currentTrack={session.currentTrack}
         streamUrl={session.streamUrl}
         platformLabel={

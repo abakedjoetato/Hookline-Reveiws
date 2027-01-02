@@ -43,6 +43,7 @@ import { loadQueueRules, NO_QUEUE_RULES, pickNextEntry } from "./queue-rules";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
 import { waitingCountsByStation } from "./queue-counts";
 import { autoEndsAt } from "./idle-end";
+import { lineIdOf, publicLines } from "./public-lines";
 import { BadgesService } from "../badges/badges.service";
 
 /** Station setting holding the PriorityTier id that a free skip boosts songs to. */
@@ -898,6 +899,7 @@ export class LiveSessionsService {
       paidSubmissionsOpen: session.paidSubmissionsOpen,
       currentQueueEntryId: session.currentQueueEntryId,
       currentTrack,
+      lines: await publicLines(this.prisma, session),
     };
   }
 
@@ -1224,6 +1226,7 @@ export class LiveSessionsService {
         tierName: showTier
           ? tier?.name || (entry.submission.isPriority ? "Priority" : "Free Line")
           : null,
+        lineId: showTier ? lineIdOf(entry.submission) : null,
         colorSlot: tier?.colorSlot || "FREE_LINE",
         songName: showSong ? snap?.songName || track?.songName || "Untitled Track" : "Hidden track",
         artistName: showArtist
@@ -2066,6 +2069,15 @@ export class LiveSessionsService {
         await tx.liveSession.update({
           where: { id: liveSessionId },
           data: lsUpdateData,
+        });
+      }
+
+      // Opening the free line in a live that started without one has to turn the
+      // line itself on too, or it looks open and still refuses every song
+      if (dto.freeLineOpen === true) {
+        await tx.freeLineConfiguration.updateMany({
+          where: { liveSessionId, isEnabled: false },
+          data: { isEnabled: true },
         });
       }
 
