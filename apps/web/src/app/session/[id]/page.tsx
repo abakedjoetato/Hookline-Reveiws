@@ -302,6 +302,8 @@ export default function PublicSessionPage() {
         sessionTitle={session.stationName}
         liveTitle={session.liveTitle}
         moreInfo={session.moreInfo}
+        lines={session.lines}
+        waiting={queueEntries}
         onSubmissionSuccess={() => {
           fetchSessionData(true);
         }}

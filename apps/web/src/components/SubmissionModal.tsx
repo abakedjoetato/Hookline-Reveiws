@@ -3,20 +3,22 @@
 import * as React from "react";
 import { ArtistLinkField } from "./ArtistLinkField";
 import { ArtistLinkChip } from "./MusicLink";
-import { Dialog, Button, Badge } from "@platform/ui";
+import { Dialog, Button } from "@platform/ui";
 import {
   SubmissionEligibilityResponse,
   TierEligibilityInfo,
   TrackSummary,
   ArtistIdentitySummary,
+  FREE_LINE_ID,
   MyQueuePosition,
+  PublicLine,
+  PublicQueueEntry,
   UpgradeOptions,
 } from "@platform/types";
 import Link from "next/link";
 import {
   Sparkles,
   Music,
-  CheckCircle2,
   AlertCircle,
   CreditCard,
   Loader2,
@@ -29,20 +31,22 @@ import { TrackUploader } from "./TrackUploader";
 import { NO_SLOTS, PrioritySlotsPicker, type SlotPick } from "./PrioritySlotsPicker";
 import { detectArtistLinkPlatform } from "@platform/validation";
 import { goToCheckout } from "@/lib/checkout";
-import { SaleTag } from "@/components/SkipSale";
+import { LinePicker, type LineChoice } from "@/components/queue-lines/LinePicker";
+import { InLine } from "@/components/queue-lines/InLine";
+import { usd } from "@/lib/skip-sale";
 
 
 /** Plain-language reason a line can't be used right now. */
 function reasonText(reason: string): string {
   const map: Record<string, string> = {
     SUBMISSIONS_DISABLED: "The host has paused submissions",
-    FREE_LINE_DISABLED: "The free line is closed right now",
-    TIER_DISABLED: "This tier is closed right now",
+    FREE_LINE_DISABLED: "Closed by the host right now",
+    TIER_DISABLED: "Closed by the host right now",
     ACTIVE_FREE_LIMIT_REACHED: "You already have a free track waiting",
     TOTAL_FREE_LIMIT_REACHED: "You've used your free submissions for this broadcast",
-    TOTAL_FREE_CAPACITY_REACHED: "The free line is full",
-    USER_TIER_LIMIT_REACHED: "You've reached the limit for this tier",
-    TOTAL_TIER_CAPACITY_REACHED: "This tier is full",
+    TOTAL_FREE_CAPACITY_REACHED: "This line is full",
+    USER_TIER_LIMIT_REACHED: "You've reached the limit for this line",
+    TOTAL_TIER_CAPACITY_REACHED: "This line is full",
     BLOCKED_BY_HOST: "Not available for your account",
     ARTIST_ACTIVE_LIMIT_REACHED: "You have as many songs waiting as this host allows. Add more once one plays.",
     ARTIST_TOTAL_LIMIT_REACHED: "You've sent as many songs as this host allows this broadcast",
@@ -63,6 +67,10 @@ interface SubmissionModalProps {
   /** The host's live title and "More information", shown above the picker. */
   liveTitle?: string | null;
   moreInfo?: string | null;
+  /** The host's own lines in this live, so the picker lists exactly those */
+  lines?: PublicLine[];
+  /** Songs waiting now, to show where a new one would land (empty when the host keeps it private) */
+  waiting?: PublicQueueEntry[];
 }
 
 /** Longest note an artist can leave the host */
@@ -83,6 +91,8 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   onSubmissionSuccess,
   liveTitle,
   moreInfo,
+  lines,
+  waiting,
 }) => {
   const [step, setStep] = React.useState<
     "SELECT_TRACK" | "SELECT_TIER" | "PAYMENT" | "SUCCESS"
@@ -522,7 +532,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     }
   };
 
-  const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+  const formatCents = usd;
 
   // Uploading here: keep the picked line on one that's open (free first)
   React.useEffect(() => {
@@ -594,6 +604,59 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, waitingCopy?.queueEntryId, eligibility, moveUpQuote, selectedTier?.tierSnapshotId, isFreeSubmission]);
 
+  /**
+   * The lines to choose from: the host's own, in the same order as the map on
+   * the station page. A line the host doesn't have on isn't offered.
+   */
+  const lineChoices = (forSong: boolean): LineChoice[] => {
+    if (!eligibility) return [];
+    const inQueue = (waiting ?? []).filter((e) => e.status !== "PLAYING");
+    /** Songs ahead of a new one in a line of this rank; null when there's nothing to go by */
+    const aheadOf = (rank: number) => (waiting?.length ? inQueue.filter((e) => e.priorityRank >= rank).length : null);
+    const all: LineChoice[] = (eligibility.priorityTiers ?? []).flatMap((t) => {
+      if (!t.tierSnapshotId) return [];
+      const move = forSong ? moveUpOption(t) : null;
+      const open = forSong ? tierOpen(t) : Boolean(t.available);
+      const songs = t.trackCount ?? 1;
+      const notes = [
+        songs > 1 ? `${songs} songs, one payment.` : "",
+        move && move.costCents !== t.priceCents ? "The difference to move up." : "",
+      ];
+      return [
+        {
+          id: t.tierSnapshotId,
+          name: t.name,
+          colorSlot: t.colorSlot ?? "",
+          price: usd(move?.costCents ?? t.priceCents),
+          was: t.regularPriceCents && !move ? usd(t.regularPriceCents) : null,
+          saleEndsAt: move ? undefined : t.saleEndsAt,
+          note: notes.filter(Boolean).join(" "),
+          ahead: aheadOf(t.priorityRank ?? 1),
+          closed: open ? null : (forSong && tierBlock(t)) || reasonText(t.reason ?? ""),
+        },
+      ];
+    });
+    if (eligibility.free) {
+      const open = forSong ? freeOpen : Boolean(eligibility.free.available);
+      const why = forSong && waitingCopy ? "This song is already in this host's queue" : reasonText(eligibility.free.reason ?? "");
+      all.push({
+        id: FREE_LINE_ID,
+        name: "Free line",
+        colorSlot: "FREE_LINE",
+        price: "Free",
+        was: null,
+        note: "",
+        ahead: aheadOf(0),
+        closed: open ? null : why,
+      });
+    }
+    const order = lines?.map((l) => l.id);
+    if (!order?.length) return all;
+    return all.filter((c) => order.includes(c.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  };
+  const songChoices = lineChoices(true);
+  const uploadChoices = lineChoices(false);
+
   // How many songs this purchase can hold: the tier's count, capped by the
   // host's per-person limit (paid songs skip it unless the host counts them)
   const limitsCoverChoice = isFreeSubmission || Boolean(eligibility?.artistLimits?.appliesToPaid);
@@ -617,7 +680,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
         step === "PAYMENT"
           ? "Secure Payment"
           : step === "SUCCESS"
-            ? "Submission Received!"
+            ? "You're in line"
             : `Submit Track to ${sessionTitle}`
       }
     >
@@ -632,34 +695,16 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
             <p className="text-sm text-zinc-400">Loading live station limits...</p>
           </div>
         ) : step === "SUCCESS" ? (
-          <div className="text-center py-8 space-y-4">
-            <div className="h-14 w-14 bg-emerald-950/50 border border-emerald-800 text-emerald-400 rounded-full flex items-center justify-center mx-auto">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
-            <h3 className="text-xl font-bold text-zinc-100">
-              You're in the queue!
-            </h3>
-            <p className="text-sm text-zinc-400 max-w-sm mx-auto">
-              {pickedTracks.length > 1 && !isFreeSubmission ? (
-                <>
-                  {pickedTracks.map((t) => `"${t.songName}"`).join(", ")} are in line. Keep the
-                  host's stream open to hear them played. You can follow their places in the queue
-                  on this page.
-                </>
-              ) : (
-                <>
-                  "{selectedTrack?.songName}" by{" "}
-                  {selectedTrack?.artistIdentity?.artistName} is in line. Keep the host's
-                  stream open to hear it played. You can follow its place in the queue on this page.
-                </>
-              )}
-            </p>
-            <div className="pt-4">
-              <Button variant="primary" onClick={onClose} className="w-full">
-                See the queue
-              </Button>
-            </div>
-          </div>
+          <InLine
+            sessionId={sessionId}
+            lines={lines ?? []}
+            waiting={waiting ?? []}
+            songs={(pickedTracks.length > 1 && !isFreeSubmission ? pickedTracks : pickedTracks.slice(0, 1)).map((t) => ({
+              id: t.id,
+              name: t.songName,
+            }))}
+            onClose={onClose}
+          />
         ) : step === "PAYMENT" ? (
           <div className="flex flex-col items-center justify-center py-12 space-y-3 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
@@ -886,10 +931,6 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
             </div>
 
             <div className="space-y-3">
-              <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">
-                Select Queue Placement Tier
-              </label>
-
               {waitingCopy && (
                 <div className="flex gap-2 rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-xs text-violet-100">
                   <Info className="h-4 w-4 shrink-0 text-violet-300" />
@@ -907,149 +948,22 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 </div>
               )}
 
-              {/* Free Line Option */}
-              {eligibility?.free && (
-                <div
-                  onClick={() => {
-                    if (freeOpen) {
-                      setIsFreeSubmission(true);
-                      setSelectedTier(eligibility.free);
-                    }
-                  }}
-                  className={`p-4 rounded-lg border transition-all ${
-                    isFreeSubmission
-                      ? "border-violet-500 bg-violet-950/20"
-                      : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
-                  } ${
-                    freeOpen
-                      ? "cursor-pointer"
-                      : "opacity-50 cursor-not-allowed"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="tierSelection"
-                        checked={isFreeSubmission}
-                        disabled={!freeOpen}
-                        onChange={() => {
-                          setIsFreeSubmission(true);
-                          setSelectedTier(eligibility.free);
-                        }}
-                        className="h-4 w-4 text-violet-600 focus:ring-violet-500"
-                      />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-zinc-100">
-                            Free Line
-                          </span>
-                          <Badge variant="info">Standard Queue</Badge>
-                        </div>
-                        <p className="text-xs text-zinc-400 mt-0.5">
-                          Standard chronological review by host
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-sm font-bold text-zinc-200">
-                      $0.00
-                    </span>
-                  </div>
-                  {!freeOpen && (
-                    <div className="mt-2 pt-2 border-t border-zinc-800/80 text-xs text-amber-400 flex items-center gap-1.5">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{waitingCopy ? "This song is already in this host's queue" : reasonText(eligibility.free.reason)}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Priority Tiers */}
-              {eligibility?.priorityTiers &&
-                eligibility.priorityTiers.map((tier) => {
-                  const isSelected =
-                    !isFreeSubmission &&
-                    selectedTier?.tierSnapshotId === tier.tierSnapshotId;
-                  return (
-                    <div
-                      key={tier.tierSnapshotId || tier.name}
-                      onClick={() => {
-                        if (tierOpen(tier)) {
-                          setIsFreeSubmission(false);
-                          setSelectedTier(tier);
-                        }
-                      }}
-                      className={`p-4 rounded-lg border transition-all ${
-                        isSelected
-                          ? "border-violet-500 bg-violet-950/20 shadow-md shadow-violet-900/10"
-                          : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
-                      } ${
-                        tierOpen(tier)
-                          ? "cursor-pointer"
-                          : "opacity-50 cursor-not-allowed"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="radio"
-                            name="tierSelection"
-                            checked={isSelected}
-                            disabled={!tierOpen(tier)}
-                            onChange={() => {
-                              setIsFreeSubmission(false);
-                              setSelectedTier(tier);
-                            }}
-                            className="h-4 w-4 text-violet-600 focus:ring-violet-500"
-                          />
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-zinc-100">
-                                {tier.name}
-                              </span>
-                              <Badge variant="info" className="gap-1">
-                                <Sparkles className="h-3 w-3" /> Priority Rank{" "}
-                                {tier.priorityRank}
-                              </Badge>
-                              {tier.regularPriceCents && <SaleTag endsAt={tier.saleEndsAt} />}
-                            </div>
-                            <p className="text-xs text-zinc-400 mt-0.5">
-                              {(tier.trackCount ?? 1) > 1
-                                ? `${tier.trackCount} songs, one payment. Each one skips ahead of free submissions.`
-                                : "Fast-tracks ahead of free submissions"}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="text-right">
-                          {tier.regularPriceCents && !moveUpOption(tier) && (
-                            <s className="block text-[11px] font-semibold text-zinc-500">
-                              {formatCents(tier.regularPriceCents)}
-                            </s>
-                          )}
-                          <span className="block text-base font-extrabold text-violet-400">
-                            {formatCents(tierPrice(tier))}
-                          </span>
-                          {(tier.trackCount ?? 1) > 1 && (
-                            <span className="block text-[11px] font-semibold text-zinc-400">
-                              for {tier.trackCount} songs
-                            </span>
-                          )}
-                          {moveUpOption(tier) && tierPrice(tier) !== tier.priceCents && (
-                            <span className="block text-[11px] font-semibold text-zinc-400">
-                              the difference to move up
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      {!tierOpen(tier) && (
-                        <div className="mt-2 pt-2 border-t border-zinc-800/80 text-xs text-amber-400 flex items-center gap-1.5">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                          <span>{tierBlock(tier) ?? reasonText(tier.reason)}</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+              <LinePicker
+                name="tierSelection"
+                choices={songChoices}
+                value={isFreeSubmission ? FREE_LINE_ID : selectedTier?.tierSnapshotId ?? ""}
+                onChange={(id) => {
+                  if (id === FREE_LINE_ID) {
+                    setIsFreeSubmission(true);
+                    setSelectedTier(eligibility?.free ?? null);
+                    return;
+                  }
+                  const tier = eligibility?.priorityTiers?.find((t) => t.tierSnapshotId === id);
+                  if (!tier) return;
+                  setIsFreeSubmission(false);
+                  setSelectedTier(tier);
+                }}
+              />
             </div>
 
             {remainingForArtist !== null && remainingForArtist > 0 && (
@@ -1093,7 +1007,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 <Link href="/terms" target="_blank" className="text-violet-400 hover:underline">
                   Terms of Service
                 </Link>
-                . {isFreeSubmission ? "Free Line submissions are reviewed in standard chronological queue order." : "Priority orders fast-track placement without outcome guarantee."}
+                . {isFreeSubmission ? "Free songs play in the order they came in." : "Priority orders fast-track placement without outcome guarantee."}
               </p>
             </div>
 
@@ -1127,7 +1041,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 className="gap-2"
               >
                 {isFreeSubmission ? (
-                  "Submit to Free Line"
+                  "Submit to the free line"
                 ) : (
                   <>
                     <CreditCard className="h-4 w-4" />
@@ -1158,12 +1072,11 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                     Choose Existing
                   </Button>
                 </div>
-                <UploadLinePicker
-                  eligibility={eligibility}
+                <LinePicker
+                  name="upload-line"
+                  choices={uploadChoices}
                   value={uploadLine}
                   onChange={setUploadLine}
-                  reasonText={reasonText}
-                  formatCents={formatCents}
                 />
                 <TrackUploader
                   onSuccess={handleTrackUploadSuccess}
@@ -1337,94 +1250,5 @@ function HostInfo({ liveTitle, moreInfo }: { liveTitle?: string | null; moreInfo
         </div>
       )}
     </section>
-  );
-}
-
-/** Lines the host turned off: shown, but can't be picked */
-const CLOSED_BY_HOST = new Set(["TIER_DISABLED", "FREE_LINE_DISABLED", "SUBMISSIONS_DISABLED"]);
-
-/**
- * Uploading in the Submit window: pick the line first. Free line sends it in
- * when the upload finishes; a paid line goes straight to paying for it.
- * Closed or full lines are shown greyed out with why, and can't be picked.
- */
-function UploadLinePicker({
-  eligibility,
-  value,
-  onChange,
-  reasonText,
-  formatCents,
-}: {
-  eligibility: SubmissionEligibilityResponse | null;
-  value: string;
-  onChange: (v: string) => void;
-  reasonText: (r: string) => string;
-  formatCents: (c: number) => string;
-}) {
-  if (!eligibility) return null;
-  const rows: { id: string; name: string; price: string; note: string | null; open: boolean; why: string | null }[] = [];
-  if (eligibility.free) {
-    const r = eligibility.free.reason;
-    rows.push({
-      id: "FREE",
-      name: "Free line",
-      price: "Free",
-      note: "Sent in as soon as it finishes uploading",
-      open: Boolean(eligibility.free.available),
-      why: eligibility.free.available ? null : r && CLOSED_BY_HOST.has(r) ? "Closed by the host" : r ? reasonText(r) : "Not open",
-    });
-  }
-  for (const t of eligibility.priorityTiers ?? []) {
-    if (!t.tierSnapshotId) continue;
-    const r = t.reason;
-    rows.push({
-      id: t.tierSnapshotId,
-      name: t.name,
-      price: formatCents(t.priceCents),
-      note:
-        (t.trackCount ?? 1) > 1
-          ? `${t.trackCount} songs, one payment: you'll pick the others next`
-          : "Skips ahead of the free line. You pay when it finishes uploading",
-      open: Boolean(t.available),
-      why: t.available ? null : r && CLOSED_BY_HOST.has(r) ? "Closed by the host" : r ? reasonText(r) : "Not open",
-    });
-  }
-  return (
-    <fieldset className="space-y-2">
-      <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-zinc-300">How to send it</legend>
-      <div role="radiogroup" aria-label="How to send it" className="space-y-1.5">
-        {rows.map((row) => (
-          <label
-            key={row.id}
-            className={`flex items-start gap-3 rounded-lg border px-3 py-2 ${
-              !row.open
-                ? "cursor-not-allowed border-zinc-800 opacity-50"
-                : value === row.id
-                  ? "cursor-pointer border-violet-500 bg-violet-950/30"
-                  : "cursor-pointer border-zinc-800 hover:border-zinc-700"
-            }`}
-          >
-            <input
-              type="radio"
-              name="upload-line"
-              value={row.id}
-              checked={value === row.id}
-              disabled={!row.open}
-              onChange={() => row.open && onChange(row.id)}
-              className="mt-1 h-4 w-4 accent-violet-500"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-zinc-100">{row.name}</span>
-                <span className="text-sm font-bold text-violet-300">{row.price}</span>
-              </span>
-              <span className={`block text-[11px] ${row.open ? "text-zinc-400" : "text-amber-400"}`}>
-                {row.open ? row.note : row.why}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
   );
 }
