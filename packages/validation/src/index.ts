@@ -1264,6 +1264,7 @@ export * from "./music-links";
 export * from "./uploads";
 export * from "./battles";
 export * from "./ai-music";
+export * from "./mp3-seek";
 
 // Artists changing a song that's waiting in a queue
 export const swapSubmissionSongSchema = z.object({

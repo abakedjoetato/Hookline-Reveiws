@@ -182,11 +182,12 @@ export function useHostShortcuts(keys: Record<string, (() => void) | undefined>,
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || busyElsewhere(e)) return;
-      const key = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const plain = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const key = e.shiftKey && plain.startsWith("Arrow") ? `Shift+${plain}` : plain;
       // Space on a focused button presses it, and arrows move a focused slider
       const el = e.target as HTMLElement | null;
       if (key === "Space" && el?.closest?.("button, a, [role=switch], [role=option], [role=tab]")) return;
-      if (key.startsWith("Arrow") && (el?.tagName === "INPUT" || el?.closest?.("[role=listbox], [role=menu], [role=tablist]"))) return;
+      if (plain.startsWith("Arrow") && (el?.tagName === "INPUT" || el?.closest?.("[role=listbox], [role=menu], [role=tablist]"))) return;
       const fn = ref.current[key];
       if (!fn) return;
       e.preventDefault();
@@ -197,8 +198,11 @@ export function useHostShortcuts(keys: Record<string, (() => void) | undefined>,
   }, []);
 }
 
+/** What shortcuts can ask of the player. "tenth3" jumps 30% into the song. */
+export type PlayerCommand = "toggle" | "back10" | "forward10" | "back1" | "forward1" | "loop" | `tenth${number}`;
+
 /** Window event the player listens to, so shortcuts can play or pause it */
 export const PLAYER_COMMAND_EVENT = "thequeue:player-command";
-export function playerCommand(cmd: "toggle" | "back10" | "forward10") {
+export function playerCommand(cmd: PlayerCommand) {
   window.dispatchEvent(new CustomEvent(PLAYER_COMMAND_EVENT, { detail: cmd }));
 }

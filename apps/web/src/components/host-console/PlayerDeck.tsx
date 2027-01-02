@@ -5,15 +5,19 @@ import { api } from "@/lib/api";
 import type { HostEntryListen, HostQueueEntry, PublicLiveSessionDetail } from "@platform/types";
 import { detectTrackLink } from "@platform/validation";
 import {
+  AudioWaveform,
   CheckCircle2,
   Download,
   ExternalLink,
+  History,
   Loader2,
   Music2,
   Pause,
   Play,
   Radio,
-  SkipForward,
+  Repeat,
+  RotateCcw,
+  RotateCw,
   Undo2,
   Volume1,
   Volume2,
@@ -27,19 +31,32 @@ import { ArtistLinkChip, PlatformIcon } from "@/components/MusicLink";
 import { formatDuration, tierTint } from "./useConsoleData";
 import { SongArt } from "@/components/SongArt";
 import { AiFlagBadge } from "./AiFlagBadge";
-import { MarkerControls, MarkerLines, MarkerPins, useReviewMarkers } from "./ReviewMarkers";
+import { MarkerControls, useReviewMarkers } from "./ReviewMarkers";
 import { SoundCheckPanel } from "./SoundCheck";
 import { useTheme } from "@/providers/ThemeProvider";
 import { PLAYER_COMMAND_EVENT } from "./CommandPalette";
+import { Timeline, type LoopRange } from "./player/Timeline";
+import { useLocalSong } from "./player/useLocalSong";
+import { embedFor, useEmbedPlayer, type Embed } from "./player/useEmbedPlayer";
 
 const VOLUME_KEY = "thequeue.console.volume";
 const AUTOLOAD_KEY = "thequeue.console.autoload";
 const FADE_KEY = "thequeue.console.fade";
 const TIMED_KEY = "thequeue.console.timedPlaySeconds";
+const CLOSE_UP_KEY = "thequeue.console.closeUp";
+const TIME_LEFT_KEY = "thequeue.console.timeLeft";
 /** Fade in on play and out on pause (and at the end of a timed play) */
 const FADE_MS = 2000;
 /** Timed play lengths the host can pick, in seconds (0 = off) */
 const TIMED_CHOICES = [0, 60, 90, 120, 180];
+/**
+ * The artwork takes the height the controls leave, so on a laptop the title,
+ * the artwork and every control fit without scrolling. (cqh: the player's own
+ * height, known in the console's three-column layout.)
+ */
+const ART_SIZE = "max-w-[min(24rem,34dvh)] lg:max-w-[clamp(9rem,100cqh_-_28.5rem,24rem)]";
+/** A loop shorter than this is a stutter, not a section */
+const MIN_LOOP_SECONDS = 0.5;
 
 function readPref(key: string, fallback: number): number {
   try {
@@ -86,7 +103,10 @@ interface PlayerDeckProps {
  * Uploaded audio plays in an <audio> element that is never unmounted; its
  * source only changes when a *different* queue entry is loaded, so background
  * refreshes (which hand back a fresh signed URL each time) never restart it.
- * Link tracks never play here: the host opens them on their own site in a new tab.
+ * It starts from its link straight away; once the whole song is on this device
+ * (see useLocalSong) jumps happen inside that copy. YouTube and SoundCloud
+ * songs play in their own frame, driven by the same controls. Other links open
+ * on their own site in a new tab.
  */
 export function PlayerDeck({
   isLive,
@@ -134,6 +154,20 @@ export function PlayerDeck({
     externalUrl: string | null;
   }>({ key: null, audioUrl: null, artworkUrl: null, externalUrl: null });
 
+  const link = media.externalUrl ? detectTrackLink(media.externalUrl) : null;
+  // YouTube and SoundCloud play whole songs in the panel with no sign-in.
+  // Spotify and Apple Music only play a 30-second preview unless the viewer
+  // is signed in, so those keep opening on their own site.
+  const embed = showDeck && track ? embedFor(link) : null;
+  const embedPlayer = useEmbedPlayer(embed, {
+    time: (now, moving) => onTimeRef.current(now, moving),
+    ended: () => onEndedRef.current(),
+  });
+  const viaEmbed = Boolean(embed) && embedPlayer.connected;
+  const hasNativeAudio = Boolean(media.audioUrl);
+  /** The controls work this song: an uploaded file, or a frame that answers */
+  const canControl = hasNativeAudio || viaEmbed;
+
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [position, setPosition] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
@@ -171,15 +205,22 @@ export function PlayerDeck({
     [liveSessionId],
   );
   const playAfterRecoverRef = React.useRef(false);
-  const pendingSeekRef = React.useRef(0);
+  // A jump waiting for the file to open; the timeline already shows it there
+  const pendingSeekRef = React.useRef<number | null>(null);
+  const [buffering, setBuffering] = React.useState(false);
+  const [loop, setLoop] = React.useState<LoopRange | null>(null);
+  const [closeUp, setCloseUp] = React.useState(true);
+  const [showTimeLeft, setShowTimeLeft] = React.useState(true);
   const [fadeOn, setFadeOn] = React.useState(false);
   const [timedSeconds, setTimedSeconds] = React.useState(0);
   const [timeUp, setTimeUp] = React.useState(false);
   // 0..1 multiplier while fading in or out; 1 otherwise
   const fadeRef = React.useRef(1);
   const fadeRaf = React.useRef<number | null>(null);
-  // Where this song's timed play started counting from
-  const timedFromRef = React.useRef<number | null>(null);
+  // Seconds of this song heard so far, for timed plays. Jumping around the
+  // song isn't listening, so only time that actually played counts.
+  const heardRef = React.useRef(0);
+  const lastTimeRef = React.useRef(0);
   const [playError, setPlayError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -187,6 +228,8 @@ export function PlayerDeck({
     setAutoload(readPref(AUTOLOAD_KEY, 0) === 1);
     setFadeOn(readPref(FADE_KEY, 0) === 1);
     setTimedSeconds(readPref(TIMED_KEY, 0));
+    setCloseUp(readPref(CLOSE_UP_KEY, 1) === 1);
+    setShowTimeLeft(readPref(TIME_LEFT_KEY, 1) === 1);
   }, []);
 
   // Artwork link that failed to load for the current song, and how many
@@ -254,6 +297,11 @@ export function PlayerDeck({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entryId, track, media.key, media.audioUrl, media.artworkUrl]);
 
+  // The same song, whole, on this device. A copy that won't play is left alone.
+  const local = useLocalSong(media.key, media.audioUrl);
+  const usingLocalRef = React.useRef(false);
+  const badLocalRef = React.useRef<string | null>(null);
+
   const loadTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(
     () => () => {
@@ -269,10 +317,18 @@ export function PlayerDeck({
     const sameSong = loadedKeyRef.current === media.key || recoverRef.current.key === media.key;
     loadedKeyRef.current = media.key;
     if (!sameSong) recoverRef.current = { key: media.key, step: 0 };
-    timedFromRef.current = null;
-    setTimeUp(false);
+    if (!sameSong) {
+      heardRef.current = 0;
+      lastTimeRef.current = 0;
+      setTimeUp(false);
+      pendingSeekRef.current = null;
+      playAfterRecoverRef.current = false;
+      setLoop(null);
+    }
+    usingLocalRef.current = false;
+    setBuffering(false);
     fadeRef.current = 1;
-    setPosition(0);
+    setPosition(pendingSeekRef.current ?? 0);
     setDuration(0);
     setPlayError(null);
     if (loadTimer.current) clearTimeout(loadTimer.current);
@@ -301,9 +357,43 @@ export function PlayerDeck({
     audio.muted = muted;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [volume, muted, audioGen]);
+  const embedVolume = embedPlayer.setVolume;
+  React.useEffect(() => {
+    if (viaEmbed) embedVolume(muted ? 0 : Math.min(1, volume));
+  }, [viaEmbed, embedVolume, volume, muted]);
+
+  /** Swaps the streamed song for the copy on this device, at the same spot */
+  const switchToLocal = (at: number, play: boolean) => {
+    const audio = audioRef.current;
+    if (!audio || !local.url) return;
+    usingLocalRef.current = true;
+    pendingSeekRef.current = at;
+    playAfterRecoverRef.current = play;
+    audio.src = local.url;
+    audio.load();
+  };
+  const localUsable = () => Boolean(local.url) && badLocalRef.current !== local.url;
+  const switchRef = React.useRef(switchToLocal);
+  switchRef.current = switchToLocal;
+  // Not playing yet: swap now, unheard. Otherwise the next jump swaps, where
+  // the sound breaks anyway.
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !local.url || badLocalRef.current === local.url || usingLocalRef.current) return;
+    if (audio.paused && !playAfterRecoverRef.current) {
+      switchRef.current(pendingSeekRef.current ?? audio.currentTime, false);
+    }
+  }, [local.url]);
 
   const onEndedRef = React.useRef<() => void>(() => {});
   onEndedRef.current = () => {
+    // A loop that runs to the very end of the song
+    if (loop?.to != null && loop.to >= playLength() - 0.5) {
+      seek(loop.from);
+      if (viaEmbed) embedPlayer.play();
+      else void audioRef.current?.play().catch(() => setIsPlaying(false));
+      return;
+    }
     setIsPlaying(false);
     if (isLive && autoload && waitingCount > 0) onLoadNext();
   };
@@ -358,7 +448,17 @@ export function PlayerDeck({
     if (!audio || !media.audioUrl) return false;
     if (recoverRef.current.key !== media.key) recoverRef.current = { key: media.key, step: 0 };
     const r = recoverRef.current;
-    const resumeAt = audio.currentTime || 0;
+    const resumeAt = pendingSeekRef.current ?? audio.currentTime ?? 0;
+    // The copy on this device wouldn't play: go back to the song's own link
+    if (usingLocalRef.current) {
+      usingLocalRef.current = false;
+      badLocalRef.current = local.url;
+      pendingSeekRef.current = resumeAt;
+      playAfterRecoverRef.current = playAfter;
+      audio.src = media.audioUrl;
+      audio.load();
+      return true;
+    }
     if (r.step === 0) {
       r.step = 1;
       const key = media.key;
@@ -391,15 +491,29 @@ export function PlayerDeck({
   recoverFnRef.current = recover;
 
   const togglePlay = async () => {
+    if (viaEmbed) {
+      if (embedPlayer.playing) return embedPlayer.pause();
+      if (timeUp) heardRef.current = 0;
+      setTimeUp(false);
+      embedPlayer.setVolume(muted ? 0 : baseVolume());
+      return embedPlayer.play();
+    }
     const audio = audioRef.current;
     if (!audio || !media.audioUrl) return;
+    // Pressed while a jump is still opening the file: it just won't start
+    if (audio.paused && playAfterRecoverRef.current) {
+      playAfterRecoverRef.current = false;
+      setIsPlaying(false);
+      setBuffering(false);
+      return;
+    }
     if (audio.paused || fadeRaf.current !== null) {
       try {
         if (fadeOn) {
           fadeRef.current = audio.paused ? 0 : fadeRef.current;
           audio.volume = baseVolume() * fadeRef.current;
         }
-        if (timedFromRef.current === null || timeUp) timedFromRef.current = audio.currentTime;
+        if (timeUp) heardRef.current = 0;
         setTimeUp(false);
         await audio.play();
         if (fadeOn) fadeTo(1);
@@ -418,34 +532,101 @@ export function PlayerDeck({
     }
   };
 
-  // Timed plays: once the song has played its set time, fade out and stop
-  const onTime = (now: number) => {
+  /** Called a few times a second while the song moves, by either kind of player */
+  const onTime = (now: number, moving: boolean) => {
     setPosition(now);
+    const step = now - lastTimeRef.current;
+    const before = lastTimeRef.current;
+    lastTimeRef.current = now;
+    if (!moving || step <= 0 || step > 3) return;
+    heardRef.current += step;
+    // Loop: only when the song runs into the end of it, so a jump past it is left alone
+    if (loop?.to != null && before < loop.to && now >= loop.to) return seek(loop.from);
+    // Timed plays: once the song has played its set time, fade out and stop
+    if (!timedSeconds || timeUp || heardRef.current < timedSeconds) return;
+    setTimeUp(true);
+    const next = () => {
+      if (isLive && autoload && waitingCount > 0) onLoadNext();
+    };
+    if (viaEmbed) {
+      embedPlayer.pause();
+      next();
+    } else pauseNow(true, next);
+  };
+
+  const playLength = () => {
     const audio = audioRef.current;
-    if (!timedSeconds || !audio || audio.paused || timeUp) return;
-    const from = timedFromRef.current ?? 0;
-    if (now - from >= timedSeconds) {
-      setTimeUp(true);
-      pauseNow(true, () => {
-        if (isLive && autoload && waitingCount > 0) onLoadNext();
-      });
+    const known = viaEmbed ? embedPlayer.duration : audio && Number.isFinite(audio.duration) ? audio.duration : 0;
+    return known || track?.durationSeconds || 0;
+  };
+
+  /** Where the song is right now (or is about to be, while a jump opens the file) */
+  const timeNow = (): number =>
+    viaEmbed ? embedPlayer.getTime() : pendingSeekRef.current ?? audioRef.current?.currentTime ?? 0;
+
+  const seek = (to: number) => {
+    const length = playLength();
+    const value = Math.max(0, length ? Math.min(to, Math.max(0, length - 0.1)) : to);
+    lastTimeRef.current = value;
+    setPosition(value);
+    if (viaEmbed) return embedPlayer.seek(value);
+    const audio = audioRef.current;
+    if (!audio || !media.audioUrl) return;
+    if (localUsable() && !usingLocalRef.current) {
+      switchToLocal(value, !audio.paused || playAfterRecoverRef.current);
+    } else if (audio.readyState < 1) {
+      // The file is still opening: go there as soon as it has
+      pendingSeekRef.current = value;
+    } else {
+      audio.currentTime = value;
     }
   };
 
-  const seek = (value: number) => {
-    const audio = audioRef.current;
-    if (!audio || !Number.isFinite(audio.duration)) return;
-    audio.currentTime = value;
-    setPosition(value);
+  // The timeline reads the time on every frame, so it needs one steady function
+  const seekRef = React.useRef(seek);
+  seekRef.current = seek;
+  const timeNowRef = React.useRef(timeNow);
+  timeNowRef.current = timeNow;
+  const getTime = React.useCallback(() => timeNowRef.current(), []);
+
+  // Players report the time about four times a second, too rough to loop on
+  const onTimeRef = React.useRef(onTime);
+  onTimeRef.current = onTime;
+  const loopCheckRef = React.useRef(() => {});
+  loopCheckRef.current = () => {
+    if (loop?.to != null && lastTimeRef.current < loop.to && timeNow() >= loop.to) seek(loop.from);
+  };
+  const looping = loop?.to != null && (viaEmbed ? embedPlayer.playing : isPlaying);
+  React.useEffect(() => {
+    if (!looping) return;
+    const t = setInterval(() => loopCheckRef.current(), 30);
+    return () => clearInterval(t);
+  }, [looping]);
+
+  /** One button: loop from here, then to here, then off */
+  const stepLoop = () => {
+    const now = timeNow();
+    setLoop((l) => {
+      if (!l) return { from: now, to: null };
+      if (l.to !== null) return null;
+      // Pressed at an earlier spot: that's the start instead
+      const from = Math.min(l.from, now);
+      const to = Math.max(l.from, now);
+      return to - from < MIN_LOOP_SECONDS ? l : { from, to };
+    });
   };
 
   // Keyboard shortcuts and the command palette play, pause and jump here
   const commandRef = React.useRef<(cmd: string) => void>(() => {});
   commandRef.current = (cmd: string) => {
-    const audio = audioRef.current;
+    if (!canControl) return;
     if (cmd === "toggle") void togglePlay();
-    else if (audio && cmd === "back10") seek(Math.max(0, audio.currentTime - 10));
-    else if (audio && cmd === "forward10") seek(Math.min(audio.duration || 0, audio.currentTime + 10));
+    else if (cmd === "back10") seek(timeNow() - 10);
+    else if (cmd === "forward10") seek(timeNow() + 10);
+    else if (cmd === "back1") seek(timeNow() - 1);
+    else if (cmd === "forward1") seek(timeNow() + 1);
+    else if (cmd === "loop") stepLoop();
+    else if (/^tenth[0-9]$/.test(cmd)) seek((playLength() * Number(cmd.slice(5))) / 10);
   };
   React.useEffect(() => {
     const on = (e: Event) => commandRef.current(String((e as CustomEvent).detail));
@@ -457,16 +638,15 @@ export function PlayerDeck({
   // cleared as soon as a different song loads.
   // Sound check's Heavy defects come in as automatic markers, each with its reason.
   const markers = useReviewMarkers(
-    media.key && media.audioUrl ? media.key : null,
+    media.key,
     soundCheck?.status === "DONE" ? soundCheck.summary?.marks : null,
   );
   const addMarkerHere = React.useCallback(() => {
-    const audio = audioRef.current;
-    markers.add(audio ? audio.currentTime : position);
-  }, [markers, position]);
+    markers.add(getTime());
+  }, [markers, getTime]);
   const addMarkerRef = React.useRef(addMarkerHere);
   addMarkerRef.current = addMarkerHere;
-  const canMark = showDeck && Boolean(media.audioUrl);
+  const canMark = showDeck && canControl;
   React.useEffect(() => {
     if (!canMark) return;
     const onKey = (e: KeyboardEvent) => {
@@ -475,7 +655,7 @@ export function PlayerDeck({
       const el = e.target as HTMLElement | null;
       const tag = el?.tagName;
       if (el?.isContentEditable || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
-        // The seek and volume sliders are inputs too, but nothing is typed into them
+        // The volume slider is an input too, but nothing is typed into it
         if (!(tag === "INPUT" && (el as HTMLInputElement).type === "range")) return;
       }
       e.preventDefault();
@@ -498,13 +678,45 @@ export function PlayerDeck({
     });
   };
 
-  const link = media.externalUrl ? detectTrackLink(media.externalUrl) : null;
-  // YouTube and SoundCloud play whole songs in the panel with no sign-in.
-  // Spotify and Apple Music only play a 30-second preview unless the viewer
-  // is signed in, so those keep opening on their own site.
-  const embed = showDeck && track ? embedFor(link) : null;
-  const hasNativeAudio = Boolean(media.audioUrl);
-  const shownDuration = duration || track?.durationSeconds || 0;
+  // The play and pause keys on a keyboard or headset, and the computer's own
+  // media panel, work the song too
+  const mediaTitle = track?.songName ?? null;
+  const mediaArtist = track?.artistName ?? "";
+  React.useEffect(() => {
+    const session = typeof navigator === "undefined" ? undefined : navigator.mediaSession;
+    if (!session || !hasNativeAudio || !mediaTitle || typeof MediaMetadata === "undefined") return;
+    session.metadata = new MediaMetadata({
+      title: mediaTitle,
+      artist: mediaArtist,
+      artwork: media.artworkUrl ? [{ src: media.artworkUrl }] : [],
+    });
+    const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+      ["play", () => audioRef.current?.paused && commandRef.current("toggle")],
+      ["pause", () => !audioRef.current?.paused && commandRef.current("toggle")],
+      ["seekbackward", () => commandRef.current("back10")],
+      ["seekforward", () => commandRef.current("forward10")],
+      ["seekto", (d) => d.seekTime != null && seekRef.current(d.seekTime)],
+    ];
+    const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        session.setActionHandler(action, handler);
+      } catch {
+        /* this browser doesn't have that key */
+      }
+    };
+    for (const [action, handler] of handlers) set(action, handler);
+    return () => {
+      session.metadata = null;
+      for (const [action] of handlers) set(action, null);
+    };
+  }, [hasNativeAudio, mediaTitle, mediaArtist, media.artworkUrl]);
+
+  const shownDuration = (viaEmbed ? embedPlayer.duration : duration) || track?.durationSeconds || 0;
+  const playing = viaEmbed ? embedPlayer.playing : isPlaying;
+  const waiting = viaEmbed ? embedPlayer.buffering : buffering && isPlaying;
+  const timeLeft = Math.max(shownDuration - position, 0);
+  const loopHint = !loop ? "Loop from here" : loop.to === null ? "Loop ends here" : "Stop the loop";
+  const clock = (s: number) => (s < 1 ? "0:00" : formatDuration(s));
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
   return (
@@ -516,27 +728,38 @@ export function PlayerDeck({
         preload="auto"
         onCanPlay={(e) => {
           const audio = e.currentTarget;
-          if (pendingSeekRef.current > 0) {
-            audio.currentTime = pendingSeekRef.current;
-            pendingSeekRef.current = 0;
-          }
+          setBuffering(false);
           if (playAfterRecoverRef.current) {
             playAfterRecoverRef.current = false;
             audio.volume = baseVolume();
             audio.muted = muted;
             setPlayError(null);
-            audio.play().catch(() => setPlayError("Press play to start this song."));
+            audio.play().catch((err) => {
+              if ((err as { name?: string })?.name === "AbortError") return;
+              setIsPlaying(false);
+              setPlayError("Press play to start this song.");
+            });
           }
         }}
         onPlay={() => {
           setIsPlaying(true);
         }}
         onPause={() => setIsPlaying(false)}
-        onTimeUpdate={(e) => onTime(e.currentTarget.currentTime)}
+        onWaiting={() => setBuffering(true)}
+        onPlaying={() => setBuffering(false)}
+        onTimeUpdate={(e) => {
+          const audio = e.currentTarget;
+          if (pendingSeekRef.current === null && !audio.seeking) onTime(audio.currentTime, !audio.paused);
+        }}
         onLoadedMetadata={(e) => {
           if (loadTimer.current) clearTimeout(loadTimer.current);
           loadTimer.current = null;
-          setDuration(e.currentTarget.duration || 0);
+          const audio = e.currentTarget;
+          setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+          if (pendingSeekRef.current !== null) {
+            if (pendingSeekRef.current > 0) audio.currentTime = pendingSeekRef.current;
+            pendingSeekRef.current = null;
+          }
         }}
         onEnded={() => onEndedRef.current()}
         onError={() => {
@@ -547,37 +770,16 @@ export function PlayerDeck({
         className="hidden"
       />
 
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className="mx-auto w-full max-w-xl px-4 sm:px-6 py-6 flex flex-col items-center gap-5">
-          {/* Artwork / offline art */}
-          <div className="w-full">
-            {!showDeck ? (
-              <OfflineArt onGoLive={onGoLive} />
-            ) : loading ? (
-              <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
-              </div>
-            ) : embed ? (
-              <EmbeddedPlayer key={embed.src} embed={embed} title={`${track?.songName ?? "Song"} on ${link?.label ?? "its site"}`} />
-            ) : (
-              <Artwork
-                url={media.artworkUrl}
-                hasTrack={Boolean(track)}
-                platform={link?.platform}
-                playing={isPlaying}
-                onSourceError={onArtError}
-              />
-            )}
-          </div>
-
-          {/* Title block */}
-          <div className="text-center space-y-1.5 w-full min-w-0">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden lg:[container-type:size]">
+        <div className="mx-auto w-full max-w-xl px-4 sm:px-6 py-5 flex flex-col items-center gap-4">
+          {/* What's loaded */}
+          <div className="text-center space-y-1 w-full min-w-0">
             <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 truncate text-glow">
               {!showDeck ? "You're offline" : track?.songName ?? "No track loaded"}
             </h2>
             {previewing && (
-              <p className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" /> Offline · from your last live
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-0.5 text-xs font-semibold text-zinc-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" /> Offline, from your last live
               </p>
             )}
             {showDeck && track ? (
@@ -607,17 +809,9 @@ export function PlayerDeck({
                   <ArtistLinkChip url={track.spotifyUrl} artistName={track.artistName} size="xs" />
                   <AiFlagBadge flag={aiFlag} />
                   {aiFlag && aiFlag !== "LINK" && (
-                    <span className="text-[10px] text-zinc-500">Automatic check, can make mistakes</span>
+                    <span className="text-[11px] text-zinc-500">Automatic check, can make mistakes</span>
                   )}
                 </div>
-                {artistNote && (
-                  <figure className="mx-auto mt-3 max-w-md rounded-xl border border-violet-500/25 bg-violet-500/[0.07] px-4 py-2.5 text-left">
-                    <figcaption className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-300">
-                      <MessageSquareQuote className="h-3 w-3" /> Note from the artist
-                    </figcaption>
-                    <blockquote className="mt-1 text-sm text-zinc-200 whitespace-pre-line break-words">{artistNote}</blockquote>
-                  </figure>
-                )}
               </>
             ) : (
               <p className="text-sm text-zinc-400">
@@ -630,13 +824,361 @@ export function PlayerDeck({
             )}
           </div>
 
+          {/* Artwork / offline art */}
+          <div className="w-full">
+            {!showDeck ? (
+              <OfflineArt onGoLive={onGoLive} />
+            ) : loading ? (
+              <div className={`aspect-square w-full ${ART_SIZE} mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center`}>
+                <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
+              </div>
+            ) : embed ? (
+              <EmbeddedPlayer
+                key={embed.src}
+                embed={embed}
+                frame={embedPlayer.frame}
+                title={`${track?.songName ?? "Song"} on ${link?.label ?? "its site"}`}
+              />
+            ) : (
+              <Artwork
+                url={media.artworkUrl}
+                hasTrack={Boolean(track)}
+                platform={link?.platform}
+                playing={isPlaying}
+                onSourceError={onArtError}
+              />
+            )}
+          </div>
+
+          {/* The controls: right under the artwork, and always in reach while the
+              host scrolls through the notes and the sound check */}
+          {showDeck && (
+            <div className="@container z-20 w-full rounded-2xl border border-white/10 bg-zinc-950/95 p-3 sm:p-4 shadow-[0_20px_60px_-30px_rgb(0_0_0/0.9)] lg:sticky lg:top-0">
+              <div className="grid grid-cols-[auto_1fr] items-center gap-3 @min-[30rem]:grid-cols-[1fr_auto_1fr]">
+                {/* Play */}
+                <div className="col-span-2 flex items-center justify-center gap-2 @min-[30rem]:col-span-1 @min-[30rem]:col-start-2 @min-[30rem]:row-start-1">
+                  <JumpButton back onClick={() => seek(timeNow() - 10)} disabled={!canControl} />
+                  <Tip label={playing ? "Pause" : "Play"} keys="Space">
+                    <button
+                      type="button"
+                      onClick={togglePlay}
+                      disabled={!canControl}
+                      aria-label={playing ? "Pause" : "Play"}
+                      aria-busy={waiting}
+                      className={`relative h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 to-violet-400 text-white flex items-center justify-center ring-1 ring-inset ring-white/25 glow-lg hover:scale-105 active:scale-95 disabled:from-zinc-800 disabled:via-zinc-800 disabled:to-zinc-800 disabled:text-zinc-400 disabled:shadow-none transition-all ${
+                        playing && !waiting ? "animate-[qt-pulse-ring_2s_ease-out_infinite]" : ""
+                      }`}
+                    >
+                      {playing ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-1" />}
+                      {waiting && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -inset-1 animate-spin rounded-full border-2 border-transparent border-t-zinc-50"
+                        />
+                      )}
+                    </button>
+                  </Tip>
+                  <JumpButton onClick={() => seek(timeNow() + 10)} disabled={!canControl} />
+                </div>
+
+                {/* Next song */}
+                {isLive && (
+                  <div className="flex flex-col items-start gap-1.5 @min-[30rem]:col-start-1 @min-[30rem]:row-start-1">
+                    <Tip label="Load the next song" keys="N">
+                      <button
+                        type="button"
+                        onClick={onLoadNext}
+                        disabled={busyKey === "play-next" || waitingCount === 0}
+                        className="qt-press inline-flex items-center gap-2 h-11 px-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-violet-400 hover:brightness-110 text-white text-sm font-bold ring-1 ring-inset ring-white/15 disabled:opacity-40"
+                      >
+                        {busyKey === "play-next" ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Download className="h-4 w-4" />
+                        )}
+                        Load next
+                        {waitingCount > 0 && (
+                          <span className="rounded-md bg-white/20 px-1.5 py-0.5 text-xs font-bold tabular-nums">
+                            {waitingCount}
+                          </span>
+                        )}
+                      </button>
+                    </Tip>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={autoload}
+                      onClick={toggleAutoload}
+                      className="inline-flex min-h-6 pointer-coarse:min-h-9 items-center gap-2 text-xs font-semibold text-zinc-400 hover:text-zinc-200"
+                      title="When a track finishes, load the next one automatically"
+                    >
+                      <span
+                        className={`relative h-4 w-7 rounded-full transition-colors ${
+                          autoload ? "bg-violet-600" : "bg-zinc-700"
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${
+                            autoload ? "left-3.5" : "left-0.5"
+                          }`}
+                        />
+                      </span>
+                      Autoload {autoload ? "on" : "off"}
+                    </button>
+                  </div>
+                )}
+
+                {/* Where this song goes */}
+                <div
+                  className={`flex items-center justify-self-end self-start @min-[30rem]:col-start-3 @min-[30rem]:row-start-1 @min-[30rem]:self-center ${
+                    isLive ? "" : "col-span-2 @min-[30rem]:col-span-1"
+                  }`}
+                >
+                  {isLive ? (
+                    <>
+                      <SongButton
+                        label="Mark played"
+                        name="Played"
+                        keys="D"
+                        onClick={onComplete}
+                        disabled={!entryId}
+                        busy={busyKey === "complete-current"}
+                        tone="success"
+                      >
+                        <CheckCircle2 className="h-5 w-5" />
+                      </SongButton>
+                      <SongButton
+                        label="Send to History"
+                        name="History"
+                        keys="S"
+                        onClick={onSkip}
+                        disabled={!entryId}
+                        busy={busyKey === "skip-current"}
+                      >
+                        <History className="h-5 w-5" />
+                      </SongButton>
+                      <SongButton
+                        label="Put back in the queue"
+                        name="Queue"
+                        keys="B"
+                        onClick={onClear}
+                        disabled={!entryId}
+                        busy={busyKey === "clear-player"}
+                      >
+                        <Undo2 className="h-5 w-5" />
+                      </SongButton>
+                    </>
+                  ) : (
+                    <SongButton label="Stop listening" name="Close" onClick={() => onClosePreview?.()}>
+                      <X className="h-5 w-5" />
+                    </SongButton>
+                  )}
+                </div>
+              </div>
+
+              {canControl && (
+                <div className="mt-4">
+                  <Timeline
+                    duration={shownDuration}
+                    position={position}
+                    getTime={getTime}
+                    playing={playing}
+                    onSeek={seek}
+                    wave={local.wave}
+                    waveLoading={hasNativeAudio && local.status === "loading"}
+                    markers={markers.markers}
+                    loop={loop}
+                    closeUp={closeUp}
+                  />
+                  <div className="mt-1.5 flex items-center justify-between text-xs font-semibold tabular-nums text-zinc-300">
+                    <span>{clock(position)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowTimeLeft((on) => {
+                          writePref(TIME_LEFT_KEY, on ? 0 : 1);
+                          return !on;
+                        })
+                      }
+                      aria-label={showTimeLeft ? "Show the song's length" : "Show the time left"}
+                      className="-my-1 -mr-1 rounded px-1 py-1 pointer-coarse:px-3 pointer-coarse:py-3 text-zinc-400 hover:text-zinc-100"
+                    >
+                      {showTimeLeft ? `-${clock(timeLeft)}` : formatDuration(shownDuration)}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {playError && (
+                <p role="alert" className="mt-2 text-xs text-amber-400">
+                  {playError}
+                </p>
+              )}
+
+              {/* The artist's "start here" mark, and the timed play's countdown */}
+              {isLive && canControl && ((track?.startAtSeconds ?? 0) > 0 || timedSeconds > 0) && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  {track?.startAtSeconds != null && track.startAtSeconds > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        seek(track.startAtSeconds!);
+                        heardRef.current = 0;
+                      }}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 font-semibold text-violet-200 hover:bg-violet-500/20"
+                      title="The artist marked where the best part begins"
+                    >
+                      <Flag className="h-3.5 w-3.5" /> Jump to the start mark ({formatDuration(track.startAtSeconds)})
+                    </button>
+                  )}
+                  {timedSeconds > 0 && (
+                    <span className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 font-semibold tabular-nums ${timeUp ? "bg-amber-500/15 text-amber-200" : "bg-zinc-800 text-zinc-200"}`}>
+                      <Timer className="h-3.5 w-3.5" />
+                      {timeUp
+                        ? "Time's up"
+                        : playing || heardRef.current > 0
+                          ? `Timed play: ${clock(Math.max(0, timedSeconds - heardRef.current))} left`
+                          : `Timed play: ${formatDuration(timedSeconds)}`}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Sound and playback */}
+              {(canControl || !track) && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-32 flex-1 items-center gap-1.5">
+                    <Tip label={muted ? "Unmute the song" : "Mute the song"}>
+                      <button
+                        type="button"
+                        onClick={() => setMuted((m) => !m)}
+                        aria-label={muted ? "Unmute the song" : "Mute the song"}
+                        className="flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-lg text-zinc-300 hover:bg-zinc-800 hover:text-zinc-50"
+                      >
+                        <VolumeIcon className="h-4 w-4" />
+                      </button>
+                    </Tip>
+                    {canSetVolume ? (
+                      <>
+                        <input
+                          type="range"
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={muted ? 0 : volume}
+                          onChange={(e) => changeVolume(Number(e.target.value))}
+                          aria-label="Volume"
+                          aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)}%`}
+                          className="console-range min-w-0 flex-1"
+                          style={{ ["--at" as any]: muted ? 0 : volume }}
+                        />
+                      </>
+                    ) : (
+                      <span className="text-xs text-zinc-400">Use your device&apos;s volume buttons.</span>
+                    )}
+                  </div>
+                  {canControl && (
+                    <>
+                      <Tip label={loopHint} keys="L">
+                        <button
+                          type="button"
+                          onClick={stepLoop}
+                          aria-label={loopHint}
+                          className={`${TOOL} px-2.5 ${toolTint(Boolean(loop))} tabular-nums`}
+                        >
+                          <Repeat className="h-3.5 w-3.5" />
+                          {!loop
+                            ? "Loop"
+                            : loop.to === null
+                              ? `From ${clock(loop.from)}, set end`
+                              : `${clock(loop.from)} to ${clock(loop.to)}`}
+                        </button>
+                      </Tip>
+                      {local.wave && (
+                        <Tip label={closeUp ? "Hide the close-up" : "Show the close-up"}>
+                          <button
+                            type="button"
+                            aria-pressed={closeUp}
+                            aria-label="Close-up of the waveform"
+                            onClick={() =>
+                              setCloseUp((on) => {
+                                writePref(CLOSE_UP_KEY, on ? 0 : 1);
+                                return !on;
+                              })
+                            }
+                            className={`${TOOL} w-9 justify-center px-0 pointer-coarse:w-11 ${toolTint(closeUp)}`}
+                          >
+                            <AudioWaveform className="h-4 w-4" />
+                          </button>
+                        </Tip>
+                      )}
+                      {hasNativeAudio && (
+                        <Tip label="Fade in on play and out on pause, over 2 seconds" align="end">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={fadeOn}
+                            onClick={() =>
+                              setFadeOn((on) => {
+                                writePref(FADE_KEY, on ? 0 : 1);
+                                return !on;
+                              })
+                            }
+                            className={`${TOOL} px-2.5 ${toolTint(fadeOn)}`}
+                          >
+                            Fade
+                          </button>
+                        </Tip>
+                      )}
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
+                        Timed
+                        <select
+                          aria-label="Timed play: stop after"
+                          value={timedSeconds}
+                          onChange={(e) => {
+                            const v = Number(e.target.value);
+                            setTimedSeconds(v);
+                            writePref(TIMED_KEY, v);
+                            heardRef.current = 0;
+                            setTimeUp(false);
+                          }}
+                          className="h-9 pointer-coarse:h-11 rounded-lg border border-zinc-700 bg-zinc-900 px-1.5 text-xs font-semibold text-zinc-200 focus:border-violet-500 focus:outline-none"
+                        >
+                          {TIMED_CHOICES.map((sec) => (
+                            <option key={sec} value={sec}>
+                              {sec === 0 ? "Off" : sec % 60 === 0 ? `${sec / 60} min` : `${formatDuration(sec)}`}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {!canControl && track && (
+                <p className="mt-3 text-xs text-zinc-400">
+                  {embed
+                    ? `Use the controls inside the ${link?.label ?? "song's"} player above. Press Played when it's finished.`
+                    : link
+                      ? `This is a link. It opens on ${link.label} in a new tab. Press Played when it's finished.`
+                      : "Getting the song…"}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Link tracks: open on their own site (also offered under an embedded player) */}
           {showDeck && track && link && (
             <a
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-zinc-100 text-zinc-900 text-sm font-bold hover:bg-white transition-colors"
+              className={`inline-flex items-center gap-2 rounded-xl font-bold transition-colors ${
+                embed
+                  ? "h-10 border border-zinc-700 px-4 text-xs text-zinc-200 hover:bg-zinc-800"
+                  : "h-12 bg-zinc-100 px-6 text-sm text-zinc-900 hover:bg-white"
+              }`}
             >
               <PlatformIcon platform={link.platform} className="h-4 w-4" />
               Open on {link.label}
@@ -644,245 +1186,28 @@ export function PlayerDeck({
             </a>
           )}
 
-          {/* Seek bar (uploaded / direct audio only) */}
+          {showDeck && track && artistNote && (
+            <figure className="w-full rounded-xl border border-violet-500/25 bg-violet-500/[0.07] px-4 py-2.5 text-left">
+              <figcaption className="flex items-center gap-1.5 text-xs font-bold text-violet-300">
+                <MessageSquareQuote className="h-3.5 w-3.5" /> Note from the artist
+              </figcaption>
+              <blockquote className="mt-1 text-sm text-zinc-200 whitespace-pre-line break-words">{artistNote}</blockquote>
+            </figure>
+          )}
+
+          {canMark && (
+            <MarkerControls
+              markers={markers.markers}
+              position={position}
+              full={markers.full}
+              onAdd={addMarkerHere}
+              onJump={seek}
+              onRemove={markers.remove}
+              onClear={markers.clear}
+            />
+          )}
           {showDeck && hasNativeAudio && (
-            <div className="w-full space-y-1">
-              <MarkerPins markers={markers.markers} duration={shownDuration} onJump={seek} />
-              <div className="relative">
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(shownDuration, 1)}
-                  step={0.1}
-                  value={Math.min(position, shownDuration || 0)}
-                  onChange={(e) => seek(Number(e.target.value))}
-                  aria-label="Seek"
-                  className="console-range w-full"
-                  style={{ ["--fill" as any]: `${shownDuration ? (position / shownDuration) * 100 : 0}%` }}
-                />
-                <MarkerLines markers={markers.markers} duration={shownDuration} />
-              </div>
-              <div className="flex justify-between text-[11px] font-mono text-zinc-400 tabular-nums">
-                <span>{formatDuration(position)}</span>
-                <span>-{formatDuration(Math.max(shownDuration - position, 0))}</span>
-              </div>
-              <MarkerControls
-                markers={markers.markers}
-                position={position}
-                full={markers.full}
-                onAdd={addMarkerHere}
-                onJump={seek}
-                onRemove={markers.remove}
-                onClear={markers.clear}
-              />
-              <SoundCheckPanel info={soundCheck} onJump={seek} hiddenAuto={markers.hiddenAuto} onRestoreAuto={markers.restoreAuto} />
-            </div>
-          )}
-
-          {playError && <p className="text-xs text-amber-400">{playError}</p>}
-
-          {/* The artist's "start here" mark, and the timed play's countdown */}
-          {isLive && hasNativeAudio && (track?.startAtSeconds != null || timedSeconds > 0) && (
-            <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-              {track?.startAtSeconds != null && track.startAtSeconds > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    seek(track.startAtSeconds!);
-                    timedFromRef.current = track.startAtSeconds!;
-                  }}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 font-semibold text-violet-200 hover:bg-violet-500/20"
-                  title="The artist marked where the best part begins"
-                >
-                  <Flag className="h-3.5 w-3.5" /> Jump to the start mark ({formatDuration(track.startAtSeconds)})
-                </button>
-              )}
-              {timedSeconds > 0 && (
-                <span className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-semibold ${timeUp ? "bg-amber-500/15 text-amber-200" : "bg-zinc-800 text-zinc-200"}`}>
-                  <Timer className="h-3.5 w-3.5" />
-                  {timeUp
-                    ? "Time's up"
-                    : isPlaying
-                      ? `Timed play: ${formatDuration(Math.max(0, timedSeconds - (position - (timedFromRef.current ?? position))))} left`
-                      : `Timed play: ${formatDuration(timedSeconds)}`}
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Transport */}
-          {showDeck && (
-            <div className="w-full flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-zinc-950/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_20px_60px_-30px_rgb(0_0_0/0.9)]">
-              <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
-                {isLive && (
-                <div className="flex flex-col items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={onLoadNext}
-                    disabled={busyKey === "play-next" || waitingCount === 0}
-                    className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-violet-400 hover:brightness-110 text-white text-sm font-black uppercase tracking-wide glow-sm ring-1 ring-inset ring-white/15 disabled:opacity-40 disabled:shadow-none transition-all"
-                  >
-                    {busyKey === "play-next" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Download className="h-4 w-4" />
-                    )}
-                    Load next
-                    {waitingCount > 0 && (
-                      <span className="ml-0.5 rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
-                        {waitingCount}
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoload}
-                    onClick={toggleAutoload}
-                    className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-200"
-                    title="When a track finishes, load the next one automatically"
-                  >
-                    <span
-                      className={`relative h-4 w-7 rounded-full transition-colors ${
-                        autoload ? "bg-violet-600" : "bg-zinc-700"
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${
-                          autoload ? "left-3.5" : "left-0.5"
-                        }`}
-                      />
-                    </span>
-                    Autoload {autoload ? "on" : "off"}
-                  </button>
-                </div>
-                )}
-
-                {isLive && (
-                  <IconButton label="Send to History" onClick={onSkip} disabled={!entryId} busy={busyKey === "skip-current"}>
-                    <SkipForward className="h-5 w-5" />
-                  </IconButton>
-                )}
-
-                <button
-                  type="button"
-                  onClick={togglePlay}
-                  disabled={!hasNativeAudio}
-                  aria-label={isPlaying ? "Pause" : "Play"}
-                  className={`h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 to-violet-400 text-white flex items-center justify-center ring-1 ring-inset ring-white/25 glow-lg hover:glow-lg hover:scale-105 active:scale-95 disabled:from-zinc-800 disabled:via-zinc-800 disabled:to-zinc-800 disabled:text-zinc-400 disabled:shadow-none transition-all ${
-                    isPlaying ? "animate-[qt-pulse-ring_2s_ease-out_infinite]" : ""
-                  }`}
-                >
-                  {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-1" />}
-                </button>
-
-                {isLive ? (
-                  <>
-                    <IconButton
-                      label="Mark played"
-                      onClick={onComplete}
-                      disabled={!entryId}
-                      busy={busyKey === "complete-current"}
-                      tone="success"
-                    >
-                      <CheckCircle2 className="h-5 w-5" />
-                    </IconButton>
-
-                    <IconButton
-                      label="Back to queue"
-                      onClick={onClear}
-                      disabled={!entryId}
-                      busy={busyKey === "clear-player"}
-                    >
-                      <Undo2 className="h-5 w-5" />
-                    </IconButton>
-                  </>
-                ) : (
-                  <IconButton label="Stop listening" onClick={() => onClosePreview?.()} disabled={false} busy={false}>
-                    <X className="h-5 w-5" />
-                  </IconButton>
-                )}
-              </div>
-
-              {/* Volume (only meaningful for audio we play ourselves) */}
-              <div className={`w-full flex items-center gap-3 ${hasNativeAudio || !track ? "" : "hidden"}`}>
-                <button
-                  type="button"
-                  onClick={() => setMuted((m) => !m)}
-                  aria-label={muted ? "Unmute" : "Mute"}
-                  className="-m-2 p-2 text-zinc-400 hover:text-zinc-100"
-                >
-                  <VolumeIcon className="h-4 w-4" />
-                </button>
-                {canSetVolume ? (
-                <>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={muted ? 0 : volume}
-                  onChange={(e) => changeVolume(Number(e.target.value))}
-                  aria-label="Volume"
-                  className="console-range flex-1"
-                  style={{ ["--fill" as any]: `${(muted ? 0 : volume) * 100}%` }}
-                />
-                <span className="w-10 text-right text-xs font-mono text-zinc-400 tabular-nums">
-                  {Math.round((muted ? 0 : volume) * 100)}%
-                </span>
-                </>
-                ) : (
-                  <span className="text-xs text-zinc-400">Use your device's volume buttons.</span>
-                )}
-              </div>
-              {hasNativeAudio && (
-                <div className="w-full flex items-center justify-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={fadeOn}
-                    onClick={() =>
-                      setFadeOn((on) => {
-                        writePref(FADE_KEY, on ? 0 : 1);
-                        return !on;
-                      })
-                    }
-                    title="Fade in when you press play and out when you pause, over 2 seconds"
-                    className={`inline-flex items-center h-7 px-2 rounded-md text-[11px] font-bold uppercase tracking-wider border ${
-                      fadeOn ? "border-violet-500/50 bg-violet-500/15 text-violet-200" : "border-zinc-700 text-zinc-400"
-                    }`}
-                  >
-                    Fade 2s
-                  </button>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                    Timed play
-                    <select
-                      value={timedSeconds}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        setTimedSeconds(v);
-                        writePref(TIMED_KEY, v);
-                        setTimeUp(false);
-                      }}
-                      className="h-7 rounded-md border border-zinc-700 bg-zinc-900 px-1.5 text-xs font-semibold normal-case tracking-normal text-zinc-200 focus:border-violet-500 focus:outline-none"
-                    >
-                      {TIMED_CHOICES.map((sec) => (
-                        <option key={sec} value={sec}>
-                          {sec === 0 ? "Off" : sec % 60 === 0 ? `${sec / 60} min` : `${formatDuration(sec)}`}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              )}
-              {!hasNativeAudio && track && (
-                <p className="text-[11px] text-zinc-400 -mt-2">
-                  {embed
-                    ? `This ${link?.label ?? "link"} song plays in the player above. Press the ✓ (Mark played) button when it's finished.`
-                    : `This is a link. It opens on ${link?.label ?? "its own site"} in a new tab. Press the ✓ (Mark played) button when it's finished.`}
-                </p>
-              )}
-            </div>
+            <SoundCheckPanel info={soundCheck} onJump={seek} hiddenAuto={markers.hiddenAuto} onRestoreAuto={markers.restoreAuto} />
           )}
         </div>
       </div>
@@ -890,8 +1215,60 @@ export function PlayerDeck({
   );
 }
 
-function IconButton({
+/** Names a control, with its shortcut, on hover and on keyboard focus */
+function Tip({
   label,
+  keys,
+  align = "center",
+  children,
+}: {
+  label: string;
+  keys?: string;
+  /** "end" keeps the name inside the player for controls at its right edge */
+  align?: "center" | "end";
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="group/tip relative inline-flex">
+      {children}
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute top-full z-30 mt-1 hidden w-max max-w-44 items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs font-semibold text-zinc-100 shadow-lg group-hover/tip:flex group-has-[:focus-visible]/tip:flex ${
+          align === "end" ? "right-0" : "left-1/2 -translate-x-1/2"
+        }`}
+      >
+        {label}
+        {keys && <kbd className="rounded border border-zinc-600 px-1 font-sans text-[11px] text-zinc-300">{keys}</kbd>}
+      </span>
+    </span>
+  );
+}
+
+/** Jump 10 seconds back or forward */
+function JumpButton({ back = false, onClick, disabled }: { back?: boolean; onClick: () => void; disabled: boolean }) {
+  const label = back ? "Back 10 seconds" : "Forward 10 seconds";
+  const Icon = back ? RotateCcw : RotateCw;
+  return (
+    <Tip label={label} keys={back ? "←" : "→"}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+        className="qt-press relative flex h-12 w-12 items-center justify-center rounded-full text-zinc-200 hover:bg-zinc-800 hover:text-zinc-50 disabled:opacity-30"
+      >
+        <Icon className="h-8 w-8" strokeWidth={1.5} />
+        <span className="absolute text-[11px] font-bold tabular-nums">10</span>
+      </button>
+    </Tip>
+  );
+}
+
+/** What happens to the song next: a picture with its name under it */
+function SongButton({
+  label,
+  name,
+  keys,
   onClick,
   disabled,
   busy,
@@ -899,6 +1276,9 @@ function IconButton({
   children,
 }: {
   label: string;
+  /** The short name under the picture */
+  name: string;
+  keys?: string;
   onClick: () => void;
   disabled?: boolean;
   busy?: boolean;
@@ -906,22 +1286,30 @@ function IconButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled || busy}
-      title={label}
-      aria-label={label}
-      className={`h-11 w-11 rounded-full flex items-center justify-center transition-colors disabled:opacity-30 ${
-        tone === "success"
-          ? "text-emerald-400 hover:bg-emerald-500/15"
-          : "text-zinc-300 hover:bg-zinc-800 hover:text-zinc-50"
-      }`}
-    >
-      {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : children}
-    </button>
+    <Tip label={label} keys={keys} align="end">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled || busy}
+        aria-label={label}
+        className={`qt-press flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-lg disabled:opacity-30 ${
+          tone === "success"
+            ? "text-emerald-400 hover:bg-emerald-500/15"
+            : "text-zinc-300 hover:bg-zinc-800 hover:text-zinc-50"
+        }`}
+      >
+        {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : children}
+        <span className="text-[11px] font-semibold leading-none">{name}</span>
+      </button>
+    </Tip>
   );
 }
+
+const TOOL = "inline-flex h-9 pointer-coarse:h-11 items-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors";
+const toolTint = (on: boolean) =>
+  on
+    ? "border-violet-500/50 bg-violet-500/15 text-violet-100"
+    : "border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100";
 
 function Artwork({
   url,
@@ -952,7 +1340,7 @@ function Artwork({
     </div>
   );
   return (
-    <div className="relative w-full max-w-[24rem] mx-auto">
+    <div className={`relative w-full ${ART_SIZE} mx-auto`}>
       {/* Halo of light behind the art; it breathes while a song plays */}
       <div
         aria-hidden="true"
@@ -975,7 +1363,7 @@ function Artwork({
 
 function OfflineArt({ onGoLive }: { onGoLive: () => void }) {
   return (
-    <div className="aspect-square w-full max-w-[24rem] mx-auto rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 flex flex-col items-center justify-center gap-4 p-6 text-center">
+    <div className="aspect-square w-full max-w-[min(24rem,34dvh)] mx-auto rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 flex flex-col items-center justify-center gap-4 p-6 text-center">
       <div className="h-16 w-16 rounded-full bg-zinc-800 flex items-center justify-center">
         <Radio className="h-7 w-7 text-zinc-400" />
       </div>
@@ -1011,35 +1399,31 @@ function creditLine(credits: { name: string; role: string }[]) {
     .join(" · ");
 }
 
-/** The in-panel player for a link song, when its site allows full plays */
-function embedFor(link: ReturnType<typeof detectTrackLink>): { src: string; kind: "video" | "audio" } | null {
-  if (!link?.embedUrl) return null;
-  if (link.platform === "YOUTUBE" || link.platform === "YOUTUBE_MUSIC") {
-    const id = link.externalId;
-    if (!/^[\w-]{6,20}$/.test(id)) return null;
-    return { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1`, kind: "video" };
-  }
-  if (link.platform === "SOUNDCLOUD" && link.embedUrl.startsWith("https://w.soundcloud.com/player/")) {
-    return { src: link.embedUrl, kind: "audio" };
-  }
-  return null;
-}
-
-function EmbeddedPlayer({ embed, title }: { embed: { src: string; kind: "video" | "audio" }; title: string }) {
+function EmbeddedPlayer({
+  embed,
+  title,
+  frame,
+}: {
+  embed: Embed;
+  title: string;
+  frame: React.RefObject<HTMLIFrameElement | null>;
+}) {
   return (
     <div
       className={`relative w-full max-w-[36rem] mx-auto overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/60 ${
-        embed.kind === "video" ? "aspect-video" : "h-[20rem]"
+        embed.kind === "youtube"
+          ? "aspect-video lg:max-w-[clamp(20rem,(100cqh_-_25rem)*16/9,36rem)]"
+          : "h-[20rem] lg:h-[clamp(10.5rem,100cqh_-_25rem,20rem)]"
       }`}
     >
       <iframe
+        ref={frame}
         src={embed.src}
         title={title}
         className="absolute inset-0 h-full w-full"
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
-        loading="lazy"
       />
     </div>
   );

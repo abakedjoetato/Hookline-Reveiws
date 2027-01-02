@@ -21,7 +21,7 @@ const KEY = "thequeue.console.onAir";
 const EVENT = "thequeue:onair-prefs";
 export const DEFAULT_MUTE_KEY = "v";
 /** Keys the console already uses, which can't be the mute shortcut */
-export const TAKEN_KEYS = new Set(["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "n", "s", "d", "b", "f", "m", "k", "?", "Escape", "Enter", "Tab"]);
+export const TAKEN_KEYS = new Set(["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "n", "s", "d", "b", "f", "m", "k", "l", ..."0123456789", "?", "Escape", "Enter", "Tab"]);
 
 export function readOnAirPrefs(defaults: { includeSongs: boolean }): OnAirPrefs {
   const base: OnAirPrefs = {
