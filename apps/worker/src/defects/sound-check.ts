@@ -22,6 +22,11 @@ const DEFAULT_TIMINGS: SoundCheckTimings = { gapMs: 1_000, idleMs: 3_000 };
 /** A song longer than this isn't decoded (the station limit is 10 minutes) */
 const MAX_SECONDS = 20 * 60;
 const DECODE_TIMEOUT_MS = 4 * 60_000;
+/**
+ * The first two channels as they are, like Spectre reads a file; a mono file plays on both sides.
+ * (ffmpeg's own stereo mix turns mono down 3 dB, which would change what counts as heard.)
+ */
+const LEFT_AND_RIGHT = "aeval=val(0)|val(1):c=stereo";
 
 export type SoundCheckStep = "idle" | "checked" | "failed";
 
@@ -35,7 +40,7 @@ export function analyseStream(
     const analyzer = new DefectAnalyzer(sampleRate);
     const proc = spawn(
       process.env.FFMPEG_PATH || "ffmpeg",
-      ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", "-f", "f32le", "-ac", "2", "-ar", String(sampleRate), "-t", String(MAX_SECONDS), "pipe:1"],
+      ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", "-af", LEFT_AND_RIGHT, "-f", "f32le", "-ac", "2", "-ar", String(sampleRate), "-t", String(MAX_SECONDS), "pipe:1"],
       { stdio: ["pipe", "pipe", "pipe"] },
     );
     let settled = false;
@@ -189,7 +194,7 @@ export class SoundCheckScanner {
     try {
       const stream = await this.storage.getObjectStream(next.objectKey);
       const { defects, seconds } = await analyseStream(stream, sr);
-      const summary = summarize(defects, seconds);
+      const summary = summarize(defects);
       // Only the audible defects are kept (masked ones are counted in the summary)
       const heard = defects.filter((d) => d.tier !== "UNHEARD").slice(0, 500);
       await this.save(next, { status: "DONE", durationSeconds: Math.round(seconds * 10) / 10, summary, defects: heard, error: null });

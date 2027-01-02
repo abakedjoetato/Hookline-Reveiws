@@ -14,7 +14,7 @@ const TYPE_NAMES: Record<SoundDefectType, [string, string]> = {
 };
 
 const TYPE_HINTS: Record<SoundDefectType, string> = {
-  CLICK: "A sharp tick or pop, over in under a millisecond",
+  CLICK: "A short tick or pop baked into the song, over in a few milliseconds",
   SHIMMER: "The AI 'sparkle' on vocals and cymbals: tiny high spikes that flicker on and off",
   RINGING: "A steady thin whistle above 6 kHz that sits on the music",
   CLIPPING: "Squared-off waveform peaks (distortion)",
@@ -41,7 +41,7 @@ const VERDICT: Record<SoundCheckSummary["verdict"], { label: string; tint: strin
 };
 
 const SHIMMER_WORDS: Record<SoundCheckSummary["shimmerLevel"], string> = {
-  NONE: "none you'd hear",
+  NONE: "none",
   LIGHT: "light",
   MEDIUM: "noticeable",
   HEAVY: "heavy",
@@ -104,8 +104,8 @@ export function SoundCheckBadge({ info, small = false }: { info?: SoundCheckInfo
 
 /**
  * Under the player: the loaded song's sound check. What was heard, by type
- * and tier, how much of the song shimmers, and why each automatic marker is
- * there (tap one to jump to it).
+ * and tier, and why each automatic marker is there (tap one to jump to it).
+ * Shimmer only shows for songs checked before Spectre 2.6, which dropped it.
  */
 export function SoundCheckPanel({
   info,
@@ -150,14 +150,16 @@ export function SoundCheckPanel({
       </header>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-        <dt className="text-zinc-400" title={TYPE_HINTS.SHIMMER}>
-          Shimmer
-        </dt>
-        <dd className="text-zinc-200">
-          {s.shimmerLevel === "NONE"
-            ? "none you'd hear"
-            : `${SHIMMER_WORDS[s.shimmerLevel]}, in ${s.shimmerPercent}% of the song`}
-        </dd>
+        {s.shimmerLevel !== "NONE" && (
+          <>
+            <dt className="text-zinc-400" title={TYPE_HINTS.SHIMMER}>
+              Shimmer
+            </dt>
+            <dd className="text-zinc-200">
+              {SHIMMER_WORDS[s.shimmerLevel]}, in {s.shimmerPercent}% of the song
+            </dd>
+          </>
+        )}
         {types.map((t) => (
           <React.Fragment key={t}>
             <dt className="text-zinc-400 capitalize" title={TYPE_HINTS[t]}>
@@ -168,7 +170,7 @@ export function SoundCheckPanel({
         ))}
         {types.length === 0 && s.shimmerLevel === "NONE" && (
           <>
-            <dt className="text-zinc-400">Clicks, rings, clipping, dropouts</dt>
+            <dt className="text-zinc-400">Clicks, clipping, dropouts</dt>
             <dd className="text-zinc-200">none you&apos;d hear</dd>
           </>
         )}

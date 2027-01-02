@@ -7,10 +7,9 @@ import { api } from "@/lib/api";
 
 /**
  * Admin: who has sound check (beta). With it on, songs waiting in that host's
- * lives are scanned for audible defects (clicks, vocal shimmer, metallic
- * rings, clipping, dropouts); Heavy ones are marked on the host's player with
- * a note saying why, and the host sees each song's stats. Only admins can
- * give it, for now.
+ * lives are scanned for audible defects (clicks, clipping, dropouts); Heavy
+ * ones are marked on the host's player with a note saying why, and the host
+ * sees each song's stats. Only admins can give it, for now.
  */
 export function SoundCheckHostsPanel() {
   const [hosts, setHosts] = React.useState<AdminHostSummary[] | null>(null);
@@ -59,10 +58,10 @@ export function SoundCheckHostsPanel() {
             <span className="text-xs font-semibold text-rose-300 border border-rose-500/40 rounded px-1">beta</span>
           </h2>
           <p className="text-xs text-zinc-400 max-w-xl">
-            Scans the songs waiting in a host&apos;s lives for defects a listener can actually hear: clicks, AI vocal
-            shimmer, metallic rings, clipping and dropouts. Heavy ones are marked on the host&apos;s player with a note
-            saying why, and each song shows its stats. Only the host sees it. It&apos;s automatic and not perfect, so it
-            can miss defects or mark ones that aren&apos;t there. Turn it on per host below.
+            Scans the songs waiting in a host&apos;s lives for defects a listener can actually hear: clicks, clipping
+            and dropouts. Heavy ones are marked on the host&apos;s player with a note saying why, and each song shows its
+            stats. Only the host sees it. It&apos;s automatic and not perfect, so it can miss defects or mark ones that
+            aren&apos;t there. Turn it on per host below.
           </p>
         </div>
         <div className="flex items-center gap-3">
