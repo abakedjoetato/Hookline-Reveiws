@@ -22,8 +22,13 @@ async function pressAt(page: Page, el: Locator, touch: boolean, at = { x: 0.5, y
   if (!box) throw new Error("nothing to press there");
   const x = box.x + box.width * at.x;
   const y = box.y + box.height * at.y;
+  const top = await page.evaluate(([px, py]) => {
+    const hit = document.elementFromPoint(px, py);
+    return hit ? `<${hit.tagName.toLowerCase()} class="${hit.getAttribute("class") ?? ""}">` : "nothing";
+  }, [x, y] as const);
   if (touch) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
+  return top;
 }
 
 const opensStation = (page: Page) =>
@@ -44,12 +49,14 @@ test.describe("station card", () => {
   ];
 
   for (const from of ["/hosts", "/"]) {
-    test(`pressing anywhere on the card on ${from} opens the station`, async ({ page }, info) => {
+    test(`pressing anywhere on the card on ${from} opens the station`, async ({ context }, info) => {
       for (const [name, find, at] of spots) {
+        const page = await context.newPage();
         await page.goto(from);
         await settle(page);
-        await pressAt(page, find(cardOn(page)), !!info.project.use.hasTouch, at);
-        expect.soft(await opensStation(page), `${name} opens the station`).toBe(true);
+        const top = await pressAt(page, find(cardOn(page)), !!info.project.use.hasTouch, at);
+        expect.soft(await opensStation(page), `${name} opens the station (on top there: ${top})`).toBe(true);
+        await page.close();
       }
     });
   }
@@ -72,15 +79,20 @@ test.describe("station card", () => {
   });
 });
 
-test("after a site update, moving to the station list loads the new version", async ({ page }) => {
-  await page.goto("/");
-  await settle(page);
-  // The site now says another version is live
-  await page.route("**/build-id", (route) => route.fulfill({ json: { buildId: "a-newer-version" } }));
-  await page.reload();
-  await expect(page.getByText("TheQueue was updated.")).toBeVisible();
-  await page.evaluate(() => Object.assign(window, { __oldPage: true }));
-  await page.locator('a[href="/hosts"]').filter({ visible: true }).first().click();
-  await page.waitForURL(/\/hosts$/);
-  await expect.poll(() => page.evaluate(() => "__oldPage" in window).catch(() => true), { timeout: 15_000 }).toBe(false);
+test.describe("site updates", () => {
+  // A service worker would answer before the made-up version number below
+  test.use({ serviceWorkers: "block" });
+
+  test("after a site update, moving to the station list loads the new version", async ({ page }) => {
+    // The site says another version is live
+    await page.route("**/build-id", (route) => route.fulfill({ json: { buildId: "a-newer-version" } }));
+    await page.goto("/");
+    await expect(page.getByText("TheQueue was updated.")).toBeVisible();
+    await page.evaluate(() => Object.assign(window, { __oldPage: true }));
+    await page.locator('a[href="/hosts"]').filter({ visible: true }).first().click();
+    await page.waitForURL(/\/hosts$/);
+    await expect
+      .poll(() => page.evaluate(() => "__oldPage" in window).catch(() => true), { timeout: 15_000 })
+      .toBe(false);
+  });
 });
