@@ -35,6 +35,8 @@ import { SubmissionModal } from "@/components/SubmissionModal";
 import { GuestSubmitDialog } from "@/components/GuestSubmitDialog";
 import { useLiveNudge } from "@/hooks/useLiveNudge";
 import { QueuePositionPill } from "@/components/QueuePositionPill";
+import { OnAirMoment } from "@/components/queue-lines/OnAirMoment";
+import { lineColors, NEUTRAL_LINE } from "@/components/queue-lines/lines";
 import { useAuth } from "@/providers/AuthProvider";
 import { TopSupportersCard } from "@/components/TopSupportersCard";
 import { HostPicksCard } from "@/components/HostPicksCard";
@@ -256,9 +258,15 @@ export default function StationVanityPage() {
   // Streaming here: no link out to TikTok/Twitch, the player below is the stream
   const streamUrl = streamingHere ? null : liveSession?.streamUrl || station.streamUrl || null;
   const queueHidden = station.publicQueueVisibilityMode === "HIDE_PUBLIC_QUEUE";
+  // Each of your songs in the color of the line it waits in
+  const liveLines = liveSession?.lines ?? [];
+  const colors = lineColors(liveLines);
+  const lineColorOf = (queueEntryId: string) =>
+    colors.get(queueEntries.find((e) => e.id === queueEntryId)?.lineId ?? "") ?? NEUTRAL_LINE;
 
   return (
     <div className="space-y-6 pb-24 md:pb-8">
+      <OnAirMoment positions={myPositions} colorOf={lineColorOf} streamUrl={streamUrl} platformLabel={platform} />
       <Link
         href="/hosts"
         className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition-colors min-h-[44px]"
@@ -444,29 +452,42 @@ export default function StationVanityPage() {
 
           {/* Your own songs in this live: place in line and rough wait */}
           {isLive && myPositions.length > 0 && (
-            <div className="rounded-2xl border border-violet-400/30 bg-violet-500/10 p-4 space-y-3 glow-sm" aria-label="Your songs in this live">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-200">Your songs in line</p>
-              <ul className="space-y-3">
+            <section className="rounded-3xl border border-white/15 glass p-4 sm:p-5" aria-label="Your songs in this live">
+              <h2 className="font-display text-lg font-bold text-zinc-50">{myPositions.length === 1 ? "Your song" : "Your songs"}</h2>
+              <ul className="mt-3 space-y-4">
                 {myPositions.map((p) => (
-                  <li key={p.submissionId} className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-sm font-semibold text-zinc-100 truncate">{p.songName}</span>
-                      <QueuePositionPill position={p} />
+                  <li
+                    key={p.submissionId}
+                    className="flex items-center gap-4"
+                    style={{ "--line": lineColorOf(p.queueEntryId) } as React.CSSProperties}
+                  >
+                    <span
+                      key={p.position}
+                      className="qt-my-place grid h-16 w-16 shrink-0 place-items-center rounded-full font-display text-2xl font-bold tabular-nums"
+                      aria-hidden="true"
+                    >
+                      {p.position === 0 ? <Radio className="h-7 w-7" /> : p.position}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <p className="break-words text-base font-semibold leading-snug text-zinc-50">{p.songName}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <QueuePositionPill position={p} />
+                        <OwnSongActions
+                          submission={mySubs.find((s) => s.id === p.submissionId)}
+                          onChange={setChangeTarget}
+                          onUpgrade={setUpgradeTarget}
+                        />
+                      </div>
                     </div>
-                    <OwnSongActions
-                      submission={mySubs.find((s) => s.id === p.submissionId)}
-                      onChange={setChangeTarget}
-                      onUpgrade={setUpgradeTarget}
-                    />
                   </li>
                 ))}
               </ul>
               {songNotice && (
-                <p role="status" className="text-xs text-emerald-300">
+                <p role="status" className="mt-3 text-sm text-emerald-300">
                   {songNotice}
                 </p>
               )}
-            </div>
+            </section>
           )}
 
           {/* Events: up top while off air, below the queue while live */}
@@ -718,6 +739,8 @@ export default function StationVanityPage() {
           sessionTitle={station.stationName}
           liveTitle={liveSession.liveTitle}
           moreInfo={station.acceptedContentRules}
+          lines={liveSession.lines}
+          waiting={queueEntries}
           onSubmissionSuccess={() => {
             fetchQueue();
             fetchStation(true);

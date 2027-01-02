@@ -105,7 +105,7 @@ test.describe("artist on a live station", () => {
     await dialog.getByRole("button", { name: "Upload and Submit" }).click();
     // Once checked, the song goes to the free line, or to the line picker
     // with it chosen when only paid lines are open
-    const sent = dialog.getByText("You're in the queue!");
+    const sent = dialog.getByRole("heading", { name: /You're (#\d+ in line|in line|up next|on air)/ });
     const picker = dialog.getByRole("button", { name: /Proceed to Payment|Pay .* to move it up|Pay .* for/ });
     const alert = dialog.getByRole("alert");
     const outcome = await Promise.race([

@@ -33,11 +33,11 @@ const SHADES = [
 ];
 
 /** Each line's color, by line id */
-export function lineColors(lines: PublicLine[]): Map<string, string> {
+export function lineColors(lines: { id: string; colorSlot: string }[]): Map<string, string> {
   const used = new Map<string, number>();
   const out = new Map<string, string>();
   for (const line of lines) {
-    if (line.isFree) {
+    if (line.colorSlot === "FREE_LINE") {
       out.set(line.id, NEUTRAL_LINE);
       continue;
     }
