@@ -146,7 +146,6 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
         )}
       </div>
 
-      {/* Not positioned, so the card link below stretches over the whole card */}
       <div className="flex flex-1 flex-col gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
         {/* Host photo overlapping the banner, then who it is */}
         <div className="-mt-8 flex items-end gap-3">
@@ -165,13 +164,7 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
           <div className="min-w-0 flex-1 pb-0.5">
             {station.trusted && <TopHostPlaque size="xs" className="mb-1" />}
             <h3 className="text-lg font-bold leading-tight text-zinc-50 line-clamp-1">
-              {/* The card's link: stretched over the whole card */}
-              <Link
-                href={href}
-                className="qt-card-link focus-visible:outline-none after:absolute after:inset-0 after:z-[1] after:content-['']"
-              >
-                {station.stationName}
-              </Link>
+              {station.stationName}
             </h3>
             <div className="flex items-center gap-2 flex-wrap">
               <p className="text-xs sm:text-sm font-medium text-zinc-400 line-clamp-1">
@@ -270,6 +263,14 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
           </div>
         </div>
       </div>
+
+      {/* The card's link: its own layer over the whole card, so it doesn't
+          depend on how a browser treats the clipped station name */}
+      <Link
+        href={href}
+        aria-label={`Open ${station.stationName}`}
+        className="qt-card-link absolute inset-0 z-[1] rounded-2xl focus-visible:outline-none"
+      />
     </Card>
   );
 };
