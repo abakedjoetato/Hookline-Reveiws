@@ -569,7 +569,8 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
   const track = nowPlaying.data?.currentTrack ?? null;
 
   // Keyboard: Space play/pause, N load next, S skip, D mark played, B back to
-  // queue, F free skip, ← → jump 10 s; Ctrl/Cmd+K or ? opens every command
+  // queue, F free skip, ← → jump 10 s (1 s with Shift), 0 to 9 jump through the
+  // song in tenths, L loop a section; Ctrl/Cmd+K or ? opens every command
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const loadNext = () => sessionId && run("play-next", () => api.liveSessions.playNext(sessionId, revision), "Couldn't load the next track");
   const markPlayed = () =>
@@ -582,6 +583,10 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
       Space: () => playerCommand("toggle"),
       ArrowLeft: () => playerCommand("back10"),
       ArrowRight: () => playerCommand("forward10"),
+      "Shift+ArrowLeft": () => playerCommand("back1"),
+      "Shift+ArrowRight": () => playerCommand("forward1"),
+      l: () => playerCommand("loop"),
+      ...Object.fromEntries(Array.from({ length: 10 }, (_, n) => [String(n), () => playerCommand(`tenth${n}`)])),
       n: isLive ? loadNext : undefined,
       s: isLive && currentEntryId ? skipCurrent : undefined,
       d: isLive && currentEntryId ? markPlayed : undefined,
@@ -599,6 +604,10 @@ export function HostConsole({ station, onStationChange, reloadStation, only }: H
     { id: "mute", group: "Player", label: "Mute or unmute your mic", hint: "While streaming on TheQueue", keys: keyLabel(muteKey), disabled: !onAirLive, run: onAir.toggleMicMuted },
     { id: "back10", group: "Player", label: "Back 10 seconds", keys: "←", run: () => playerCommand("back10") },
     { id: "fwd10", group: "Player", label: "Forward 10 seconds", keys: "→", run: () => playerCommand("forward10") },
+    { id: "back1", group: "Player", label: "Back 1 second", keys: "Shift ←", run: () => playerCommand("back1") },
+    { id: "fwd1", group: "Player", label: "Forward 1 second", keys: "Shift →", run: () => playerCommand("forward1") },
+    { id: "loop", group: "Player", label: "Loop a section", hint: "Press at its start, at its end, and again to stop", keys: "L", run: () => playerCommand("loop") },
+    { id: "restart", group: "Player", label: "Back to the start of the song", hint: "1 to 9 jump further in", keys: "0", run: () => playerCommand("tenth0") },
     { id: "next", group: "Player", label: "Load next song", keys: "N", disabled: !isLive || waitingCount === 0, run: () => void loadNext() },
     { id: "skip", group: "Player", label: "Send the loaded song to History", keys: "S", disabled: !isLive || !currentEntryId, run: () => void skipCurrent() },
     { id: "done", group: "Player", label: "Mark the loaded song played", keys: "D", disabled: !isLive || !currentEntryId, run: () => void markPlayed() },
