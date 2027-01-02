@@ -19,6 +19,7 @@ import { FollowButton } from "./follows/FollowButton";
 import { EventPoster } from "./follows/EventPoster";
 import { countdown } from "./follows/EventPosters";
 import { fromNow, useViewerTimeZone } from "@/lib/viewer-time-zone";
+import { lineColors } from "@/components/queue-lines/lines";
 
 /** How many orbs float around the middle before the rest fold into a "+N" orb. */
 const MAX_ORBS = 8;
@@ -279,6 +280,8 @@ export function LiveSky({ sessions, isLoading }: { sessions: PublicLiveSessionSu
     const songs = (queue?.id === host.id ? queue.entries : [])
       .filter((e) => e.status !== QueueStatus.PLAYING && e.status !== QueueStatus.PAUSED)
       .slice(0, MAX_SONG_ORBS);
+    // Each song glows in the color of the line it waits in
+    const colors = lineColors(host.lines ?? []);
     songs.forEach((e, i) => {
       const n = i + 1;
       const name = e.songName && e.artistName ? `${e.songName} by ${e.artistName}` : e.songName || "a song";
@@ -286,7 +289,7 @@ export function LiveSky({ sessions, isLoading }: { sessions: PublicLiveSessionSu
         key: `song-${e.id}`,
         ...polar(-90 + (360 / Math.max(songs.length, 1)) * i, 39),
         size: 15 - (i * 5) / Math.max(MAX_SONG_ORBS - 1, 1),
-        tint: e.isPriority ? "var(--color-brand-accent)" : TINTS[(i * 2) % TINTS.length],
+        tint: (e.lineId && colors.get(e.lineId)) || TINTS[(i * 2) % TINTS.length],
         label: n === 1 ? `Up next: ${name}` : `Number ${n} in line: ${name}`,
         text: n === 1 ? "Next" : `#${n}`,
         spoke: true,

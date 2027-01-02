@@ -399,6 +399,113 @@
   to { opacity: 0; }
 }
 
+/* ── A host's lines on their station card ── */
+.qt-fan {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.qt-fan > path {
+  fill: none;
+  stroke: var(--line);
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  transform-origin: left;
+  animation: qt-fan 800ms cubic-bezier(0.3, 0.7, 0.1, 1) backwards;
+  animation-delay: calc(var(--i) * 60ms + 200ms);
+}
+.qt-fan > path.is-shut {
+  opacity: 0.35;
+}
+@keyframes qt-fan {
+  from { transform: scaleX(0); opacity: 0; }
+}
+
+/* ── How it works: one line, three stops ── */
+.qt-route {
+  position: relative;
+  display: grid;
+  gap: 3rem;
+}
+.qt-route::before,
+.qt-route::after {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  bottom: 2rem;
+  left: calc(2rem - 3px);
+  width: 6px;
+  border-radius: 9999px;
+  background: var(--color-zinc-800);
+}
+.qt-route::after {
+  background: linear-gradient(to bottom, var(--color-violet-600), var(--color-violet-400));
+  box-shadow: 0 0 24px color-mix(in oklab, var(--color-violet-500) 60%, transparent);
+  transform-origin: top left;
+}
+.qt-route-stop {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.qt-route-dot {
+  display: grid;
+  place-items: center;
+  height: 4rem;
+  width: 4rem;
+  border-radius: 9999px;
+  border: 5px solid var(--color-violet-500);
+  background: var(--color-zinc-950);
+  color: var(--color-zinc-50);
+  box-shadow: 0 0 0 6px var(--color-zinc-950);
+}
+.qt-route-stop:last-child .qt-route-dot {
+  background: var(--color-violet-600);
+  box-shadow: 0 0 0 6px var(--color-zinc-950), 0 0 40px var(--color-violet-500);
+}
+@media (min-width: 768px) {
+  .qt-route {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+  }
+  .qt-route::before,
+  .qt-route::after {
+    top: calc(2rem - 3px);
+    bottom: auto;
+    left: 2rem;
+    width: calc(66.667% + 0.667rem);
+    height: 6px;
+  }
+  .qt-route::after {
+    background: linear-gradient(to right, var(--color-violet-600), var(--color-violet-400));
+  }
+  .qt-route-stop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .qt-route::after {
+      animation: qt-route-down linear both;
+      animation-timeline: view();
+      animation-range: entry 60% cover 55%;
+    }
+    @media (min-width: 768px) {
+      .qt-route::after {
+        animation-name: qt-route-across;
+      }
+    }
+  }
+}
+@keyframes qt-route-down {
+  from { transform: scaleY(0); }
+}
+@keyframes qt-route-across {
+  from { transform: scaleX(0); }
+}
+
 .qt-lines.is-resting *,
 .qt-lines.is-resting *::after {
   animation-play-state: paused;
@@ -420,7 +527,8 @@
   .qt-on-air-song,
   .qt-stop.is-mine .qt-stop-dot::after,
   .qt-land-stop,
-  .qt-my-place {
+  .qt-my-place,
+  .qt-fan > path {
     animation: none;
   }
   .qt-air-fill,

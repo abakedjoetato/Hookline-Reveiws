@@ -5,7 +5,6 @@ import { Card, Button } from "@platform/ui";
 import {
   ExternalLink,
   Send,
-  Sparkles,
   Copy,
   Check,
   Clock,
@@ -16,6 +15,7 @@ import Link from "next/link";
 import { GOLD_RING, StarsDisplay, TopHostPlaque } from "./badges/Badges";
 import { imageUrlForKey } from "./ImageUpload";
 import { shareLink } from "@/lib/share";
+import { LineFan } from "@/components/queue-lines/LineFan";
 
 export interface StationCardData {
   id: string;
@@ -31,6 +31,8 @@ export interface StationCardData {
   submissionsOpen?: boolean;
   paidSubmissionsOpen?: boolean;
   freeLineOpen?: boolean;
+  /** The host's own lines in this live */
+  lines?: import("@platform/types").PublicLine[];
   maxTrackDurationSeconds?: number;
   explicitContentAllowed?: boolean;
   /** Songs waiting in the station's queue */
@@ -193,6 +195,9 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
           <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">{station.description}</p>
         ) : null}
 
+        {/* The host's lines, with what each costs */}
+        {isLive && station.lines && <LineFan lines={station.lines} />}
+
         {/* Can I send a song? Then copy link and open stream, which sit above
             the card's link so they still work */}
         <div className="mt-auto flex items-center justify-between gap-2">
@@ -206,11 +211,6 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
                 ) : (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-[11px] font-semibold">
                     Submissions closed
-                  </span>
-                )}
-                {station.paidSubmissionsOpen && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-semibold">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" /> Priority line
                   </span>
                 )}
               </>
