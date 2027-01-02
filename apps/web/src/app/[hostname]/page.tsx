@@ -504,6 +504,7 @@ export default function StationVanityPage() {
           {isLive && liveSession ? (
             <PublicQueueView
               entries={queueEntries}
+              lines={liveSession.lines}
               currentTrack={liveSession.currentTrack}
               streamUrl={streamUrl}
               platformLabel={platform}

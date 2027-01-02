@@ -1,16 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { PublicQueueEntry } from "@platform/types";
-import { Clock, EyeOff, Flag, ListMusic, Music, Rocket, Tv } from "lucide-react";
+import type { PublicLine, PublicQueueEntry } from "@platform/types";
+import { Clock, EyeOff, Flag, Music, Rocket, Tv } from "lucide-react";
 import { BoostDialog } from "./BoostDialog";
 import { ReportDialog } from "@/components/ReportDialog";
 import { ArtistLinkChip } from "@/components/MusicLink";
+import { LineKey } from "@/components/queue-lines/LineKey";
+import { buildTracks, waitingByLine, type Track } from "@/components/queue-lines/lines";
+import { useLineMotion, useOnScreen } from "@/components/queue-lines/useLineMotion";
+import "@/components/queue-lines/queue-lines.css";
 
 export { SpotifyIcon } from "@/components/MusicLink";
 
 interface PublicQueueViewProps {
   entries: PublicQueueEntry[];
+  /** The host's own lines in this live; the map draws exactly one track for each */
+  lines?: PublicLine[];
   currentTrack: {
     songName: string;
     artistName: string;
@@ -28,6 +34,12 @@ interface PublicQueueViewProps {
   ownActions?: (queueEntryId: string) => React.ReactNode;
 }
 
+const NO_LINES: PublicLine[] = [];
+/** Songs shown before "Show all" */
+const FIRST_SONGS = 20;
+/** Tracks with a moving light, so a host with many lines stays smooth on a phone */
+const MAX_RUNNING = 6;
+
 function formatDuration(seconds: number) {
   if (!seconds || seconds <= 0) return "--:--";
   const mins = Math.floor(seconds / 60);
@@ -35,26 +47,16 @@ function formatDuration(seconds: number) {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-function tierClass(colorSlot: string, isPriority: boolean) {
-  if (!isPriority) return "bg-zinc-800 text-zinc-300 border-zinc-700";
-  switch (colorSlot) {
-    case "TIER_COLOR_2":
-      return "bg-amber-500/15 text-amber-200 border-amber-500/40";
-    case "TIER_COLOR_3":
-      return "bg-emerald-500/15 text-emerald-200 border-emerald-500/40";
-    case "TIER_COLOR_4":
-      return "bg-rose-500/15 text-rose-200 border-rose-500/40";
-    default:
-      return "bg-violet-500/15 text-violet-200 border-violet-500/40";
-  }
-}
+const cssVars = (vars: Record<string, string | number>) => vars as React.CSSProperties;
 
 /**
- * The live queue as listeners see it. The music itself plays on the host's
+ * The live queue as listeners see it: a map with one track for each line the
+ * host has, all running into the player. The music itself plays on the host's
  * stream, not on this site, so this view always points there.
  */
 export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
   entries,
+  lines = NO_LINES,
   currentTrack,
   streamUrl,
   platformLabel = "the stream",
@@ -64,7 +66,17 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
 }) => {
   const [boosting, setBoosting] = React.useState<PublicQueueEntry | null>(null);
   const [reporting, setReporting] = React.useState<PublicQueueEntry | null>(null);
-  const waiting = entries.filter((e) => e.status !== "PLAYING");
+  const [showAll, setShowAll] = React.useState(false);
+  const [picked, setPicked] = React.useState<string | null>(null);
+
+  const sectionRef = React.useRef<HTMLElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const listRef = React.useRef<HTMLOListElement>(null);
+  const hubRef = React.useRef<HTMLDivElement>(null);
+  const flyerRef = React.useRef<HTMLSpanElement>(null);
+  const onScreen = useOnScreen(sectionRef);
+
+  const waiting = React.useMemo(() => (hidden ? [] : entries.filter((e) => e.status !== "PLAYING")), [entries, hidden]);
   const playingEntry = entries.find((e) => e.status === "PLAYING");
   const nowPlaying = currentTrack ?? (playingEntry
     ? {
@@ -75,145 +87,226 @@ export const PublicQueueView: React.FC<PublicQueueViewProps> = ({
       }
     : null);
 
+  const { tracks, trackOf } = React.useMemo(() => buildTracks(lines, waiting), [lines, waiting]);
+  const trackById = new Map<string, Track>(tracks.map((t) => [t.id, t]));
+  const counts = React.useMemo(() => waitingByLine(waiting), [waiting]);
+  const lineNames = new Map(lines.map((l) => [l.id, l.name]));
+  // A line the viewer singled out; forgotten if the host's lines change under it
+  const focus = picked && trackById.has(picked) ? picked : null;
+  const focused = focus ? waiting.filter((e) => trackOf(e) === focus) : null;
+  const shown = showAll || focus ? waiting : waiting.slice(0, FIRST_SONGS);
+  // Nothing to boost into when the host has no paid line open
+  const canBoost = lines.length === 0 || lines.some((l) => !l.isFree && l.status === "OPEN");
+  const onAirColor = playingEntry ? trackById.get(trackOf(playingEntry))?.color : undefined;
+
+  useLineMotion({
+    order: shown.map((e) => `${e.id}@${trackOf(e)}`),
+    playingId: playingEntry?.id ?? null,
+    bodyRef,
+    listRef,
+    hubRef,
+    flyerRef,
+  });
+
   return (
-    <section className="rounded-2xl border glass overflow-hidden" aria-label="Live queue">
-      {/* Now playing on the stream */}
+    <section
+      ref={sectionRef}
+      className={`qt-lines relative overflow-hidden rounded-3xl border glass ${onScreen ? "" : "is-resting"}`}
+      style={cssVars({ "--line": onAirColor ?? "var(--color-violet-500)" })}
+      aria-label="Live queue"
+    >
       <div
-        className={`relative p-4 sm:p-5 border-b border-white/10 bg-gradient-to-r from-violet-600/20 to-violet-400/5 ${
-          nowPlaying ? "qt-scan" : ""
-        }`}
-      >
-        <p className="text-[11px] font-bold uppercase tracking-wider text-violet-200 flex items-center gap-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse glow-live" />
-          Now playing on {platformLabel}
-          {nowPlaying && (
-            <span className="qt-bars text-violet-300" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-            </span>
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 opacity-30"
+        style={{ background: "radial-gradient(32rem 20rem at 5rem 4rem, var(--line), transparent 70%)" }}
+      />
+
+      {/* On air: the player every line runs into */}
+      <div className="relative grid grid-cols-[var(--hub)_minmax(0,1fr)] items-end gap-x-[calc(var(--gut)+0.5rem)] px-4 pt-7 sm:px-7 sm:pt-9">
+        <div ref={hubRef} className={`qt-hub ${nowPlaying ? "" : "is-idle"}`} aria-hidden="true">
+          {nowPlaying ? (
+            <>
+              <span className="wave" />
+              <span className="wave" />
+              <span className="wave" />
+              <span className="bars">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            </>
+          ) : (
+            <Music className="h-8 w-8 text-zinc-500" />
           )}
-        </p>
-        {nowPlaying ? (
-          <div className="mt-1.5 flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className="font-display text-xl font-bold text-zinc-50 truncate text-glow">
+        </div>
+        <div className="relative min-w-0 self-center">
+          <h2 className="text-sm font-semibold text-zinc-300">Now playing on {platformLabel}</h2>
+          {nowPlaying ? (
+            <div key={`${nowPlaying.songName}/${nowPlaying.artistName}`} className="qt-on-air-song">
+              <p className="mt-1 font-display text-2xl font-bold leading-[1.05] tracking-tight text-zinc-50 break-words line-clamp-3 sm:text-4xl">
                 {nowPlaying.songName}
               </p>
-              <div className="flex items-center gap-2 mt-0.5">
-                <p className="text-sm text-zinc-300 truncate">{nowPlaying.artistName}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <p className="min-w-0 truncate text-base text-zinc-300">{nowPlaying.artistName}</p>
                 <ArtistLinkChip url={nowPlaying.spotifyUrl} artistName={nowPlaying.artistName} size="xs" />
               </div>
+              {streamUrl && (
+                <a
+                  href={streamUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="qt-press mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-zinc-50 px-5 text-sm font-bold text-zinc-950 hover:bg-white"
+                >
+                  <Tv className="h-4 w-4" /> Listen live
+                </a>
+              )}
             </div>
-            {streamUrl && (
-              <a
-                href={streamUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-zinc-50 text-zinc-950 text-xs font-bold shadow-[0_0_18px_-4px_rgb(255_255_255/0.6)] hover:bg-white transition-shadow hover:glow-sm"
-              >
-                <Tv className="h-3.5 w-3.5" /> Listen live
-              </a>
-            )}
-          </div>
-        ) : (
-          <p className="mt-1.5 text-sm text-zinc-400">
-            Nothing yet. The host picks the next track from the queue below.
-          </p>
-        )}
+          ) : (
+            <p className="mt-1 text-base text-zinc-300">Nothing yet. The host picks the next song from the lines below.</p>
+          )}
+        </div>
       </div>
 
-      {/* Up next */}
-      <div className="px-4 sm:px-5 pt-4 pb-2 flex items-center justify-between">
-        <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
-          <ListMusic className="h-4 w-4 text-violet-400" />
-          Up next
-          <span className="text-zinc-500 font-medium tabular-nums">({hidden ? "–" : waiting.length})</span>
-        </h3>
-        <span className="text-[11px] text-zinc-500">Updates automatically</span>
-      </div>
-
-      {hidden ? (
-        <div className="px-5 py-10 text-center space-y-2">
-          <EyeOff className="h-6 w-6 text-zinc-500 mx-auto" />
-          <p className="text-sm text-zinc-300 font-semibold">The host keeps this queue private</p>
-          <p className="text-xs text-zinc-500">You can still submit a track. Watch the stream to hear when it plays.</p>
-        </div>
-      ) : waiting.length === 0 ? (
-        <div className="px-5 py-10 text-center space-y-2">
-          <Music className="h-6 w-6 text-zinc-500 mx-auto" />
-          <p className="text-sm text-zinc-300 font-semibold">The queue is empty</p>
-          <p className="text-xs text-zinc-500">Submit a track and it'll show up here.</p>
-        </div>
-      ) : (
-        <ol className="px-2 sm:px-3 pb-3 space-y-1">
-          {waiting.map((entry, index) => {
-            const mine = highlightIds?.has(entry.id);
-            return (
-              <li
-                key={entry.id}
-                style={{ "--i": index } as React.CSSProperties}
-                className={`qt-rise-in flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-white/[0.03] ${
-                  mine
-                    ? "bg-violet-500/15 ring-1 ring-violet-400/50 glow-sm"
-                    : entry.status === "NEXT"
-                      ? "bg-violet-400/[0.06] ring-1 ring-violet-400/20"
-                      : ""
-                }`}
-              >
-                <span className="w-6 text-center text-xs font-mono font-bold text-zinc-500 tabular-nums">{index + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-zinc-100 truncate">
-                    {entry.songName}
-                    {mine && <span className="ml-2 text-[11px] font-bold text-violet-300 uppercase">Yours</span>}
-                  </p>
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-xs text-zinc-400 truncate">{entry.artistName}</p>
-                    <ArtistLinkChip url={entry.spotifyUrl} artistName={entry.artistName} size="xs" />
-                  </div>
-                </div>
-                {entry.status === "NEXT" && (
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-violet-600/30 text-violet-200">NEXT</span>
-                )}
-                {entry.tierName && (
-                  <span className={`hidden sm:inline text-[11px] font-semibold px-1.5 py-0.5 rounded border ${tierClass(entry.colorSlot, entry.isPriority)}`}>
-                    {entry.tierName}
-                  </span>
-                )}
-                <span className="text-[11px] font-mono text-zinc-500 tabular-nums flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  {formatDuration(entry.durationSeconds)}
+      {/* The lines, and every song waiting in them */}
+      <div ref={bodyRef} className="relative mx-4 sm:mx-7">
+        <div className="qt-tracks" aria-hidden="true">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+            {tracks.map((t) => (
+              <path
+                key={t.id}
+                d={`M50 0 C50 55 ${t.x} 40 ${t.x} 100`}
+                style={cssVars({ "--line": t.color })}
+                className={`${t.status === "CLOSED" ? "is-shut" : ""} ${focus && focus !== t.id ? "is-dim" : ""}`}
+              />
+            ))}
+          </svg>
+          {tracks.map((t, i) => (
+            <div
+              key={t.id}
+              className={`qt-track ${t.status === "CLOSED" ? "is-shut" : ""} ${focus && focus !== t.id ? "is-dim" : ""}`}
+              style={cssVars({ "--line": t.color, "--x": t.x, "--i": i })}
+            >
+              {t.status === "OPEN" && i < MAX_RUNNING && (
+                <span className="qt-track-run">
+                  <i />
                 </span>
-                {mine && ownActions?.(entry.id)}
-                {!mine && (
-                  <button
-                    type="button"
-                    onClick={() => setBoosting(entry)}
-                    title="Pay to move this song up"
-                    aria-label={`Boost ${entry.songName}`}
-                    className="shrink-0 h-7 px-2 inline-flex items-center gap-1 rounded-md text-[11px] font-semibold text-fuchsia-300 hover:bg-fuchsia-500/10"
-                  >
-                    <Rocket className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Boost</span>
-                  </button>
-                )}
-                {!mine && (
-                  <button
-                    type="button"
-                    onClick={() => setReporting(entry)}
-                    title="Report this song"
-                    aria-label={`Report ${entry.songName}`}
-                    className="shrink-0 h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10"
-                  >
-                    <Flag className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="pb-6 pl-[calc(var(--hub)+var(--gut))] pt-6">
+          <LineKey
+            lines={lines}
+            counts={hidden || tracks[0]?.id === "other" ? null : counts}
+            picked={focus}
+            onPick={hidden || waiting.length === 0 ? undefined : (id) => setPicked(focus === id ? null : id)}
+          />
+
+          {hidden ? (
+            <div className="py-8">
+              <p className="flex items-center gap-2 font-semibold text-zinc-100">
+                <EyeOff className="h-5 w-5 text-zinc-400" /> The host keeps this queue private
+              </p>
+              <p className="mt-1 text-sm text-zinc-400">You can still submit a track. Watch the stream to hear when it plays.</p>
+            </div>
+          ) : waiting.length === 0 ? (
+            <div className="py-8">
+              <p className="font-semibold text-zinc-100">{lines.length === 1 ? "The line is empty" : "The lines are empty"}</p>
+              <p className="mt-1 text-sm text-zinc-400">Submit a track and it'll show up here.</p>
+            </div>
+          ) : (
+            <>
+              <h3 className="mt-6 font-display text-lg font-bold text-zinc-50" aria-live="polite">
+                {focused
+                  ? `${focused.length} of ${waiting.length} waiting in ${lineNames.get(focus!) ?? "this line"}`
+                  : `${waiting.length} ${waiting.length === 1 ? "song" : "songs"} waiting`}
+              </h3>
+              <ol ref={listRef} className="relative mt-2">
+                {shown.map((entry, index) => {
+                  const mine = highlightIds?.has(entry.id);
+                  const trackId = trackOf(entry);
+                  const track = trackById.get(trackId) ?? tracks[0]!;
+                  const lineName = lineNames.get(trackId) ?? entry.tierName;
+                  return (
+                    <li
+                      key={entry.id}
+                      data-stop={entry.id}
+                      style={cssVars({ "--line": track.color, "--x": track.x })}
+                      className={`qt-stop flex min-h-[3.75rem] items-center gap-2 py-2 ${mine ? "is-mine" : ""} ${
+                        entry.status === "NEXT" ? "is-next" : ""
+                      } ${focus && focus !== trackId ? "is-dim" : ""}`}
+                    >
+                      <span className="qt-stop-link" aria-hidden="true" />
+                      <span data-dot className="qt-stop-dot">
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[15px] font-semibold leading-snug text-zinc-50 break-words line-clamp-2">{entry.songName}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-sm text-zinc-400">{entry.artistName}</p>
+                          <ArtistLinkChip url={entry.spotifyUrl} artistName={entry.artistName} size="xs" />
+                        </div>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-zinc-400">
+                          {mine && <span className="font-bold text-zinc-50">Your song</span>}
+                          {entry.status === "NEXT" && <span className="font-bold text-zinc-50">Up next</span>}
+                          {lineName && (
+                            <span className="inline-flex min-w-0 items-center gap-1.5">
+                              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: track.color }} aria-hidden="true" />
+                              <span className="truncate">{lineName}</span>
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            {formatDuration(entry.durationSeconds)}
+                          </span>
+                        </p>
+                      </div>
+                      {mine && ownActions?.(entry.id)}
+                      {!mine && canBoost && (
+                        <button
+                          type="button"
+                          onClick={() => setBoosting(entry)}
+                          title="Pay to move this song up"
+                          aria-label={`Boost ${entry.songName}`}
+                          className="qt-press inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 text-sm font-semibold text-zinc-100 hover:bg-white/10"
+                        >
+                          <Rocket className="h-4 w-4" />
+                          <span className="hidden sm:inline">Boost</span>
+                        </button>
+                      )}
+                      {!mine && (
+                        <button
+                          type="button"
+                          onClick={() => setReporting(entry)}
+                          title="Report this song"
+                          aria-label={`Report ${entry.songName}`}
+                          className="inline-flex h-11 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-rose-500/10 hover:text-rose-300 sm:w-11"
+                        >
+                          <Flag className="h-4 w-4" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {shown.length < waiting.length && (
+                <button
+                  type="button"
+                  onClick={() => setShowAll(true)}
+                  className="qt-press mt-3 inline-flex h-11 items-center rounded-full border border-white/15 bg-white/5 px-5 text-sm font-semibold text-zinc-100 hover:bg-white/10"
+                >
+                  Show all {waiting.length} songs
+                </button>
+              )}
+            </>
+          )}
+        </div>
+        <span ref={flyerRef} className="qt-line-flyer" aria-hidden="true" />
+      </div>
+
       <BoostDialog
         entry={boosting}
         onClose={() => setBoosting(null)}

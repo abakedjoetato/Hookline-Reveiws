@@ -103,6 +103,7 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
           priorityRank: 5,
           submission: {
             isPriority: true,
+            priorityTierSnapshotId: "line-1",
             submittedAt: new Date("2026-01-01T00:00:00Z"),
             trackSnapshot: {
               songName: "Track A",
@@ -130,6 +131,7 @@ describe("LiveSessionsService - Public Read Endpoints", () => {
         priorityRank: 5,
         isPriority: true,
         tierName: "Gold Priority",
+        lineId: "line-1",
         colorSlot: "TIER_COLOR_1",
         songName: "Track A",
         artistName: "Artist A",
