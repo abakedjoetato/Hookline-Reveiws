@@ -3,7 +3,6 @@
 import * as React from "react";
 import { Card, Button } from "@platform/ui";
 import {
-  Radio,
   ExternalLink,
   Send,
   Sparkles,
@@ -169,7 +168,7 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
               {/* The card's link: stretched over the whole card */}
               <Link
                 href={href}
-                className="qt-card-link focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
+                className="qt-card-link focus-visible:outline-none after:absolute after:inset-0 after:z-[1] after:content-['']"
               >
                 {station.stationName}
               </Link>
@@ -201,84 +200,74 @@ export const LiveStationCard: React.FC<LiveStationCardProps> = ({ station }) => 
           <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">{station.description}</p>
         ) : null}
 
-        {/* Can I send a song? */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {isLive ? (
-            <>
-              {station.submissionsOpen ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
-                  <Send className="h-3 w-3" aria-hidden="true" /> Submissions open
-                </span>
-              ) : (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-[11px] font-semibold">
-                  Submissions closed
-                </span>
-              )}
-              {station.paidSubmissionsOpen && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-semibold">
-                  <Sparkles className="h-3 w-3" aria-hidden="true" /> Priority line
-                </span>
-              )}
-            </>
-          ) : (
-            <>
-              {station.maxTrackDurationSeconds ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-[11px] font-medium text-zinc-300">
-                  <Clock className="h-3 w-3 text-zinc-500" aria-hidden="true" /> Max{" "}
-                  {Math.floor(station.maxTrackDurationSeconds / 60)}m
-                </span>
-              ) : null}
-              {station.explicitContentAllowed !== undefined && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-[11px] font-medium text-zinc-300">
-                  <ShieldCheck className="h-3 w-3 text-zinc-500" aria-hidden="true" />{" "}
-                  {station.explicitContentAllowed ? "Explicit allowed" : "Clean only"}
-                </span>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Actions: the main one is the card itself; these two sit above it */}
-        <div className="mt-auto pt-2 flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-lg px-3 text-xs font-bold transition-colors ${
-              isLive
-                ? "bg-violet-600 text-white ring-1 ring-inset ring-white/15 group-hover:bg-violet-500"
-                : "border border-white/10 bg-zinc-800/80 text-zinc-200 group-hover:bg-zinc-700/80"
-            }`}
-          >
-            <Radio className="h-4 w-4" />
-            {isLive ? "Submit & see the queue" : "Visit station"}
-          </span>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCopyLink}
-            title="Copy station link"
-            aria-label={`Copy ${station.stationName}'s link`}
-            className="relative z-10 min-h-[44px] min-w-[44px] px-2 text-zinc-400 hover:text-zinc-200"
-          >
-            {copied ? (
-              <Check className="h-4 w-4 text-emerald-400" />
+        {/* Can I send a song? Then copy link and open stream, which sit above
+            the card's link so they still work */}
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {isLive ? (
+              <>
+                {station.submissionsOpen ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+                    <Send className="h-3 w-3" aria-hidden="true" /> Submissions open
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-[11px] font-semibold">
+                    Submissions closed
+                  </span>
+                )}
+                {station.paidSubmissionsOpen && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-semibold">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" /> Priority line
+                  </span>
+                )}
+              </>
             ) : (
-              <Copy className="h-4 w-4" />
+              <>
+                {station.maxTrackDurationSeconds ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-[11px] font-medium text-zinc-300">
+                    <Clock className="h-3 w-3 text-zinc-500" aria-hidden="true" /> Max{" "}
+                    {Math.floor(station.maxTrackDurationSeconds / 60)}m
+                  </span>
+                ) : null}
+                {station.explicitContentAllowed !== undefined && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800/80 text-[11px] font-medium text-zinc-300">
+                    <ShieldCheck className="h-3 w-3 text-zinc-500" aria-hidden="true" />{" "}
+                    {station.explicitContentAllowed ? "Explicit allowed" : "Clean only"}
+                  </span>
+                )}
+              </>
             )}
-          </Button>
+          </div>
 
-          {station.streamUrl && (
-            <a
-              href={station.streamUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Watch ${station.hostName} on ${getPlatformLabel(station.primaryStreamingPlatform)} (opens in a new tab)`}
-              className="relative z-10 flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-white/10 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors"
-              title="Watch the stream"
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCopyLink}
+              title="Copy station link"
+              aria-label={`Copy ${station.stationName}'s link`}
+              className="relative z-10 min-h-[44px] min-w-[44px] px-2 text-zinc-400 hover:text-zinc-200"
             >
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          )}
+              {copied ? (
+                <Check className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+            </Button>
+
+            {station.streamUrl && (
+              <a
+                href={station.streamUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Watch ${station.hostName} on ${getPlatformLabel(station.primaryStreamingPlatform)} (opens in a new tab)`}
+                className="relative z-10 flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-white/10 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors"
+                title="Watch the stream"
+              >
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
     </Card>
