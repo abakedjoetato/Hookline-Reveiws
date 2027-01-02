@@ -609,6 +609,15 @@ export class ApiClient {
     /** Send a song link to the free line without an account */
     guestSubmit: (slug: string, data: import("@platform/types").GuestSubmitRequest) =>
       this.post<import("@platform/types").GuestSubmitResult>(`/public/stations/${encodeURIComponent(slug)}/guest`, data),
+    /** Start sending a song file without an account: answers with where to upload it */
+    guestFileStart: (slug: string, data: import("@platform/types").GuestFileRequest) =>
+      this.post<import("@platform/types").GuestFileStart>(`/public/stations/${encodeURIComponent(slug)}/guest/file`, data),
+    /** The file is uploaded: have it checked */
+    guestFileUploaded: (slug: string, ticket: string) =>
+      this.post<{ success: boolean }>(`/public/stations/${encodeURIComponent(slug)}/guest/file/uploaded`, { ticket }),
+    /** Puts the checked file in the free line; ask again while it's CHECKING */
+    guestFileSend: (slug: string, ticket: string) =>
+      this.post<import("@platform/types").GuestFileResult>(`/public/stations/${encodeURIComponent(slug)}/guest/file/send`, { ticket }),
     list: () =>
       this.get<import("@platform/types").StationSummary[]>("/stations"),
 

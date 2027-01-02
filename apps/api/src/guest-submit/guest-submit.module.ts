@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Module, Param, Post, UseGuards } from "@nestjs/common";
 import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
-import { guestSubmitSchema, type GuestSubmitInput } from "@platform/validation";
+import { guestFileSchema, guestSubmitSchema, guestTicketSchema, type GuestFileInput, type GuestSubmitInput } from "@platform/validation";
 import { PublicRoute } from "../auth/decorators/auth.decorators";
 import { ZodBody } from "../common/zod-validation.pipe";
 import { SubmissionsModule } from "../submissions/submissions.module";
@@ -33,6 +33,33 @@ export class GuestSubmitController {
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   submit(@Param("slug") slug: string, @Body(new ZodBody(guestSubmitSchema)) body: GuestSubmitInput) {
     return this.guests.submit(slug, body);
+  }
+
+  /** A song file, step 1: where to upload it. Few an hour from one address. */
+  @PublicRoute()
+  @Post("file")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  startFile(@Param("slug") slug: string, @Body(new ZodBody(guestFileSchema)) body: GuestFileInput) {
+    return this.guests.startFile(slug, body);
+  }
+
+  /** Step 2: it's uploaded */
+  @PublicRoute()
+  @Post("file/uploaded")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 3_600_000 } })
+  fileUploaded(@Param("slug") slug: string, @Body(new ZodBody(guestTicketSchema)) body: { ticket: string }) {
+    return this.guests.fileUploaded(slug, body.ticket);
+  }
+
+  /** Step 3: into the free line; the page asks again every couple of seconds while the file is read */
+  @PublicRoute()
+  @Post("file/send")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  sendFile(@Param("slug") slug: string, @Body(new ZodBody(guestTicketSchema)) body: { ticket: string }) {
+    return this.guests.sendFile(slug, body.ticket);
   }
 }
 

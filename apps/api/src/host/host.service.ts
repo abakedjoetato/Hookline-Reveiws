@@ -21,6 +21,7 @@ import {
   SHOW_AI_FLAGS_KEY,
   STREAM_ON_SITE_KEY,
   SONG_ALERTS_KEY,
+  GUEST_FILES_KEY,
   GUEST_SUBMIT_KEY,
 } from "@platform/validation";
 import { loadQueueRules, QUEUE_RULE_KEYS } from "../live-sessions/queue-rules";
@@ -1123,6 +1124,10 @@ export class HostService {
         (await this.prisma.stationSetting.findUnique({
           where: { stationId_key: { stationId: station.id, key: GUEST_SUBMIT_KEY } },
         }))?.value === "true",
+      guestFiles:
+        (await this.prisma.stationSetting.findUnique({
+          where: { stationId_key: { stationId: station.id, key: GUEST_FILES_KEY } },
+        }))?.value === "true",
       queueCaps: readQueueCaps(
         await this.prisma.stationSetting.findMany({
           where: { stationId: station.id, key: { startsWith: "caps." } },
@@ -1338,7 +1343,17 @@ export class HostService {
       }
     }
 
-    // Songs without an account (free line, links only)
+    // Song files without an account, on top of links
+    if (input.guestFiles !== undefined) {
+      const value = String(Boolean(input.guestFiles));
+      await this.prisma.stationSetting.upsert({
+        where: { stationId_key: { stationId: station.id, key: GUEST_FILES_KEY } },
+        create: { id: generateUuidV7(), stationId: station.id, key: GUEST_FILES_KEY, value },
+        update: { value },
+      });
+    }
+
+    // Songs without an account (free line)
     if (input.guestSubmissions !== undefined) {
       const value = String(Boolean(input.guestSubmissions));
       await this.prisma.stationSetting.upsert({

@@ -7,6 +7,7 @@ import {
   ProcessArtworkPayload,
   DeleteMediaObjectsPayload,
   DeleteUserMediaPayload,
+  CheckSentSongPayload,
 } from "@platform/types";
 
 export const MEDIA_PROCESSING_QUEUE = "media-processing";
@@ -29,6 +30,14 @@ export class MediaProcessingQueueService {
         type: "exponential",
         delay: 2000,
       },
+    });
+  }
+
+  async enqueueCheckSentSong(payload: CheckSentSongPayload) {
+    await this.mediaQueue.add(MediaJobName.CHECK_SENT_SONG, payload, {
+      jobId: `${MediaJobName.CHECK_SENT_SONG}__${payload.mediaVersionId}`,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 5000 },
     });
   }
 

@@ -3,7 +3,7 @@ import { PrismaClient } from "@platform/database";
 import { AppLogger } from "@platform/logger";
 import { ProcessingState } from "@platform/types";
 import { AI_MUSIC_BACKCHECK_FLAG } from "@platform/validation";
-import type { AiMusicChecker } from "./ai-music-check";
+import type { AiMusicCheckOutcome, AiMusicChecker } from "./ai-music-check";
 
 /** Where the admin's platform switches live (same row the API's PlatformSettingsService uses) */
 const PLATFORM_CONFIG_ID = "00000000-0000-0000-0000-000000000002";
@@ -160,6 +160,25 @@ export class AiMusicBackCheck {
     }
   }
 
+  /** Checks one file now, whatever the admin's switch says. Used once a guest's file is in a queue. */
+  async checkVersion(mediaVersionId: string): Promise<AiMusicCheckOutcome | "gone"> {
+    if (!this.checker.enabled) return "skipped";
+    const v = await this.prisma.trackMediaVersion.findFirst({
+      where: { id: mediaVersionId, processingState: ProcessingState.READY as any, track: { deletedAt: null } },
+      select: { id: true, trackId: true, originalObjectKey: true, originalFilename: true, mimeType: true, sha256Hash: true },
+    });
+    if (!v) return "gone";
+    const buffer = await this.download(v.originalObjectKey);
+    return this.checker.checkOnce({
+      trackId: v.trackId,
+      mediaVersionId: v.id,
+      sha256Hash: v.sha256Hash || crypto.createHash("sha256").update(buffer).digest("hex"),
+      buffer,
+      filename: v.originalFilename || "song",
+      mimeType: v.mimeType,
+    });
+  }
+
   private async switchedOn(): Promise<boolean> {
     const row = await this.prisma.platformConfiguration.findUnique({
       where: { id: PLATFORM_CONFIG_ID },
@@ -179,7 +198,8 @@ export class AiMusicBackCheck {
         where: {
           isCurrent: true,
           processingState: ProcessingState.READY as any,
-          track: { deletedAt: null },
+          // Files sent without an account count once they've been in a queue
+          track: { deletedAt: null, OR: [{ user: { isGuest: false } }, { submissions: { some: {} } }] },
           ...(this.cursor ? { createdAt: { lt: this.cursor } } : {}),
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],

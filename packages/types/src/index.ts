@@ -245,6 +245,7 @@ export enum MediaJobName {
   ANALYZE_LOUDNESS = "ANALYZE_LOUDNESS",
   DETECT_SILENCE = "DETECT_SILENCE",
   MALWARE_SCAN = "MALWARE_SCAN",
+  CHECK_SENT_SONG = "CHECK_SENT_SONG",
 }
 
 export interface ExtractAudioMetadataPayload {
@@ -253,6 +254,12 @@ export interface ExtractAudioMetadataPayload {
   ownerUserId: string;
   objectKey: string;
   correlationId?: string;
+}
+
+/** A song file sent without an account, once it's really in a queue */
+export interface CheckSentSongPayload {
+  trackId: string;
+  mediaVersionId: string;
 }
 
 export interface ProcessArtworkPayload {
@@ -1209,6 +1216,8 @@ export interface HostStationSettings {
   queueRules: QueueRules;
   /** People can send a free-line song link without an account (off by default) */
   guestSubmissions: boolean;
+  /** People without an account can send song files too, not only links */
+  guestFiles: boolean;
   /** Most songs waiting at once, per line (null = no cap) */
   queueCaps: QueueCaps;
 }
@@ -2907,6 +2916,8 @@ export interface GuestSubmitStatus {
   enabled: boolean;
   /** …and the free line is open right now */
   open: boolean;
+  /** …and the host takes song files from them too, not only links */
+  files?: boolean;
 }
 
 /** What the guest form sends */
@@ -2926,7 +2937,28 @@ export interface GuestSubmitRequest {
 export interface GuestSubmitResult {
   success: boolean;
   songName: string;
+  /** Its place among the waiting songs; null when the host keeps the queue private */
+  place?: number | null;
 }
+
+/** What the guest form sends first when the song is a file */
+export interface GuestFileRequest extends Omit<GuestSubmitRequest, "url"> {
+  originalFilename: string;
+  mimeType: string;
+  fileSize: number;
+  /** The file's SHA-256, when the browser can work it out */
+  sha256?: string;
+}
+
+export interface GuestFileStart {
+  /** Proves the next steps come from whoever started this upload */
+  ticket: string;
+  /** Where the file goes; null when this guest sent the same file before, so it's already here */
+  uploadUrl: string | null;
+}
+
+/** CHECKING: the file is here and being read; ask again in a moment */
+export type GuestFileResult = { state: "CHECKING" } | ({ state: "SENT" } & GuestSubmitResult);
 
 // ---------------------------------------------------------------- pass the queue
 

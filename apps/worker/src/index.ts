@@ -122,6 +122,12 @@ try {
         return result;
       }
 
+      if (job.name === MediaJobName.CHECK_SENT_SONG) {
+        const outcome = await aiMusicBackCheck.checkVersion((job.data as any)?.mediaVersionId);
+        logger.info(`AI music check for a sent guest file: ${outcome}`);
+        return { outcome };
+      }
+
       if (job.name === MediaJobName.DELETE_MEDIA_OBJECTS) {
         return await mediaDeletionProcessor.processDeleteMediaObjects(
           job as any,

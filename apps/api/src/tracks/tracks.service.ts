@@ -43,6 +43,16 @@ const ALLOWED_AUDIO_MIME_TYPES = new Set([
   "audio/webm",
 ]);
 
+/** Tighter rules for an upload, when it isn't a signed-in person's own library */
+export interface UploadLimits {
+  maxMb: number;
+  /** How long the upload link works */
+  expiresInSeconds: number;
+  /** The link only takes a file of exactly the size that was announced */
+  exactSize: boolean;
+}
+const LIBRARY_LIMITS: UploadLimits = { maxMb: AUDIO_LIMIT_MB, expiresInSeconds: 3600, exactSize: false };
+
 @Injectable()
 export class TracksService {
   constructor(
@@ -77,13 +87,8 @@ export class TracksService {
     return identity.id;
   }
 
-  /** Audio files: 75 MB */
-  private uploadLimitBytes(): number {
-    return AUDIO_LIMIT_MB * 1024 * 1024;
-  }
-
-  private audioTooLarge(): string {
-    return `Audio files must be ${Math.round(this.uploadLimitBytes() / (1024 * 1024))} MB or smaller`;
+  private audioTooLarge(limits: UploadLimits): string {
+    return `Audio files must be ${limits.maxMb} MB or smaller`;
   }
 
   /**
@@ -102,9 +107,9 @@ export class TracksService {
     }
   }
 
-  async createUploadUrl(userId: string, dto: CreateTrackUploadUrlDto) {
-    if (dto.fileSize > this.uploadLimitBytes()) {
-      throw new BadRequestException(this.audioTooLarge());
+  async createUploadUrl(userId: string, dto: CreateTrackUploadUrlDto, limits: UploadLimits = LIBRARY_LIMITS) {
+    if (dto.fileSize > limits.maxMb * 1024 * 1024) {
+      throw new BadRequestException(this.audioTooLarge(limits));
     }
     if (!ALLOWED_AUDIO_MIME_TYPES.has(dto.mimeType.toLowerCase())) {
       throw new BadRequestException(
@@ -133,7 +138,8 @@ export class TracksService {
       "tracks/audio",
       dto.originalFilename,
       dto.mimeType,
-      3600,
+      limits.expiresInSeconds,
+      limits.exactSize ? dto.fileSize : undefined,
     );
 
     const intent = await this.intentRepo.create({
@@ -144,7 +150,7 @@ export class TracksService {
       mimeType: dto.mimeType,
       originalFilename: dto.originalFilename,
       fileSize: dto.fileSize,
-      expiresInSeconds: 3600,
+      expiresInSeconds: limits.expiresInSeconds,
     });
 
     return {
@@ -188,6 +194,7 @@ export class TracksService {
     userId: string,
     trackId: string,
     uploadIntentId: string,
+    limits: UploadLimits = LIBRARY_LIMITS,
   ) {
     const intent = await this.intentRepo.findById(uploadIntentId);
 
@@ -218,11 +225,11 @@ export class TracksService {
     // (this is the song itself: the audio limit applies, not the artwork one)
     const head = await this.storageService.headObject(intent.objectKey);
     const exists = Boolean(head);
-    if (head && head.contentLength > this.uploadLimitBytes()) {
+    if (head && head.contentLength > limits.maxMb * 1024 * 1024) {
       await this.storageService.deleteObject(intent.objectKey).catch(() => undefined);
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);
       await this.trackRepo.update(trackId, { processingState: ProcessingState.FAILED });
-      throw new BadRequestException(this.audioTooLarge());
+      throw new BadRequestException(this.audioTooLarge(limits));
     }
     if (!exists) {
       await this.intentRepo.updateStatus(intent.id, UploadIntentStatus.FAILED);
@@ -267,6 +274,41 @@ export class TracksService {
     });
 
     return { success: true };
+  }
+
+  /** One of this person's songs whose file is exactly this one, if any */
+  async findSameFile(userId: string, sha256: string): Promise<string | null> {
+    return (await this.mediaRepo.findLiveDuplicate(userId, sha256.toLowerCase()))?.trackId ?? null;
+  }
+
+  /** Files one of this person's songs under another name and artist; songs already in a queue keep theirs */
+  async rename(userId: string, trackId: string, songName: string, artistName: string) {
+    const artistIdentityId = await this.getOrCreateArtistIdentity(userId, artistName.trim());
+    await this.trackRepo.update(trackId, { songName: songName.trim(), artistIdentityId });
+  }
+
+  /** A song file from someone without an account is in a queue now: run the checks that waited for that */
+  async checkSentSong(trackId: string, mediaVersionId: string) {
+    await this.mediaProcessingQueue.enqueueCheckSentSong({ trackId, mediaVersionId });
+  }
+
+  /**
+   * Throws away an uploaded song that was never sent anywhere, its file
+   * included. Does nothing to a song that is or was in a queue.
+   */
+  async discardUnsent(trackId: string): Promise<boolean> {
+    const track = await this.prisma.track.findFirst({
+      where: { id: trackId, submissions: { none: {} } },
+      select: { id: true, uploadIntents: { select: { objectKey: true } } },
+    });
+    if (!track) return false;
+    for (const key of new Set(track.uploadIntents.map((i) => i.objectKey))) await this.storageService.deleteObject(key);
+    await this.prisma.$transaction([
+      this.prisma.track.update({ where: { id: trackId }, data: { deletedAt: new Date() } }),
+      this.prisma.trackMediaVersion.updateMany({ where: { trackId }, data: { storageStatus: "DELETED" } }),
+      this.prisma.uploadIntent.updateMany({ where: { trackId }, data: { status: "EXPIRED" } }),
+    ]);
+    return true;
   }
 
   private mapTrackResponse(track: any) {

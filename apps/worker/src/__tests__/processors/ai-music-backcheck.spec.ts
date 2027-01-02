@@ -112,4 +112,19 @@ describe("AiMusicBackCheck", () => {
     expect(checker.checkOnce).not.toHaveBeenCalled();
     expect(checker.recordFailure).toHaveBeenCalledTimes(1);
   });
+
+  it("leaves out guests' files that were never sent, and checks a sent one even while the switch is off", async () => {
+    await make().tick();
+    expect(prisma.trackMediaVersion.findMany.mock.calls[0]![0].where.track.OR).toEqual([
+      { user: { isGuest: false } },
+      { submissions: { some: {} } },
+    ]);
+    checker.checkOnce.mockClear();
+    prisma.platformConfiguration.findUnique.mockResolvedValue({ featureFlags: "{}" });
+    prisma.trackMediaVersion.findFirst = vi.fn().mockResolvedValue(version("g1", "2026-12-03"));
+    expect(await make().checkVersion("g1")).toBe("checked");
+    expect(checker.checkOnce.mock.calls[0]![0]).toMatchObject({ mediaVersionId: "g1", sha256Hash: "hash-g1" });
+    prisma.trackMediaVersion.findFirst.mockResolvedValue(null);
+    expect(await make().checkVersion("gone")).toBe("gone");
+  });
 });

@@ -60,7 +60,7 @@ export class AudioMetadataProcessor {
       //    parse correctly (forcing "audio/mpeg" made them all fail).
       const media = await this.prisma.trackMediaVersion.findUnique({
         where: { id: mediaVersionId },
-        select: { mimeType: true, originalFilename: true },
+        select: { mimeType: true, originalFilename: true, track: { select: { user: { select: { isGuest: true } } } } },
       });
       const metadata = await mm.parseBuffer(
         buffer,
@@ -130,7 +130,9 @@ export class AudioMetadataProcessor {
       // AI music check for hosts: once per file, after the song is already
       // usable. It runs in the background so a slow, down or rate-limited
       // Modulate never holds up or fails this upload or the ones behind it.
-      if (state === ProcessingState.READY && this.aiMusicChecker) {
+      // A file sent without an account waits until it's really in a queue
+      // (CHECK_SENT_SONG), so files nobody sends don't use up checks.
+      if (state === ProcessingState.READY && this.aiMusicChecker && !media?.track?.user?.isGuest) {
         this.startAiMusicCheck({
           trackId,
           mediaVersionId,
