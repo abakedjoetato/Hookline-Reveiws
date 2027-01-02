@@ -87,7 +87,7 @@ export function FollowButton({ hostname, hostName, isOwnStation }: { hostname: s
         </label>
       )}
       {following && !status?.emailAlerts && (
-        <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+        <p className="flex items-center gap-1.5 text-xs text-zinc-500">
           <BellRing className="h-3 w-3" aria-hidden /> You&apos;ll see an alert in the bell when they go live.
         </p>
       )}

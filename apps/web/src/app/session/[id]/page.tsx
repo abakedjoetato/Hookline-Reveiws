@@ -146,11 +146,11 @@ export default function PublicSessionPage() {
         {/* Real-time Socket Indicator */}
         <div className="flex items-center gap-2">
           {isConnected ? (
-            <Badge variant="success" className="gap-1 text-[11px]">
+            <Badge variant="success" className="gap-1 text-xs">
               <Wifi className="h-3 w-3" /> Live Synced
             </Badge>
           ) : (
-            <Badge variant="warning" className="gap-1 text-[11px]">
+            <Badge variant="warning" className="gap-1 text-xs">
               <WifiOff className="h-3 w-3" /> Reconnecting...
             </Badge>
           )}

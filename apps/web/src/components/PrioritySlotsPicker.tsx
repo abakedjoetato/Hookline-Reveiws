@@ -174,7 +174,7 @@ export function PrioritySlotsPicker({
             key={i}
             className={`rounded-lg border p-3 space-y-2 ${undecided.includes(i + 2) ? "border-amber-500/50 bg-amber-500/5" : "border-zinc-800 bg-zinc-950/40"}`}
           >
-            <legend className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Song {i + 2}</legend>
+            <legend className="px-1 text-xs font-bold uppercase tracking-wider text-zinc-400">Song {i + 2}</legend>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="radiogroup" aria-label={`Song ${i + 2}`}>
               {KINDS.map((k) => {
                 const active = slot.kind === k.id;
@@ -198,7 +198,7 @@ export function PrioritySlotsPicker({
                               : { kind: "empty" },
                       )
                     }
-                    className={`flex items-center justify-center gap-1.5 h-9 rounded-md border px-2 text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+                    className={`flex items-center justify-center gap-1.5 h-9 rounded-md border px-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
                       active ? "border-violet-500 bg-violet-500/15 text-violet-100" : "border-zinc-800 text-zinc-400 hover:text-zinc-200"
                     }`}
                   >
@@ -209,11 +209,11 @@ export function PrioritySlotsPicker({
             </div>
 
             {slot.kind === "unset" && (
-              <p className="text-[11px] text-amber-300">Choose what song {i + 2} is, or pick &ldquo;No song&rdquo;.</p>
+              <p className="text-xs text-amber-300">Choose what song {i + 2} is, or pick &ldquo;No song&rdquo;.</p>
             )}
 
             {slot.kind === "own" && checkingSlot === i && (
-              <p className="flex items-center gap-1.5 text-[11px] text-zinc-300">
+              <p className="flex items-center gap-1.5 text-xs text-zinc-300">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking your new song…
               </p>
             )}
@@ -243,24 +243,24 @@ export function PrioritySlotsPicker({
                   setUploadError(null);
                   setUploadingSlot(i);
                 }}
-                className="flex shrink-0 items-center gap-1.5 h-9 rounded-md border border-zinc-700 px-3 text-[11px] font-semibold text-zinc-200 hover:border-violet-500"
+                className="flex shrink-0 items-center gap-1.5 h-9 rounded-md border border-zinc-700 px-3 text-xs font-semibold text-zinc-200 hover:border-violet-500"
               >
                 <Upload className="h-3.5 w-3.5" /> Upload new
               </button>
               </div>
             )}
             {slot.kind === "own" && uploadError && checkingSlot === null && uploadingSlot === null && !slot.trackId && (
-              <p className="text-[11px] text-red-300">{uploadError}</p>
+              <p className="text-xs text-red-300">{uploadError}</p>
             )}
             {slot.kind === "own" && ownFull && !slot.trackId && (
-              <p className="text-[11px] text-amber-300">This host doesn&apos;t let you add more of your own songs right now.</p>
+              <p className="text-xs text-amber-300">This host doesn&apos;t let you add more of your own songs right now.</p>
             )}
 
             {slot.kind === "queue" &&
               (queue === null ? (
-                <p className="text-[11px] text-zinc-500">Loading the queue…</p>
+                <p className="text-xs text-zinc-500">Loading the queue…</p>
               ) : queue.length === 0 ? (
-                <p className="text-[11px] text-zinc-400">No one else&apos;s songs are waiting in this host&apos;s queue right now (or they keep it private).</p>
+                <p className="text-xs text-zinc-400">No one else&apos;s songs are waiting in this host&apos;s queue right now (or they keep it private).</p>
               ) : (
                 <>
                   <select
@@ -278,25 +278,25 @@ export function PrioritySlotsPicker({
                     ))}
                   </select>
                   {chosen && chosen.priorityRank >= tierRank && (
-                    <p className="flex items-start gap-1.5 text-[11px] text-amber-300">
+                    <p className="flex items-start gap-1.5 text-xs text-amber-300">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
                       This song is already in {chosen.tierName ?? "a priority tier"}, the same as or higher than {tierName}, so it
                       won&apos;t move up.
                     </p>
                   )}
                   {chosen && chosen.priorityRank < tierRank && (
-                    <p className="text-[11px] text-zinc-400">This song moves up to {tierName} once you&apos;ve paid.</p>
+                    <p className="text-xs text-zinc-400">This song moves up to {tierName} once you&apos;ve paid.</p>
                   )}
                 </>
               ))}
 
             {slot.kind === "random" && (
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 When you pay, a random song waiting in the free line moves up to {tierName}
                 {queue ? ` (${freeWaiting} waiting now)` : ""}. If the free line is empty by then, this slot goes unused.
               </p>
             )}
-            {slot.kind === "empty" && <p className="text-[11px] text-zinc-500">No song here. This slot won&apos;t be used.</p>}
+            {slot.kind === "empty" && <p className="text-xs text-zinc-500">No song here. This slot won&apos;t be used.</p>}
           </fieldset>
         );
       })}

@@ -46,7 +46,7 @@ export function LiveDropdown() {
         </span>
         <span className="font-bold">LIVE</span>
         {liveCount > 0 && (
-          <span className="bg-red-500/30 text-red-200 text-[11px] font-mono px-1.5 py-0.2 rounded-full font-bold">
+          <span className="bg-red-500/30 text-red-200 text-xs font-mono px-1.5 py-0.2 rounded-full font-bold">
             {liveCount}
           </span>
         )}
@@ -72,7 +72,7 @@ export function LiveDropdown() {
             <Link
               href="/hosts"
               onClick={() => setIsOpen(false)}
-              className="text-[11px] font-medium text-violet-400 hover:text-violet-300 flex items-center gap-1 transition-colors"
+              className="text-xs font-medium text-violet-400 hover:text-violet-300 flex items-center gap-1 transition-colors"
             >
               View all
               <ExternalLink className="h-3 w-3" />
@@ -90,7 +90,7 @@ export function LiveDropdown() {
                 <p className="text-xs font-medium text-zinc-400">
                   No active host streams right now
                 </p>
-                <p className="text-[11px] text-zinc-500 mt-1">
+                <p className="text-xs text-zinc-500 mt-1">
                   Hosts broadcast regularly. Explore stations to see past streams.
                 </p>
               </div>
@@ -110,18 +110,18 @@ export function LiveDropdown() {
                         <span className="font-semibold text-xs text-zinc-200 group-hover:text-violet-400 transition-colors truncate">
                           {session.stationName}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-zinc-800 text-zinc-400 uppercase tracking-wider">
+                        <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-zinc-800 text-zinc-400 uppercase tracking-wider">
                           {session.primaryStreamingPlatform}
                         </span>
                         {session.trusted && <TopHostPlaque size="xs" />}
                       </div>
-                      <p className="text-[11px] text-zinc-400 truncate mt-0.5 font-normal">
+                      <p className="text-xs text-zinc-400 truncate mt-0.5 font-normal">
                         {session.liveTitle}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-zinc-800/40 text-[11px]">
+                  <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-zinc-800/40 text-xs">
                     <span className="text-zinc-500 font-medium flex items-center gap-1 min-w-0 truncate">
                       Host: <span className="text-zinc-400 truncate">{session.hostName}</span>
                     </span>

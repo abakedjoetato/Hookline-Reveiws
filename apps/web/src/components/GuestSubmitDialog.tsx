@@ -210,7 +210,7 @@ export function GuestSubmitDialog({
               </button>
             </div>
           </div>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-xs text-zinc-400">
             Your email is only used to keep your songs together so the host's limits work. It isn't shown to anyone.
             By sending, you agree to the{" "}
             <Link href="/terms" className="underline">

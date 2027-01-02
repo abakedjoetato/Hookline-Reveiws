@@ -144,7 +144,7 @@ export function LiveChat({
           <button
             type="button"
             onClick={clearAll}
-            className="h-7 rounded-md px-2 text-[11px] font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+            className="h-7 rounded-md px-2 text-xs font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
           >
             Clear
           </button>
@@ -154,7 +154,7 @@ export function LiveChat({
             type="button"
             onClick={() => window.open(`/chat/${slug}`, `thequeue-chat-${slug}`, "popup,width=400,height=680")}
             title="Open the chat in its own window"
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-700 px-2 text-[11px] font-semibold text-zinc-300 hover:bg-zinc-800"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-700 px-2 text-xs font-semibold text-zinc-300 hover:bg-zinc-800"
           >
             <ExternalLink className="h-3 w-3" /> Pop out
           </button>
@@ -263,7 +263,7 @@ function Avatar({ m }: { m: LiveChatMessage }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt="" className="mt-0.5 h-6 w-6 shrink-0 rounded-full object-cover" />
   ) : (
-    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-700 text-[11px] font-bold text-white">
+    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-700 text-xs font-bold text-white">
       {m.name.slice(0, 1).toUpperCase()}
     </span>
   );

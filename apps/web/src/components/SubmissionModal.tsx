@@ -772,7 +772,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   </div>
 
                   {artistError && (
-                    <div className="p-2 rounded bg-red-950/50 border border-red-800 text-[11px] text-red-300 flex items-center gap-1.5">
+                    <div className="p-2 rounded bg-red-950/50 border border-red-800 text-xs text-red-300 flex items-center gap-1.5">
                       <AlertCircle className="h-3 w-3 shrink-0" />
                       <span>{artistError}</span>
                     </div>
@@ -840,7 +840,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                       <span className="text-xs font-bold text-zinc-200">
                         No Artist
                       </span>
-                      <p className="text-[11px] text-zinc-500">
+                      <p className="text-xs text-zinc-500">
                         Track will be submitted under song name with no artist persona attached
                       </p>
                     </div>
@@ -874,13 +874,13 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                               {identity.artistName}
                             </span>
                             {identity.isDefault && (
-                              <span className="text-[11px] px-1.5 py-0.2 rounded bg-violet-500/20 text-violet-300 font-semibold border border-violet-500/30">
+                              <span className="text-xs px-1.5 py-0.2 rounded bg-violet-500/20 text-violet-300 font-semibold border border-violet-500/30">
                                 Default
                               </span>
                             )}
                           </div>
                           {identity.biography && (
-                            <p className="text-[11px] text-zinc-400 truncate max-w-xs">
+                            <p className="text-xs text-zinc-400 truncate max-w-xs">
                               {identity.biography}
                             </p>
                           )}
@@ -922,7 +922,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                 placeholder="e.g. First single from my EP. Listen for the drop at 1:20!"
                 className="w-full rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none"
               />
-              <p className="flex justify-between text-[11px] text-zinc-500">
+              <p className="flex justify-between text-xs text-zinc-500">
                 <span>Only the host sees this, under your song while it plays.</span>
                 <span className="tabular-nums">
                   {noteToHost.length}/{NOTE_MAX}
@@ -982,7 +982,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                     {slotsUsed} of {tierSongs}
                   </span>
                 </div>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-xs text-zinc-400">
                   Song 1 is <b className="text-zinc-200">{selectedTrack?.songName}</b>.
                 </p>
                 <PrioritySlotsPicker
@@ -996,12 +996,12 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   onChange={setSlotPick}
                   onTrackReady={(t) => setTracks((list) => (list.some((x) => x.id === t.id) ? list : [t, ...list]))}
                 />
-                <p className="text-[11px] text-zinc-500">The artist you chose above is used for your own songs.</p>
+                <p className="text-xs text-zinc-500">The artist you chose above is used for your own songs.</p>
               </div>
             )}
 
             {/* Submission Legal & Rights Notice */}
-            <div className="p-3 rounded-lg bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+            <div className="p-3 rounded-lg bg-zinc-950/60 border border-zinc-800 text-xs text-zinc-400 space-y-1">
               <p className="leading-relaxed">
                 By submitting, you represent that you own all master & publishing rights to this track and grant the broadcaster a limited live review license under our{" "}
                 <Link href="/terms" target="_blank" className="text-violet-400 hover:underline">
@@ -1109,14 +1109,14 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                         placeholder="e.g. First single from my EP. Listen for the drop at 1:20!"
                         className="w-full rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none"
                       />
-                      <p className="flex justify-between text-[11px] text-zinc-500">
+                      <p className="flex justify-between text-xs text-zinc-500">
                         <span>Only the host sees this, under your song while it plays.</span>
                         <span className="tabular-nums">
                           {noteToHost.length}/{NOTE_MAX}
                         </span>
                       </p>
                     </div>
-                    <p className="text-[11px] leading-relaxed text-zinc-500">
+                    <p className="text-xs leading-relaxed text-zinc-500">
                       By submitting, you represent that you own all master & publishing rights to this track and grant the
                       broadcaster a limited live review license under our{" "}
                       <Link href="/terms" target="_blank" className="text-violet-400 hover:underline">
@@ -1234,7 +1234,7 @@ function HostInfo({ liveTitle, moreInfo }: { liveTitle?: string | null; moreInfo
       )}
       {moreInfo && (
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-300">From the host</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-violet-300">From the host</p>
           <p className={`mt-1 whitespace-pre-line text-xs leading-relaxed text-zinc-300 ${open ? "" : "line-clamp-4"}`}>
             {moreInfo}
           </p>
@@ -1242,7 +1242,7 @@ function HostInfo({ liveTitle, moreInfo }: { liveTitle?: string | null; moreInfo
             <button
               type="button"
               onClick={() => setOpen((o) => !o)}
-              className="mt-1 text-[11px] font-semibold text-violet-300 hover:text-violet-200"
+              className="mt-1 text-xs font-semibold text-violet-300 hover:text-violet-200"
             >
               {open ? "Show less" : "Read all"}
             </button>

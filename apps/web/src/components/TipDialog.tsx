@@ -161,7 +161,7 @@ export function TipDialog({ open, onClose, hostname, stationName, hostName }: Ti
               placeholder="Love the stream! Keep it up."
               className="mt-1.5 w-full rounded-lg bg-zinc-900 border border-zinc-800 p-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-rose-500 resize-none"
             />
-            <p className="text-right text-[11px] text-zinc-500 tabular-nums">
+            <p className="text-right text-xs text-zinc-500 tabular-nums">
               {note.length}/{MAX_NOTE}
             </p>
           </div>
@@ -193,7 +193,7 @@ export function TipDialog({ open, onClose, hostname, stationName, hostName }: Ti
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Heart className="h-4 w-4 fill-current" />}
             {valid ? `Tip $${(amount / 100).toFixed(2)}` : "Tip"}
           </button>
-          <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+          <p className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
             <Lock className="h-3 w-3" /> You'll pay on Stripe's secure checkout page.
           </p>
         </form>

@@ -322,7 +322,7 @@ export default function StationVanityPage() {
 
           <div className="absolute left-4 top-4 sm:left-6 sm:top-6 flex items-center gap-2 flex-wrap">
             {isLive ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-live px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white glow-live">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-live px-3 py-1 text-xs font-black uppercase tracking-wider text-white glow-live">
                 <span className="relative flex h-1.5 w-1.5">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
@@ -330,11 +330,11 @@ export default function StationVanityPage() {
                 Live on {platform}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400 backdrop-blur">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950/70 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-400 backdrop-blur">
                 <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" /> Offline
               </span>
             )}
-            <span className="rounded-full bg-zinc-950/70 px-2.5 py-1 text-[11px] font-mono text-zinc-300 backdrop-blur">
+            <span className="rounded-full bg-zinc-950/70 px-2.5 py-1 text-xs font-mono text-zinc-300 backdrop-blur">
               /{station.slug}
             </span>
             {isLive && (songWars?.enabled || songWars?.game?.status === "ACTIVE") && <SongWarsChip />}
@@ -570,7 +570,7 @@ export default function StationVanityPage() {
             <div className="rounded-2xl border glass p-3 text-center">
               <Users className="mx-auto h-4 w-4 text-violet-300" />
               <p className="mt-1 font-display text-xl font-bold tabular-nums text-zinc-50">{station.queueCount ?? 0}</p>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">In queue</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">In queue</p>
             </div>
             <div className="rounded-2xl border glass p-3 text-center">
               <Clock className="mx-auto h-4 w-4 text-violet-300" />
@@ -578,7 +578,7 @@ export default function StationVanityPage() {
                 {Math.floor(station.maxTrackDurationSeconds / 60)}m
                 {station.maxTrackDurationSeconds % 60 ? ` ${station.maxTrackDurationSeconds % 60}s` : ""}
               </p>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Max length</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Max length</p>
             </div>
             <div className="rounded-2xl border glass p-3 text-center">
               <ShieldCheck className="mx-auto h-4 w-4 text-violet-300" />
@@ -589,14 +589,14 @@ export default function StationVanityPage() {
               >
                 {station.explicitContentAllowed ? "Explicit OK" : "Clean only"}
               </p>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Content</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Content</p>
             </div>
           </div>
 
           <Card className="p-5 space-y-4">
             {isLive && liveSession?.liveTitle && (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">On stream now</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">On stream now</p>
                 <p className="mt-1 text-sm text-zinc-100">{liveSession.liveTitle}</p>
               </div>
             )}
@@ -606,7 +606,7 @@ export default function StationVanityPage() {
             <ScheduleCard schedule={station.schedule ?? []} isLive={isLive} />
             {station.acceptedContentRules && (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">More information</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">More information</p>
                 <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-zinc-300">
                   {station.acceptedContentRules}
                 </p>

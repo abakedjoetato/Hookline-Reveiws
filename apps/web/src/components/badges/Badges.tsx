@@ -85,7 +85,7 @@ export function BadgeTile({ badge }: { badge: Badge }) {
         <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-zinc-300 leading-tight">{badge.label}</span>
       </button>
       {open && (
-        <span className="mt-1 max-w-[12rem] text-[11px] leading-snug text-zinc-400">
+        <span className="mt-1 max-w-[12rem] text-xs leading-snug text-zinc-400">
           {badge.description} · <span className={t.text}>{t.name}</span>
         </span>
       )}
@@ -123,7 +123,7 @@ export function TopHostPlaque({ size = "sm", className = "" }: { size?: "xs" | "
     <span
       title="Trusted host"
       className={`inline-flex items-center gap-1 rounded-md border border-amber-300/70 bg-gradient-to-b from-amber-300 to-amber-500 font-black uppercase tracking-wider text-amber-950 shadow-[0_0_12px_rgba(251,191,36,0.35)] ${
-        size === "xs" ? "px-1.5 py-px text-[11px]" : "px-2 py-0.5 text-[11px]"
+        size === "xs" ? "px-1.5 py-px text-xs" : "px-2 py-0.5 text-xs"
       } ${className}`}
     >
       <Crown className={size === "xs" ? "h-2.5 w-2.5" : "h-3 w-3"} aria-hidden />
@@ -146,7 +146,7 @@ export function StarsDisplay({
   showCount?: boolean;
 }) {
   if (!rating || rating.average === null) {
-    return <span className="text-[11px] text-zinc-500">No ratings yet</span>;
+    return <span className="text-xs text-zinc-500">No ratings yet</span>;
   }
   const px = size === "xs" ? "h-3 w-3" : "h-3.5 w-3.5";
   const halves = Math.round(rating.average * 2);
@@ -166,10 +166,10 @@ export function StarsDisplay({
           );
         })}
       </span>
-      <span className={`font-semibold text-zinc-200 tabular-nums ${size === "xs" ? "text-[11px]" : "text-xs"}`}>
+      <span className={`font-semibold text-zinc-200 tabular-nums ${size === "xs" ? "text-xs" : "text-xs"}`}>
         {rating.average.toFixed(1)}
       </span>
-      {showCount && <span className="text-[11px] text-zinc-500 tabular-nums">({rating.count})</span>}
+      {showCount && <span className="text-xs text-zinc-500 tabular-nums">({rating.count})</span>}
       <span className="sr-only">
         {rating.average} out of 5 stars from {rating.count} ratings
       </span>

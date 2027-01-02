@@ -151,3 +151,12 @@ export function fromNow(iso: string, now = Date.now()) {
   const days = Math.round(hrs / 24);
   return `in ${days} day${days === 1 ? "" : "s"}`;
 }
+
+/** "Fri 8:00 PM", in the viewer's chosen time zone */
+export function showTime(iso: string, timeZone: string): string {
+  const d = new Date(iso);
+  const sameDay =
+    d.toLocaleDateString("en-CA", { timeZone }) === new Date().toLocaleDateString("en-CA", { timeZone });
+  const time = d.toLocaleTimeString(undefined, { timeZone, hour: "numeric", minute: "2-digit" });
+  return sameDay ? `today ${time}` : `${d.toLocaleDateString(undefined, { timeZone, weekday: "short" })} ${time}`;
+}

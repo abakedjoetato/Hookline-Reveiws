@@ -34,7 +34,7 @@ export function TimeZonePicker({ className = "" }: { className?: string }) {
             setOpen(false);
           }}
           onBlur={() => setOpen(false)}
-          className="h-7 max-w-[13rem] rounded-md border border-zinc-700 bg-zinc-950 px-1.5 text-[11px] text-zinc-100"
+          className="h-7 max-w-[13rem] rounded-md border border-zinc-700 bg-zinc-950 px-1.5 text-xs text-zinc-100"
         >
           {device && (
             <option value={device}>My device ({pretty(device)})</option>
@@ -53,7 +53,7 @@ export function TimeZonePicker({ className = "" }: { className?: string }) {
       type="button"
       onClick={() => setOpen(true)}
       title={`Times are shown in ${pretty(zone)}. Tap to change.`}
-      className={`inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-200 ${className}`}
+      className={`inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-200 ${className}`}
     >
       <Globe2 className="h-3 w-3" />
       Your time ({zoneShortName(zone)}){" "}

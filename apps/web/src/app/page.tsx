@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Card, Button } from "@platform/ui";
-import { Music, Radio, ArrowRight } from "lucide-react";
+import { Radio, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { api } from "../lib/api";
 import { useShared, SHARED_KEYS } from "../lib/shared-data";
@@ -58,33 +58,33 @@ export default function HomePage() {
             </span>
           </h1>
 
-          <p className="text-sm sm:text-lg text-zinc-300 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-            Add your tracks once, by upload or by link, then submit them to streamers on Twitch, YouTube, Kick and TikTok. Join their stream to hear your song played and reviewed live.
+          <p className="text-base sm:text-lg text-zinc-300 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+            Send a song to streamers on Twitch, YouTube, Kick and TikTok, watch it move up the line, and hear it played and reviewed live.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 max-w-md mx-auto sm:max-w-none lg:mx-0">
             <Link href="/hosts" className="w-full sm:w-auto">
               <Button variant="primary" size="lg" className="w-full sm:w-auto gap-2">
-                <Radio className="h-4 w-4" /> Browse Live Stations
+                <Radio className="h-4 w-4" /> See who's live
               </Button>
             </Link>
-            <Link href="/library" className="w-full sm:w-auto">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto gap-2">
-                <Music className="h-4 w-4" /> Manage Music Library
+            <a href="#how-it-works" className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto">
+                How it works
               </Button>
-            </Link>
+            </a>
           </div>
 
           {/* Quick numbers */}
           <dl className="flex justify-center lg:justify-start gap-8 pt-2">
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Live now</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Live now</dt>
               <dd className="font-display text-3xl font-bold tabular-nums text-zinc-50">
                 {isLoading ? "–" : liveSessions.length}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Songs in line</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Songs in line</dt>
               <dd className="font-display text-3xl font-bold tabular-nums text-zinc-50">
                 {isLoading ? "–" : songsWaiting}
               </dd>
@@ -168,7 +168,7 @@ export default function HomePage() {
       </section>
 
       {/* How it works: one line, three stops */}
-      <section className="space-y-8">
+      <section id="how-it-works" className="scroll-mt-28 space-y-8">
         <SectionHeading
           title="From your library to their stream"
           subtitle="The music plays on the host's own live stream. Here you send it in and watch your place."

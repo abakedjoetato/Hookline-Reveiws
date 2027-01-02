@@ -504,7 +504,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
             MP3, WAV, FLAC, AAC, M4A or OGG, up to 75 MB
           </p>
           {isIOS && (
-            <p className="mt-3 max-w-xs text-center text-[11px] leading-snug text-violet-200/80">
+            <p className="mt-3 max-w-xs text-center text-xs leading-snug text-violet-200/80">
               Tip: tap <span className="font-semibold">Browse</span> at the bottom of the picker to open the folder your songs are in,
               like <span className="font-semibold">Downloads</span>.
             </p>
@@ -588,7 +588,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
               <select
                 value={selectedIdentityId}
                 onChange={(e) => handleIdentityChange(e.target.value)}
-                className="text-[11px] bg-zinc-800 text-zinc-300 border border-zinc-700 rounded px-1.5 py-0.5 focus:outline-none focus:border-violet-500"
+                className="text-xs bg-zinc-800 text-zinc-300 border border-zinc-700 rounded px-1.5 py-0.5 focus:outline-none focus:border-violet-500"
               >
                 {artistIdentities.map((id) => (
                   <option key={id.id} value={id.id}>
@@ -718,7 +718,7 @@ export const TrackUploader: React.FC<TrackUploaderProps> = ({
               </button>
             )}
           </div>
-          <p className="text-[11px] text-zinc-500">{IMAGE_SIZE_HINT} Hosts see it while your track plays.</p>
+          <p className="text-xs text-zinc-500">{IMAGE_SIZE_HINT} Hosts see it while your track plays.</p>
         </div>
         <input
           ref={artworkInputRef}

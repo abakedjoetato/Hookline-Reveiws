@@ -153,7 +153,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
                     {style.icon}
                     <h4 className="text-sm sm:text-lg font-bold text-zinc-50 truncate">{item.songName}</h4>
                     {item.rank === 1 && (
-                      <span className="hidden sm:inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span className="hidden sm:inline-flex shrink-0 items-center gap-1 text-xs font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
                         <Flame className="h-3 w-3 fill-amber-400 text-amber-400" /> #1 Stream Track
                       </span>
                     )}
@@ -174,7 +174,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
                   <p className="font-display text-lg sm:text-2xl font-bold text-zinc-50 tabular-nums">
                     {item.qualifyingPlayCount}
                   </p>
-                  <p className="text-[11px] sm:text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                  <p className="text-xs sm:text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     {item.qualifyingPlayCount === 1 ? "Play" : "Plays"}
                   </p>
                 </div>
@@ -212,7 +212,7 @@ export const WeeklyTop3Card: React.FC<WeeklyTop3CardProps> = ({
       )}
 
       {/* Footer note */}
-      <div className="pt-2 flex items-center justify-between text-[11px] text-zinc-500 border-t border-zinc-800/60">
+      <div className="pt-2 flex items-center justify-between text-xs text-zinc-500 border-t border-zinc-800/60">
         <span>Plays across every host on TheQueue</span>
         <span>120s Continuous Play Rule Enforced</span>
       </div>

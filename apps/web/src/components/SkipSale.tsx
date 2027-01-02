@@ -10,7 +10,7 @@ import { formatLeft, saleLabel, usd, useSecondsLeft } from "@/lib/skip-sale";
 export function SaleTag({ endsAt }: { endsAt?: string }) {
   const left = useSecondsLeft(endsAt);
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-emerald-300">
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 px-2 py-0.5 text-xs font-black uppercase tracking-wider text-emerald-300">
       <BadgePercent className="h-3 w-3" /> Sale
       {endsAt && left > 0 && <span className="font-semibold normal-case tracking-normal tabular-nums">· {formatLeft(left)} left</span>}
     </span>
@@ -67,7 +67,7 @@ export function SkipSaleBanner({
             <BadgePercent className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-300">Skip sale</p>
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-300">Skip sale</p>
             <p className="font-display text-lg font-bold text-zinc-50">{saleLabel(sale.kind, sale.amount)} skipping the line</p>
           </div>
         </div>
