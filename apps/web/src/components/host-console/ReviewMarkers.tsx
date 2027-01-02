@@ -74,7 +74,8 @@ export function useReviewMarkers(songKey: string | null, autoMarks?: SoundCheckM
   const [dismissed, setDismissed] = React.useState<number[]>([]);
 
   React.useEffect(() => {
-    dropOtherSongs(songKey);
+    // Nothing loaded yet (the page just opened): the saved markers may be this song's
+    if (songKey) dropOtherSongs(songKey);
     setManual(readMarkers(songKey).sort((a, b) => a - b));
     setDismissed(readMarkers(songKey, DISMISSED_PREFIX));
   }, [songKey]);
@@ -153,7 +154,7 @@ function markerTitle(m: ReviewMarker, i: number) {
 }
 
 /**
- * Numbered pins above the seek bar. Each pin is a big enough target for a
+ * Numbered pins above the timeline. Each pin is a big enough target for a
  * thumb; tapping one jumps there.
  */
 export function MarkerPins({
@@ -196,7 +197,7 @@ export function MarkerPins({
   );
 }
 
-/** Thin lines over the seek bar itself. They don't catch taps, so dragging still works. */
+/** Thin lines over the timeline itself. They don't catch taps, so dragging still works. */
 export function MarkerLines({ markers, duration }: { markers: ReviewMarker[]; duration: number }) {
   if (!markers.length || !duration) return null;
   return (
@@ -207,7 +208,7 @@ export function MarkerLines({ markers, duration }: { markers: ReviewMarker[]; du
           style={{
             left: `${Math.min(100, Math.max(0, (m.at / duration) * 100))}%`,
           }}
-          className={`absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+          className={`absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full ${
             m.auto
               ? "bg-rose-300/90 shadow-[0_0_6px_var(--color-rose-400)]"
               : "bg-violet-200/90 shadow-[0_0_6px_var(--color-violet-400)]"
