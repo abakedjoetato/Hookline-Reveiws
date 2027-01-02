@@ -22,7 +22,7 @@ const SECTIONS: { title: string; terms: Term[] }[] = [
       { term: "Boost", meaning: "Paying to move a song that's already waiting into a priority tier. You can boost your own song or someone else's." },
       { term: "Skip", meaning: "A free move-up the host hands out. A random free-line song jumps into a priority tier." },
       { term: "Skip sale", meaning: "A host's short-time discount on priority tiers, shown as a countdown on the station page." },
-      { term: "Sending without an account", meaning: "When a host allows it, you can send a song link to the free line with just your name and email." },
+      { term: "Sending without an account", meaning: "When a host allows it, you can send a song link to the free line with just your name and email. Some hosts take song files this way too, up to 50 MB." },
     ],
   },
   {

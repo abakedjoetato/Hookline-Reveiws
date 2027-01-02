@@ -163,7 +163,7 @@ export default function StationVanityPage() {
     }
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
-  // Signed out: the host may take song links without an account (free line only)
+  // Signed out: the host may take songs without an account (free line only)
   const [guestOpen, setGuestOpen] = React.useState(false);
   const [guestStatus, setGuestStatus] = React.useState<GuestSubmitStatus | null>(null);
   const stationSlug = station?.slug ?? hostname;
@@ -737,6 +737,7 @@ export default function StationVanityPage() {
         <GuestSubmitDialog
           slug={stationSlug}
           stationName={station.stationName}
+          files={guestStatus?.files}
           isOpen={guestOpen}
           onClose={() => setGuestOpen(false)}
           onSent={() => fetchQueue()}

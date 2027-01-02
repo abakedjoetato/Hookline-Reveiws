@@ -506,6 +506,48 @@
   from { transform: scaleX(0); }
 }
 
+/* ── A file riding its line while it uploads ── */
+.qt-ride {
+  position: relative;
+  height: 1.75rem;
+  margin-right: 1.5rem;
+}
+.qt-ride::before,
+.qt-ride > i {
+  content: "";
+  position: absolute;
+  top: calc(50% - 2px);
+  left: 0;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-zinc-800);
+}
+.qt-ride > i {
+  background: var(--line);
+  box-shadow: 0 0 14px color-mix(in oklab, var(--line) 55%, transparent);
+  transform: scaleX(calc(var(--along) / 100));
+  transform-origin: left;
+  transition: transform 400ms ease-out;
+}
+.qt-ride > span {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(calc(var(--along) * 1%), 0, 0);
+  transition: transform 400ms ease-out;
+}
+.qt-ride > span::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.625rem);
+  left: 0;
+  height: 1.25rem;
+  width: 1.25rem;
+  border-radius: 9999px;
+  border: 4px solid var(--line);
+  background: var(--color-zinc-50);
+}
+
 /* ── Already played: the trail leaving the player ── */
 .qt-played-stop {
   --dot: 2.25rem;

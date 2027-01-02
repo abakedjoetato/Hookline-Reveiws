@@ -912,6 +912,8 @@ export const updateStationSchema = z.object({
     .optional(),
   // People can send a free-line song without an account
   guestSubmissions: z.boolean().optional(),
+  // …and song files, not only links
+  guestFiles: z.boolean().optional(),
   // Most songs waiting at once: free line and per tier (null / 0 = no cap)
   queueCaps: z
     .object({
@@ -1321,3 +1323,22 @@ export const guestSubmitSchema = z.object({
   website: z.string().max(200).optional(),
 });
 export type GuestSubmitInput = z.infer<typeof guestSubmitSchema>;
+
+/** Station setting: guests can send song files too ("true" turns it on; needs GUEST_SUBMIT_KEY on) */
+export const GUEST_FILES_KEY = "guestSubmit.files";
+
+/** Largest song file without an account, in MB (people with an account get more) */
+export const GUEST_FILE_LIMIT_MB = 50;
+
+export const guestFileSchema = guestSubmitSchema.omit({ url: true }).extend({
+  originalFilename: z.string().trim().min(1).max(255),
+  mimeType: z.string().trim().min(1).max(100),
+  fileSize: z.number().int().positive(),
+  sha256: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/)
+    .optional(),
+});
+export type GuestFileInput = z.infer<typeof guestFileSchema>;
+
+export const guestTicketSchema = z.object({ ticket: z.string().min(20).max(2000) });

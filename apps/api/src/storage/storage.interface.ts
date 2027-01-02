@@ -18,6 +18,8 @@ export interface StorageService {
     filename: string,
     mimeType: string,
     expiresInSeconds?: number,
+    /** Set: storage turns away a file of any other size */
+    exactBytes?: number,
   ): Promise<PresignedUrlResponse>;
 
   createPresignedDownload(

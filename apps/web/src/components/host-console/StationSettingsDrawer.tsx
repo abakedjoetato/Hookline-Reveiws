@@ -59,6 +59,7 @@ const DEFAULT_SETTINGS: HostStationSettings = {
   evenVolume: { enabled: true, level: "NORMAL", boostQuiet: true },
   queueRules: { freeTurnEvery: null, noSameArtistTwice: false },
   guestSubmissions: false,
+  guestFiles: false,
   queueCaps: { freeLine: null, tiers: {} },
 };
 
@@ -176,6 +177,7 @@ function SettingsForm({
     evenVolume: initial.evenVolume ?? { enabled: true, level: "NORMAL" as const, boostQuiet: true },
     queueRules: initial.queueRules ?? { freeTurnEvery: null, noSameArtistTwice: false },
     guestSubmissions: initial.guestSubmissions ?? false,
+    guestFiles: initial.guestFiles ?? false,
   });
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
@@ -205,6 +207,7 @@ function SettingsForm({
         streamOnSite: form.streamOnSite,
         songAlerts: form.songAlerts,
         guestSubmissions: form.guestSubmissions,
+        guestFiles: form.guestFiles,
         evenVolume: form.evenVolume,
       };
     } else if (tab === "submission") {
@@ -390,8 +393,16 @@ function SettingsForm({
               checked={form.guestSubmissions}
               onChange={(v) => set("guestSubmissions", v)}
               label="Take songs without an account"
-              hint="People can send a song link to your free line with just their name and email, after a quick human check. No uploads and no paid priority for guests. Your per-person limits apply to each email, and guests show as (guest) in your queue."
+              hint="People can send a song link to your free line with just their name and email, after a quick human check. No paid priority for guests. Your per-person limits apply to each email, and guests show as (guest) in your queue."
             />
+            {form.guestSubmissions && (
+              <Toggle
+                checked={form.guestFiles}
+                onChange={(v) => set("guestFiles", v)}
+                label="Take song files from them too"
+                hint="They can send an audio file instead of a link, up to 50 MB and your longest song length. Files that aren't a working song are turned away, and emails aren't confirmed, so you could hear from people you can't reach."
+              />
+            )}
             <ControlKeysPanel />
           </div>
         </>

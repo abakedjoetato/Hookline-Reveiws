@@ -150,6 +150,20 @@ describe("AudioMetadataProcessor", () => {
     );
   });
 
+  it("leaves the AI music check for later when the file came from someone without an account", async () => {
+    mockStorageService.getObjectStream.mockResolvedValue(makeStream());
+    mockPrisma.trackMediaVersion.findFirst.mockResolvedValue(null);
+    mockPrisma.trackMediaVersion.findUnique.mockResolvedValueOnce({
+      mimeType: "audio/wav",
+      originalFilename: "song.wav",
+      track: { user: { isGuest: true } },
+    });
+    const checker = { checkOnce: vi.fn() };
+    const withChecker = new AudioMetadataProcessor(mockStorageService as any, mockPrisma as any, mockLogger as any, checker as any);
+    expect((await withChecker.process(makeJob() as any)).success).toBe(true);
+    expect(checker.checkOnce).not.toHaveBeenCalled();
+  });
+
   it("doesn't wait for a slow or stuck AI music check before finishing the upload", async () => {
     mockStorageService.getObjectStream.mockResolvedValue(makeStream());
     mockPrisma.trackMediaVersion.findFirst.mockResolvedValue(null);

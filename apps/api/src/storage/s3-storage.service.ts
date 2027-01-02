@@ -135,12 +135,15 @@ export class S3StorageService implements StorageService, OnModuleInit {
     filename: string,
     mimeType: string,
     expiresInSeconds: number = 3600,
+    exactBytes?: number,
   ): Promise<PresignedUrlResponse> {
     const objectKey = this.generateSafeObjectKey(prefix, filename);
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: objectKey,
       ContentType: mimeType,
+      // Signed into the link, so storage refuses a file of another size
+      ...(exactBytes ? { ContentLength: exactBytes } : {}),
     });
 
     const url = await getSignedUrl(this.presignClient, command, {
