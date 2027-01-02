@@ -1173,6 +1173,8 @@ export interface HostStationSettings {
   showArtistNamePublicly: boolean;
   showTierPublicly: boolean;
   showCurrentTrackPublicly: boolean;
+  /** The songs already played, on the station page */
+  showRecentlyPlayedPublicly: boolean;
   /** Pre-filled into Go Live; the live session's own toggles win while live. */
   defaultSubmissionsOpen: boolean;
   defaultFreeLineOpen: boolean;
@@ -2584,6 +2586,34 @@ export interface LivePick {
   artistIdentityId: string | null;
   pickedAt: string;
 }
+
+/** A song the host already played, as listeners see it */
+export interface PlayedSong {
+  id: string;
+  /** Null when the host keeps song titles private */
+  songName: string | null;
+  /** Null when the host keeps artist names private */
+  artistName: string | null;
+  /** Which of the live's lines it came from; null when the host keeps that private */
+  lineId: string | null;
+  playedAt: string;
+  /** One of the host's picks of the night */
+  picked: boolean;
+}
+
+/** What a station played: in the live that's on now, or else in its last one */
+export interface StationPlayedResponse {
+  live: boolean;
+  startedAt: string | null;
+  /** Newest first; at most MAX_PLAYED_SHOWN of them */
+  songs: PlayedSong[];
+  /** Every song played in that live, listed here or not */
+  total: number;
+  /** That live's lines, for their names and colors */
+  lines: { id: string; name: string; colorSlot: string }[];
+}
+
+export const MAX_PLAYED_SHOWN = 50;
 
 /** Most picks of the night a host can give in one live */
 export const MAX_PICKS_PER_LIVE = 3;

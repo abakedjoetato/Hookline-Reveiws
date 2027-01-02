@@ -43,6 +43,7 @@ import { loadQueueRules, NO_QUEUE_RULES, pickNextEntry } from "./queue-rules";
 import { adoptEntryIntoSession, HISTORY_STATUSES } from "./carry-over";
 import { waitingCountsByStation } from "./queue-counts";
 import { autoEndsAt } from "./idle-end";
+import { publicView } from "./played-songs";
 import { lineIdOf, publicLines, publicLinesFor } from "./public-lines";
 import { BadgesService } from "../badges/badges.service";
 
@@ -1182,14 +1183,8 @@ export class LiveSessionsService {
       throw new NotFoundException("Live session not found");
     }
 
-    // The host chooses what listeners see (Station settings → Public queue)
-    const st = session.station;
-    const mode = st?.publicQueueVisibilityMode ?? "SHOW_FULL_TRACK_INFORMATION";
-    if (mode === "HIDE_PUBLIC_QUEUE") return [];
-    const showSong = mode === "SHOW_FULL_TRACK_INFORMATION" && (st?.showSongNamePublicly ?? true);
-    const showArtist = mode !== "SHOW_POSITION_ONLY" && (st?.showArtistNamePublicly ?? true);
-    const showTier = st?.showTierPublicly ?? true;
-    const showCurrent = st?.showCurrentTrackPublicly ?? true;
+    const { hidden, showSong, showArtist, showTier, showCurrent } = publicView(session.station);
+    if (hidden) return [];
 
     const entries = await this.prisma.queueEntry.findMany({
       where: {

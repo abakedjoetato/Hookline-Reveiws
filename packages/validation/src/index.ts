@@ -868,6 +868,7 @@ export const updateStationSchema = z.object({
   showArtistNamePublicly: z.boolean().optional(),
   showTierPublicly: z.boolean().optional(),
   showCurrentTrackPublicly: z.boolean().optional(),
+  showRecentlyPlayedPublicly: z.boolean().optional(),
   // Uploaded via /media/images/upload-url (purpose station-profile / station-banner); null removes
   profileImageKey: z.string().max(512).nullable().optional(),
   bannerImageKey: z.string().max(512).nullable().optional(),

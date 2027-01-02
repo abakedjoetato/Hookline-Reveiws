@@ -6,7 +6,8 @@ const EASE = "cubic-bezier(0.22, 1, 0.3, 1)";
 /** Rows further down than this change without animating */
 const MAX_ANIMATED = 30;
 
-const calm = () =>
+/** No movement: the viewer asked for less, or the page isn't showing */
+export const prefersCalm = () =>
   typeof window === "undefined" ||
   document.visibilityState !== "visible" ||
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -58,7 +59,7 @@ export function useLineMotion({
       });
     }
     spots.current = now;
-    if (calm()) return;
+    if (prefersCalm()) return;
 
     // The first look at the queue, or a batch of rows opened at once: they
     // light up in order. Otherwise a song that wasn't here before just arrived

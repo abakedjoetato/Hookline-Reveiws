@@ -54,6 +54,12 @@ export class PublicController {
     return this.publicService.getSkipSale(hostname);
   }
 
+  /** Songs the host already played in this live, or in the last one while offline */
+  @Get("stations/:hostname/played")
+  getPlayed(@Param("hostname") hostname: string) {
+    return this.publicService.getPlayed(hostname);
+  }
+
   @Get("stations/:hostname/top-supporters")
   getTopSupporters(@Param("hostname") hostname: string) {
     return this.publicService.getTopSupporters(hostname);

@@ -255,5 +255,6 @@ export const SHARED_KEYS = {
   schedule: "host:schedule",
   skipSale: "host:skip-sale",
   liveEarnings: (sessionId: string) => `host:live-earnings:${sessionId}`,
+  played: (hostname: string) => `station:played:${hostname}`,
   picks: (sessionId: string) => `live:picks:${sessionId}`,
 } as const;
