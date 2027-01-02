@@ -24,7 +24,8 @@ export function UpdateWatcher() {
   const firstPath = React.useRef(pathname);
 
   const isOverlay = pathname.startsWith("/overlay");
-  const isHostConsole = pathname.startsWith("/host");
+  // Not /hosts, the public station list: it should load fresh like other pages
+  const isHostConsole = pathname === "/host" || pathname.startsWith("/host/");
 
   React.useEffect(() => {
     if (!MINE || process.env.NODE_ENV !== "production") return; // not while developing
