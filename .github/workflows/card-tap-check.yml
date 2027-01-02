@@ -81,14 +81,4 @@ jobs:
         run: npx playwright install --with-deps chromium webkit msedge
       - name: New card
         continue-on-error: true
-        run: npx playwright test -c playwright.devices.config.ts station-card --project=iphone-15-safari --project=android-pixel-chrome --project=windows-edge --project=mac-safari --repeat-each=2
-      - name: Put the live version back
-        run: |
-          git checkout origin/main -- apps/web/src/components/LiveStationCard.tsx apps/web/src/components/UpdateWatcher.tsx
-          fuser -k 3000/tcp || true
-          NODE_ENV=production npm run build -w apps/web
-          (cd apps/web && NODE_ENV=production nohup npx next start -p 3000 > ../../device-results/web2.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && exit 0; sleep 2; done; exit 1
-      - name: Live card
-        continue-on-error: true
-        run: npx playwright test -c playwright.devices.config.ts station-card --project=iphone-15-safari --project=android-pixel-chrome --project=windows-edge --project=mac-safari --repeat-each=2
+        run: npx playwright test -c playwright.devices.config.ts station-card --project=iphone-15-safari --project=iphone-se-safari --project=android-pixel-chrome --project=windows-edge --project=mac-safari --repeat-each=2

@@ -17,7 +17,11 @@ const cardOn = (page: Page) =>
  * not the element itself: whatever lies on top at that spot gets the press.
  */
 async function pressAt(page: Page, el: Locator, touch: boolean, at = { x: 0.5, y: 0.5 }) {
-  await el.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  // The spot itself goes to the middle, clear of the bars stuck to the top and bottom
+  await el.evaluate((node, part) => {
+    const r = node.getBoundingClientRect();
+    window.scrollBy({ top: r.top + r.height * part - window.innerHeight / 2, behavior: "instant" });
+  }, at.y);
   const box = await el.boundingBox();
   if (!box) throw new Error("nothing to press there");
   const x = box.x + box.width * at.x;
