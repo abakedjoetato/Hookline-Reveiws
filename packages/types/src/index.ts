@@ -433,6 +433,7 @@ export interface HostQueueEntry extends PublicQueueEntry {
   soundCheck?: SoundCheckInfo | null;
 }
 
+/** SHIMMER and RINGING only appear in checks made before detector 2.6.0 */
 export type SoundDefectType = "CLICK" | "SHIMMER" | "RINGING" | "CLIPPING" | "DROPOUT";
 export type SoundDefectTier = "UNHEARD" | "LIGHT" | "MEDIUM" | "HEAVY";
 
@@ -443,7 +444,7 @@ export interface SoundCheckMark {
   type: SoundDefectType;
   /** Short label, e.g. "Heavy click" */
   label: string;
-  /** Why it's marked, e.g. "+14 dB over hearing · right channel, razor-sharp edge" */
+  /** Why it's marked, e.g. "+17.2 dB over hearing · right channel, baked-in click, 0.8 ms, loudest near 7.0 kHz" */
   note: string;
 }
 
@@ -452,14 +453,14 @@ export interface SoundCheckSummary {
   counts: Record<SoundDefectType, { light: number; medium: number; heavy: number }>;
   /** Defects the music masks (not heard) */
   masked: number;
-  /** Share of the song (0-100) with audible vocal/cymbal shimmer */
+  /** Share of the song (0-100) with audible vocal/cymbal shimmer (0 since detector 2.6.0) */
   shimmerPercent: number;
-  /** The worst shimmer stretch */
+  /** The worst shimmer stretch (NONE since detector 2.6.0) */
   shimmerLevel: "NONE" | "LIGHT" | "MEDIUM" | "HEAVY";
   verdict: "CLEAN" | "MINOR" | "NOTICEABLE" | "HEAVY";
   /** Heavy defects, as automatic markers (at most 25) */
   marks: SoundCheckMark[];
-  /** Detector version that graded it, e.g. "2.4.0" (same number as the desktop app) */
+  /** Detector version that graded it, e.g. "2.6.0" (same number as the desktop app) */
   detectorVersion?: string;
 }
 

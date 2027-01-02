@@ -238,8 +238,8 @@ export class AdminHostsService {
   }
 
   /**
-   * Sound check (beta): auto-marks audible defects (clicks, shimmer, ringing,
-   * clipping, dropouts) in songs this host plays. Only an admin can give it.
+   * Sound check (beta): auto-marks audible defects (clicks, clipping,
+   * dropouts) in songs this host plays. Only an admin can give it.
    */
   async setSoundCheck(hostProfileId: string, adminUserId: string, enabled: boolean, reason?: string) {
     const profile = await this.prisma.hostProfile.findUnique({ where: { id: hostProfileId } });
